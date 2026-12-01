@@ -21,5 +21,6 @@ The home screen uses libinfiniselect EmbeddedFileBrowser. All game entry points 
 
 Embedded browsing must be Folder's complete remote View through InfiniSelect.
 Do not implement a file list, renderer, breadcrumbs or directory navigation in
-Play or move Folder presentation into a client library. Ordinary InfiniSelect/SAF
-selection is the fallback when remote embedding is unavailable.
+Play or move Folder presentation into a client library. Ordinary InfiniSelect
+selection is the fallback when remote embedding is unavailable; libinfiniselect
+owns its SAF fallback.
