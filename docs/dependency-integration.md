@@ -1,0 +1,57 @@
+# Third-party dependency integration
+
+Keep third-party library and core checkouts unmodified at their exact upstream
+pins. InfiniPlay owns the integration code; changing an upstream working tree or
+creating a fork is not the default way to add frontend behavior.
+
+## Where changes belong
+
+- Add Kotlin/Java wrappers and public-API adapters in the owning app or an
+  InfiniForge library when the functionality is reusable.
+- Use upstream callbacks, configuration options, supported subclassing, and
+  documented interfaces before considering source adaptations.
+- Keep native Libretro adapters under `src/main/cpp`, and build/packaging rules
+  under our CMake/Gradle files and `scripts/`. Build upstream targets out of tree.
+- Exclude unwanted prebuilt binaries from our source sets or packaging rules.
+  Do not delete tracked upstream binaries, source build scripts, tests, or assets.
+- Preserve upstream license notices and record exact gitlinks and lock entries
+  together when intentionally updating a dependency.
+
+The existing FDS and PCE CD adapters, NeoPop save-memory adapter, and host screen
+layout integration illustrate app-owned extensions; see [architecture](architecture.md).
+These adapters have revision-sensitive assumptions and must be checked when the
+upstream pin changes. They do not imply every upstream feature can be extended
+through a stable API.
+
+## Existing generated source adaptations
+
+Some current compiler/platform compatibility work produces adapted source views
+under app-owned `build/` directories, as described in the architecture guide.
+Preserve that separation: record the pinned source, transformation, reason, and
+validation for each generated adaptation. Never write the adapted source back
+into `third_party/` or rely on an uncommitted vendor patch for a standalone build.
+Document an unresolved interface limitation before proposing a new upstream patch
+or fork.
+
+## Cleanup and the 2026-12-01 restoration
+
+The workspace publication audit found pre-existing deletions, rather than
+functional source edits, in LibretroDroid, PicoDrive, Snes9x2010, Mupen64Plus,
+Citra, and nested libchdr, miniaudio, OpenXR-SDK, armips, Boost, SPIRV-Headers and
+zstd checkouts. Deleted files included bundled binaries, build definitions, test
+fixtures and distribution assets.
+
+Those tracked files were restored from each checkout's existing Git index. No
+third-party revision or upstream remote was changed, and no forks were created.
+The original deletion diffs were saved locally under
+`build/vendor-deletion-backup/` before restoration. That directory is disposable,
+ignored local evidence; it is not a dependency or a required build input.
+
+A scan after restoration found the third-party working trees clean, including
+their nested submodules. This was a source-state check, not runtime emulator
+validation. Functional changes to our adapters still require the checks in
+[validation](validation.md).
+
+Cleanup must target app-owned generated output. Directory names such as `build/`
+and `dist/` also occur in tracked upstream sources; never recursively delete them
+throughout the vendor tree. Keep local diagnostic captures out of source commits.

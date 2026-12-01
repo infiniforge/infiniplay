@@ -70,3 +70,11 @@ not required. PSP asset preparation runs on the import worker under the loading
 overlay, before the emulator handoff. DS/3DS options fix the native two-screen
 frame layout and enable pointer input so the existing screen splitter and
 bezel-rejecting touch map can be used directly.
+
+## Third-party extension policy
+
+Keep pinned upstream checkouts clean. Add behavior in app-owned wrappers,
+Libretro adapters, or build rules; existing generated compatibility source views
+remain under our build output. See [dependency integration](dependency-integration.md)
+for extension boundaries, revision checks, cleanup rules, and the vendor-file
+restoration record.

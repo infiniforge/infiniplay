@@ -10,5 +10,6 @@
 - [Validation and remaining device checks](validation.md)
 - [Acknowledgments](acknowledgments.md)
 - [Third-party source and license notices](third-party.md)
+- [Third-party integration and clean vendor checkouts](dependency-integration.md)
 - [Repository guidance](../AGENTS.md)
 - [Generated ecosystem map](ECOSYSTEM.md)

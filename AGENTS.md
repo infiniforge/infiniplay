@@ -5,7 +5,7 @@ InfiniPlay owns its Android library, controller UI, session lifecycle, imported 
 1. Read `docs/ECOSYSTEM.md` and `docs/APPLICATION.md` before changing component boundaries.
 2. Read `docs/architecture.md`, `docs/storage.md` and `docs/validation.md` before changing runtime, content or input behavior.
 3. Use public pinned library APIs. Do not copy sibling app implementations or depend on sibling build output. InfiniFolder remains optional; InfiniSelect owns source selection/resolution.
-4. Keep upstream submodules unmodified. Application adapters belong under `src/main/cpp`; document source patches generated into `build/`. Maintain exact gitlinks and lock files together.
+4. Keep upstream submodules unmodified. Prefer public-API wrappers, callbacks, supported subclasses, app-owned native adapters under `src/main/cpp`, and our build/packaging rules. Document existing source adaptations generated into `build/`; never write them back to vendor checkouts or delete tracked vendor files during cleanup. A fork is not the default integration path. See `docs/dependency-integration.md`. Maintain exact gitlinks and lock files together.
 5. Run `./build.sh` for changes to runtime/input/import behavior. On Termux this also executes the compiled cores with generated test content. Do not use commercial ROMs/BIOS files for fixtures.
 6. Never infer runtime console support from a controller profile. Document bundled cores, import-only profiles, firmware requirements and device validation separately.
 7. Controller buttons and Eject/Insert controls should use each console's hardware styling. Removable media uses on-screen controls; do not add a disk menu. Standard Libretro does not signal when a game asks for a new disk.
