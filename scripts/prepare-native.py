@@ -12,7 +12,10 @@ s=source.read_text()
 needle='        glDrawArrays(GL_TRIANGLES, 0, 6);'
 assert s.count(needle)==1, 'Pinned host draw path changed'
 s=s.replace('#include "video.h"','#include "video.h"\n#include "play_screens.h"')
-s=s.replace(needle,'''        if (isLastPass && playScreenCount==2) {
+s=s.replace("    isDirty = false;", "    const bool playFreshStereoFrame = isDirty;\n    isDirty = false;", 1)
+s=s.replace('    printGLString("Version", GL_VERSION);', '    playStereoActive = false;\n    printGLString("Version", GL_VERSION);', 1)
+s=s.replace(needle,'''        if (isLastPass && playStereoDraw(renderer->getTexture(),getTextureWidth(),getTextureHeight(),shader.gvPositionHandle,shader.gvCoordinateHandle,vertices[1]<vertices[3],playFreshStereoFrame)) {
+        } else if (isLastPass && playScreenCount==2) {
             playDrawScreens(shader.gvPositionHandle,shader.gvCoordinateHandle,vertices[1]<vertices[3]);
         } else glDrawArrays(GL_TRIANGLES,0,6);''')
 write(out/'video.cpp',s)
@@ -42,7 +45,15 @@ paths=list((root/'src/boards').glob('*.c'))+list((root/'src/input').glob('*.c'))
 for item in re.findall(r'\$\(CORE_DIR\)/[^\s\\]+\.c',base)+re.findall(r'\$\(LIBRETRO_COMM_DIR\)/[^\s\\]+\.c',compat):
     paths.append(root/item.replace('$(CORE_DIR)','src').replace('$(LIBRETRO_COMM_DIR)','src/drivers/libretro/libretro-common'))
 assert all(p.is_file() for p in paths)
-write(out/'fceumm-sources.cmake','set(FCEUMM_SOURCES\n'+''.join('  "'+str(p.resolve())+'"\n' for p in paths)+')\n')
+# Observe expansion-port OUT1 without replacing controller behavior.
+nes_input=root/'src/input.c'
+text=nes_input.read_text()
+needle4016='static DECLFW(B4016)\n{'
+assert needle4016 in text
+text=text.replace(needle4016,'static int play_glasses_out1 = 0;\n__attribute__((visibility("default"))) int play_stereo_eye(void) { return play_glasses_out1; }\n'+needle4016+'\n    play_glasses_out1 = (V >> 1) & 1;')
+write(out/'stereo-nes-input.c',text)
+paths=[out/'stereo-nes-input.c' if p==nes_input else p for p in paths]
+write(out/'fceumm-sources.cmake' ,'set(FCEUMM_SOURCES\n'+''.join('  "'+str(p.resolve())+'"\n' for p in paths)+')\n')
 
 import subprocess
 subprocess.run(["python3",str(ROOT/"scripts/prepare-extra-cores.py")],check=True)

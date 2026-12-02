@@ -45,6 +45,19 @@ play-manifest:
     if 'GIT_VERSION' in token:continue
     if name=='desmume' and token=='-DHAVE_OPENGL':continue
     flags.append(token)
+ if name=='genesis':
+    patched=[]
+    for source in sources:
+        if source.name in ('system.c','vdp_ctrl.c'):
+            text=source.read_text()
+            original='(work_ram[0x1ffb] & cart.special & HW_3D_GLASSES)'
+            assert original in text
+            text=text.replace(original,'0 /* InfiniPlay captures both shutter eyes */')
+            if source.name=='system.c':
+                text+='\n__attribute__((visibility("default"))) int play_stereo_eye(void) { return (cart.special & HW_3D_GLASSES) ? ((work_ram[0x1ffb]&1) ? 0 : 1) : -1; }\n'
+            generated=OUT/('stereo-'+source.name);write(generated,text);patched.append(generated.resolve())
+        else:patched.append(source)
+    sources=patched
  cmake.append('add_library('+name+' SHARED\n'+''.join('  "'+str(p)+'"\n'for p in dict.fromkeys(sources))+')\n')
  cmake.append('target_compile_options('+name+' PRIVATE\n'+''.join('  [=['+f+']=]\n'for f in dict.fromkeys(flags))+')\n')
  cmake.append('target_link_libraries('+name+' PRIVATE m z)\n')

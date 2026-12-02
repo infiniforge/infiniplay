@@ -388,7 +388,7 @@ class PlayActivity : Activity() {
                     "Screen orientation",
                     "USB / Bluetooth controllers",
                     "Screen spacing",
-                    "Virtual Boy display",
+                    "3D output modes",
                     "About / acknowledgments",
                 )
             ) { _, n ->
@@ -405,22 +405,7 @@ class PlayActivity : Activity() {
                                 ) {}
                             else message("Screen spacing", "Screen spacing applies to DS and 3DS.")
                         }
-                    3 -> {
-                        AlertDialog.Builder(this)
-                            .setTitle("Virtual Boy display · next launch")
-                            .setItems(
-                                arrayOf(
-                                    "Red / black · no glasses",
-                                    "Red / cyan · anaglyph glasses",
-                                    "Red / blue · anaglyph glasses",
-                                )
-                            ) { _, i ->
-                                store.virtualBoyDisplay(
-                                    listOf("disabled", "red & cyan", "red & blue")[i]
-                                )
-                            }
-                            .show()
-                    }
+                    3 -> message("3D output modes", "Virtual Boy, Master System and NES have an output-mode slider below the game screen. Each session starts in Flat mode. Select Anaglyph, Parallel, Cross-eye, Cardboard or Tilt during play. NES also has a per-game 3D source selector.")
                     4 -> {
                         val text =
                             PlayUi.label(

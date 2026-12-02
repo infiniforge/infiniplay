@@ -27,3 +27,5 @@ System.setProperty("infini.dependencies", file("libraries").canonicalPath)
 includeBuild("libraries/libinfinistream")
 
 includeBuild("libraries/libinfiniselect")
+
+includeBuild("libraries/libinfinifx")

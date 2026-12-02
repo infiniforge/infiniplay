@@ -13,6 +13,10 @@
     "libinfinicore": {
       "url": "https://github.com/infiniforge/libinfinicore.git",
       "commit": "0f98a0e9c94e9de0133e4e1ab53a1274b0fd33d8"
+    },
+    "libinfinifx": {
+      "url": "https://github.com/infiniforge/libinfinifx.git",
+      "commit": "d545cec99c4692122c11d86b14c57f72734e9478"
     }
   }
 }

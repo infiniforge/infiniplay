@@ -55,3 +55,5 @@ validation. Functional changes to our adapters still require the checks in
 Cleanup must target app-owned generated output. Directory names such as `build/`
 and `dist/` also occur in tracked upstream sources; never recursively delete them
 throughout the vendor tree. Keep local diagnostic captures out of source commits.
+
+See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.

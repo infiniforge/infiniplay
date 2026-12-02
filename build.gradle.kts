@@ -147,6 +147,7 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    implementation("io.github.infiniforge.libinfinifx:fx-gles:0.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":play-core"))
     implementation(project(":retro-host"))

@@ -15,3 +15,5 @@
 - [Generated ecosystem map](ECOSYSTEM.md)
 
 - [File selection and storage gateway](storage-gateway.md).
+
+See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.

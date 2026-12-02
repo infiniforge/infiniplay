@@ -30,3 +30,5 @@ Regenerate the icon with `python3 scripts/build-app-icons.py` (requires `rsvg-co
 [Roadmap](docs/ROADMAP.md) · [Documentation](docs/README.md) · [Architecture](docs/architecture.md) · [Validation and limitations](docs/validation.md) · [Acknowledgments](docs/acknowledgments.md) · [Third-party notices](docs/third-party.md)
 
 GPL-3.0-or-later; component licenses and source pins are included. No commercial games or proprietary console firmware are distributed.
+
+See [stereoscopic output](docs/stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.

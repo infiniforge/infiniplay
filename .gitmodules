@@ -73,3 +73,6 @@
 [submodule "libraries/libinfinicore"]
 	path = libraries/libinfinicore
 	url = https://github.com/infiniforge/libinfinicore.git
+[submodule "libraries/libinfinifx"]
+	path = libraries/libinfinifx
+	url = https://github.com/infiniforge/libinfinifx.git

@@ -18,6 +18,7 @@ fi
 python3 libraries/libinfiniselect/scripts/check-client-storage.py .
 ./gradlew :play-core:test :libinfiniselect:select-android:testDebugUnitTest assembleDebug testDebugUnitTest "$@"
 if [ -n "${TERMUX_VERSION:-}" ]; then
+    python3 scripts/test-stereo-adapters.py
     python3 scripts/test-native-cores.py
     python3 scripts/test-profile-cores.py
 fi

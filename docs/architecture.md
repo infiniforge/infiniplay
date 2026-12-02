@@ -78,3 +78,5 @@ Libretro adapters, or build rules; existing generated compatibility source views
 remain under our build output. See [dependency integration](dependency-integration.md)
 for extension boundaries, revision checks, cleanup rules, and the vendor-file
 restoration record.
+
+See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.

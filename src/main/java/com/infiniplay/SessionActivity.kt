@@ -45,6 +45,17 @@ class SessionActivity : Activity(), LifecycleOwner {
     private lateinit var mediaText: TextView
     private var media = intArrayOf(0, 0, 0, 0)
     private var labels = emptyList<String>()
+    private var stereoRow: LinearLayout? = null
+    private var stereoPath = ""
+    private val tilt = org.infiniforge.fx.api.FxStereoTiltController()
+    private val sensorListener = object : android.hardware.SensorEventListener {
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+        override fun onSensorChanged(event: android.hardware.SensorEvent) {
+            if(StereoVideo.selected!=5) return
+            val rotation=when(windowManager.defaultDisplay.rotation) { Surface.ROTATION_90->90;Surface.ROTATION_180->180;Surface.ROTATION_270->270;else->0 }
+            StereoVideo.position=tilt.updateAcceleration(event.values[0],event.values[1],event.values[2],event.timestamp,rotation)
+        }
+    }
     private var frames = 0
     private val stateFile
         get() = File(filesDir, "saves/${game.id}/${core.id()}/slot.state")
@@ -83,6 +94,12 @@ class SessionActivity : Activity(), LifecycleOwner {
                         finish()
                         return
                     }
+        stereoPath = path
+        StereoVideo.system = game.system
+        StereoVideo.selected = 0
+        val stereoPreferences=getSharedPreferences("stereo_sources",MODE_PRIVATE)
+        StereoVideo.nesShutter=when(stereoPreferences.getInt(game.id,0)) {3->1;4->2;else->0}
+        StereoVideo.nesGlasses=when(stereoPreferences.getInt(game.id,0)) { 1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null }
         val data =
             GLRetroViewData(this).apply {
                 coreFilePath = path
@@ -99,7 +116,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                         .getOrNull()
                 val options = CoreSettings.defaults(core.id()).toMutableMap()
                 if (game.system == Console.VIRTUALBOY)
-                    options["vb_anaglyph_preset"] = store.virtualBoyDisplay()
+                    options.putAll(mapOf("vb_3dmode" to "side-by-side", "vb_sidebyside_separation" to "0", "vb_color_mode" to "black & white"))
                 variables = options.map { Variable(it.key, it.value) }.toTypedArray()
             }
         labels =
@@ -139,6 +156,39 @@ class SessionActivity : Activity(), LifecycleOwner {
                 onChanged = { store.saveLayout(game.system, portrait(), controls) }
             }
         area.addView(pad, FrameLayout.LayoutParams(-1, -1))
+        if(game.system in setOf(Console.VIRTUALBOY,Console.MASTERSYSTEM,Console.NES)) {
+            val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(0xdd0b1017.toInt()) }
+            val label=TextView(this).apply { text="3D output · Flat";setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER }
+            row.addView(label)
+            if(game.system==Console.NES) row.addView(Button(this).apply {
+                text="3D source…"
+                setOnClickListener {
+                    AlertDialog.Builder(this@SessionActivity).setTitle("NES video source").setItems(arrayOf("Ordinary 2D game","Red/blue 3D game","Red/cyan 3D game","Famicom shutter glasses","Famicom shutter glasses · swap eyes")) { _,index ->
+                        stereoPreferences.edit().putInt(game.id,index).apply()
+                        StereoVideo.nesShutter=when(index) {3->1;4->2;else->0}
+                        StereoVideo.nesGlasses=when(index) {1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null}
+                    }.show()
+                }
+            })
+            row.addView(SeekBar(this).apply {
+                max=StereoVideo.modes.lastIndex;progress=0;contentDescription="3D output mode"
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(bar:SeekBar?)=Unit
+                    override fun onStopTrackingTouch(bar:SeekBar?)=Unit
+                    override fun onProgressChanged(bar:SeekBar?,value:Int,user:Boolean) {
+                        if(user) {
+                            if(game.system==Console.NES && value>0 && StereoVideo.nesGlasses==null && StereoVideo.nesShutter==0) {
+                                StereoVideo.nesGlasses=org.infiniforge.fx.api.FxAnaglyph.RED_BLUE
+                                stereoPreferences.edit().putInt(game.id,1).apply()
+                            }
+                            StereoVideo.selected=value;tilt.recenter();updateStereoSensor()
+                        }
+                        label.text="3D output · ${StereoVideo.labels[value]}"
+                    }
+                })
+            })
+            stereoRow=row;area.addView(row,FrameLayout.LayoutParams(-1,-2))
+        }
         val density = resources.displayMetrics.density
         area.addView(
             PlayUi.sessionMenuButton(this) { openMenu() },
@@ -209,6 +259,8 @@ class SessionActivity : Activity(), LifecycleOwner {
                     is GLRetroView.GLRetroEvents.SurfaceCreated -> {
                         ready = true
                         retro.queueEvent {
+                            StereoVideo.newSurface()
+                            NativeScreens.stereo(null,null,null)
                             for (p in 0..3) {
                                 NativeScreens.key(p, -1, false)
                                 if (game.system == Console.ATARI5200)
@@ -274,6 +326,14 @@ class SessionActivity : Activity(), LifecycleOwner {
         pad.invalidate()
         if (!ready) return
         val screens = pad.screens
+        stereoRow?.let { row ->
+            val d=screens.first().destination()
+            row.layoutParams=(row.layoutParams as FrameLayout.LayoutParams).apply {
+                width=(d.right()-d.left()).toInt();leftMargin=d.left().toInt();topMargin=d.bottom().toInt()
+            }
+            retro.queueEvent { NativeScreens.stereo(StereoVideo::class.java,stereoPath,floatArrayOf(
+                d.left().toFloat()/pad.width,d.top().toFloat()/pad.height,d.right().toFloat()/pad.width,d.bottom().toFloat()/pad.height)) }
+        }
         val w = pad.width.toFloat()
         val h = pad.height.toFloat()
         if (game.system.dual()) {
@@ -475,7 +535,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                     }
                     7 -> {
                         resumeFromMenu()
-                        retro.queueEvent { retro.reset(false) }
+                        retro.queueEvent { StereoVideo.discontinuity();retro.reset(false) }
                     }
                     8 -> {
                         resumeFromMenu()
@@ -599,7 +659,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                 .onSuccess { bytes ->
                     retro.queueEvent {
                         val loaded =
-                            runCatching { retro.unserializeState(bytes, false) }.getOrDefault(false)
+                            runCatching { StereoVideo.discontinuity();retro.unserializeState(bytes, false) }.getOrDefault(false)
                         runOnUiThread {
                             toast(if (loaded) "State loaded" else "Core rejected the saved state")
                         }
@@ -627,15 +687,25 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (::retro.isInitialized) registry.currentState = Lifecycle.State.STARTED
     }
 
+    private fun updateStereoSensor() {
+        val sensors=getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+        sensors.unregisterListener(sensorListener)
+        if(!active || stereoRow==null || StereoVideo.selected!=5) return
+        val sensor=sensors.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) ?: sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        sensor?.let { sensors.registerListener(sensorListener,it,android.hardware.SensorManager.SENSOR_DELAY_GAME) }
+    }
+
     override fun onResume() {
         super.onResume()
         active = true
+        tilt.reset();updateStereoSensor()
         if (starting && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
         if (::retro.isInitialized && !menu) registry.currentState = Lifecycle.State.RESUMED
     }
 
     override fun onPause() {
+        (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(sensorListener)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
         if (::pad.isInitialized) {
             pad.release()

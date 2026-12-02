@@ -37,6 +37,48 @@ static void playDrawScreens(GLint position, GLint coordinate, bool flip) {
   }
 }
 
+#include <dlfcn.h>
+static bool playStereoActive = false;
+static JavaVM* playStereoVm = nullptr;
+static void* playStereoCoreHandle = nullptr;
+static jclass playStereoClass = nullptr;
+static jmethodID playStereoMethod = nullptr;
+static std::array<float,4> playStereoRect{};
+static int (*playStereoEye)() = nullptr;
+extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_stereo(JNIEnv* env,jclass,jclass callback,jstring path,jfloatArray rectangle) {
+  playStereoActive = callback != nullptr;
+  if (playStereoClass) env->DeleteGlobalRef(playStereoClass);
+  playStereoClass = callback ? (jclass)env->NewGlobalRef(callback) : nullptr;
+  env->GetJavaVM(&playStereoVm);
+  if(playStereoCoreHandle) { dlclose(playStereoCoreHandle); playStereoCoreHandle=nullptr; }
+  playStereoMethod = callback ? env->GetStaticMethodID(callback,"render","(IIIIZ)I") : nullptr;
+  playStereoEye = nullptr;
+  if (path) {
+    const char* text=env->GetStringUTFChars(path,nullptr);
+    void* handle=dlopen(text,RTLD_NOW|RTLD_NOLOAD);
+    if(handle) { playStereoCoreHandle=handle; playStereoEye=(int(*)())dlsym(handle,"play_stereo_eye"); }
+    env->ReleaseStringUTFChars(path,text);
+  }
+  if(rectangle && env->GetArrayLength(rectangle)==4) env->GetFloatArrayRegion(rectangle,0,4,playStereoRect.data());
+}
+static bool playStereoDraw(GLuint source,int width,int height,GLint position,GLint coordinate,bool flip,bool fresh) {
+  if(!playStereoActive || !playStereoClass || !playStereoMethod) return false;
+  JNIEnv* playStereoEnv=nullptr;
+  if(!playStereoVm || playStereoVm->GetEnv((void**)&playStereoEnv,JNI_VERSION_1_6)!=JNI_OK) return false;
+  int eye=playStereoEye ? playStereoEye() : -1;
+  int texture=playStereoEnv->CallStaticIntMethod(playStereoClass,playStereoMethod,source,width,height,eye,(jboolean)fresh);
+  if(playStereoEnv->ExceptionCheck()) { playStereoEnv->ExceptionDescribe(); playStereoEnv->ExceptionClear(); return false; }
+  if(texture<=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,source); return false; }
+  glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,texture);
+  float l=playStereoRect[0]*2-1,r=playStereoRect[2]*2-1,t=1-playStereoRect[1]*2,b=1-playStereoRect[3]*2;
+  float xy[]={l,t,l,b,r,t,r,t,l,b,r,b};
+  float st=flip?1:0,sb=flip?0:1;
+  float uv[]={0,st,0,sb,1,st,1,st,0,sb,1,sb};
+  glVertexAttribPointer(position,2,GL_FLOAT,GL_FALSE,0,xy);
+  glVertexAttribPointer(coordinate,2,GL_FLOAT,GL_FALSE,0,uv);
+  glDrawArrays(GL_TRIANGLES,0,6); return true;
+}
+
 #include "environment.h"
 // Shared removable-media API for FDS sides and multi-CD cores. Always called on
 // GL thread.

@@ -176,3 +176,15 @@ returning from emulation, and retries one failed remote refresh before surfacing
 an error. Its 26 JVM tests pass and the Android cross-process instrumentation
 APK compiles. The lifecycle test has not run on hardware because no device is
 attached.
+
+See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
+
+## Stereo integration verification (2026-12-02)
+
+The standalone Termux build assembles the APK, runs JVM/native core tests and
+verifies all21 packaged cores and ARM64/16KiB packaging. The added synthetic
+6502 test drives $4016 OUT1 low/high through the generated FCEUmm adapter and
+checks the exported phase; ordinary Master System content is excluded from
+stereo detection. InfiniFX's own shader/API pixel tests are recorded in its
+documentation. Actual game visuals, slider touch placement, hardware tilt and
+headset use still require on-device acceptance. No commercial ROMs were used.
