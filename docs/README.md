@@ -13,3 +13,5 @@
 - [Third-party integration and clean vendor checkouts](dependency-integration.md)
 - [Repository guidance](../AGENTS.md)
 - [Generated ecosystem map](ECOSYSTEM.md)
+
+- [File selection and storage gateway](storage-gateway.md).

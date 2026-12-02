@@ -15,6 +15,7 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     PLAY_AAPT2=$(command -v aapt2)
     set -- "-Pandroid.aapt2FromMavenOverride=$PLAY_AAPT2" -PtermuxNative=true "$@"
 fi
+python3 libraries/libinfiniselect/scripts/check-client-storage.py .
 ./gradlew :play-core:test :libinfiniselect:select-android:testDebugUnitTest assembleDebug testDebugUnitTest "$@"
 if [ -n "${TERMUX_VERSION:-}" ]; then
     python3 scripts/test-native-cores.py
