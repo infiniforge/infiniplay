@@ -75,6 +75,7 @@ source-resolution call from directory listing, entry opening or copying.
 The 2026-12-03 0.5.5 report confirms cached Sonic CD alias repair and subsequent
 core frames, but its latest Ys RAR import has no terminal event. A later report
 contains frozen/dead remote Binder replies from the embedded accessibility
-hierarchy. These observations do not prove an archive parser failure. Updated
-Select/Folder add a visible service binding plus bounded reconnect; on-device
-freezer/recovery acceptance remains outstanding.
+hierarchy. These observations do not prove an archive parser or browser lifetime failure.
+The user reported a dropped SFTP server; connection recovery belongs in Store
+behind InfiniSelect. Folder 0.1.15 includes bounded stream/range reconnection,
+with byte-offset resumption and source size/mtime checks.

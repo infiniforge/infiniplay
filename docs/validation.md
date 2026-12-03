@@ -360,10 +360,10 @@ The suite also passed all 13 generated audio-format variants in both PCM modes,
 actual native CD reader checks, direct positional NRG without whole-image
 staging, the 99-track/32-slot provider, data-first startup, pending silence,
 resume/cancellation, failures, cache relocation and report privacy. Source hashes
-remain unchanged. The hosted-browser device-test APK compiled after the new
-lifetime binding; it was not executed against an installed Folder.
+remain unchanged. Cross-app browsing and provider permissions still require device acceptance
+with an installed Folder.
 
 This emulated provider test does not establish on-device Folder throughput,
-retail-game compatibility or Android 17 freezer recovery. Install Folder 0.1.15
+retail-game compatibility or recovery on the user's SFTP server. Install Folder 0.1.15
 and Play 0.5.6 together for the new selected-container/file-identity contract
-and visible hosted-process binding. No proprietary media/BIOS fixtures were used.
+and the updated shared storage backend. No proprietary media/BIOS fixtures were used.

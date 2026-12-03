@@ -94,5 +94,4 @@ Archive traversal is the existing InfiniSelect/Folder listing and source-resolut
 contract. Play maps names to returned opaque entry URIs for its media-selection
 policy, then prepares private emulator files. No archive parser, decompressor,
 backend URI constructor or outer-archive temporary copy lives in production Play.
-The hosted browser uses Select's visible-lifetime binding to Folder 0.1.15's
-no-data bound service; the complete remote UI stays Folder-owned.
+The complete remote UI stays Folder-owned.
