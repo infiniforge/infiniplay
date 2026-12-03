@@ -189,6 +189,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                         }
                         .getOrNull()
                 val options = CoreSettings.defaults(core.id()).toMutableMap()
+                if(core.id()=="sms") options[MasterSystemFm.OPTION]=masterSystemFm().value
                 if (game.system == Console.VIRTUALBOY)
                     options.putAll(mapOf("vb_3dmode" to "side-by-side", "vb_sidebyside_separation" to "0", "vb_color_mode" to "black & white"))
                 options.putAll(mapOf("genesis_plus_gx_gun_cursor" to "enabled", "genesis_plus_gx_gun_input" to "lightgun",
@@ -611,6 +612,18 @@ class SessionActivity : Activity(), LifecycleOwner {
         }.setOnCancelListener { resumeFromMenu() }.show()
     }
 
+    private fun masterSystemFm()=MasterSystemFm.stored(
+        getSharedPreferences("sms_fm",MODE_PRIVATE).getString(game.id,"auto"))
+
+    private fun chooseMasterSystemFm() {
+        val modes=MasterSystemFm.values()
+        AlertDialog.Builder(this).setTitle("Yamaha FM · next launch")
+            .setSingleChoiceItems(modes.map { it.label }.toTypedArray(),masterSystemFm().ordinal) { dialog,index ->
+                getSharedPreferences("sms_fm",MODE_PRIVATE).edit().putString(game.id,modes[index].value).apply()
+                dialog.dismiss();resumeFromMenu();toast("FM setting saved · applies next launch")
+            }.setOnCancelListener { resumeFromMenu() }.show()
+    }
+
     private fun openMenu() {
         if (!ready || menu) return
         pauseForMenu()
@@ -632,10 +645,13 @@ class SessionActivity : Activity(), LifecycleOwner {
         }
         val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
         if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${if(lightGunSelection==TouchLightGun.AUTO) "Auto · " else ""}${lightGunDevice.label()}")
+        val fmMenuIndex=if(core.id()=="sms") menuItems.size else -1
+        if(fmMenuIndex>=0) menuItems.add("Yamaha FM · ${masterSystemFm().label}")
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->
                 if(n==gunMenuIndex) { chooseLightGun();return@setItems }
+                if(n==fmMenuIndex) { chooseMasterSystemFm();return@setItems }
                 when (n) {
                     0 -> resumeFromMenu()
                     1 -> {

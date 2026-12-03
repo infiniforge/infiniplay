@@ -233,3 +233,10 @@ region BIOS boot, multi-disc swapping, physical/touch controls, background save
 persistence and CHIP dialect quirks need device testing. The existing regression
 suite and APK ARM64/16 KiB/dependency/signature/permissions checks remain required.
 Desktop NDK construction has not been exercised here.
+
+## Master System FM (0.5.1)
+
+The generated original FM-only Z80 cartridge exercises the actual YM2413 through
+the pinned Genesis Plus GX core. Enabled produces a tone; disabled produces
+silence; Auto boots with the export-header default. Frames, audio, state and
+source preservation are checked. See [FM controls and verification limits](master-system-fm.md).

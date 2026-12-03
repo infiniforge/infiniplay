@@ -100,3 +100,5 @@ keys; Saturn uses a six-button pad with L/R; 3DO exposes A/B/C, L/R, P and X.
 All four engines are source-built at exact pins with unmodified upstream
 checkouts. New profiles remain awaiting device/game confirmation. Saturn uses
 the portable core build rather than promising device-specific performance.
+
+Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto/On/Off selection in the pause menu, applied on the next launch.

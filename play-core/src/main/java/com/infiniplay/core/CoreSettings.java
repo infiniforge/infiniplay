@@ -13,7 +13,7 @@ public final class CoreSettings {
       case "virtualjaguar" -> Map.of("virtualjaguar_p1_numpad_to_kb","numbers");
       case "jaxe_schip", "jaxe_xo" -> chipQuirks(id.equals("jaxe_xo"));
       case "sg1000" -> Map.of("genesis_plus_gx_system_hw", "sg-1000 II");
-      case "sms" -> Map.of("genesis_plus_gx_system_hw", "master system");
+      case "sms" -> Map.of("genesis_plus_gx_system_hw", "master system", MasterSystemFm.OPTION, "auto");
       case "gg" -> Map.of("genesis_plus_gx_system_hw", "game gear");
       case "genesis_plus_gx" -> Map.of("genesis_plus_gx_system_hw", "mega drive / genesis");
       case "segacd_us" -> Map.of("genesis_plus_gx_region_detect", "ntsc-u");
