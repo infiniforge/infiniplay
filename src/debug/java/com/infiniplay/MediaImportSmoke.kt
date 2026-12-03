@@ -19,11 +19,12 @@ object MediaImportSmoke {
    val thread=Class.forName("android.app.ActivityThread")
    val system=thread.getDeclaredMethod("systemMain").invoke(null)
    val systemContext=thread.getDeclaredMethod("getSystemContext").invoke(system) as Context
-   val context=object:ContextWrapper(systemContext) {
+   val privateContext=object:ContextWrapper(systemContext) {
     override fun getApplicationContext():Context=this
     override fun getFilesDir()=File(work,"files").apply {mkdirs()}
     override fun getCacheDir()=File(work,"cache").apply {mkdirs()}
    }
+   val context=FolderRelaySmoke(privateContext,work)
    PlayDiagnostics.nativeCapture(context)
    System.load(File(args[1]).absolutePath)
    val importer=MediaImport(context)
@@ -49,6 +50,11 @@ object MediaImportSmoke {
     check(File(context.filesDir,"games/${game.file}").readBytes().contentEquals(rom)) {"Archive payload: $file"}
     evidence.appendText("PASS archive ${file.name}\n")
    }
+   check(context.listings>archives.listFiles()!!.size && context.opens>0 && context.loadingReplies==1)
+   context.malformed=true
+   check(runCatching {importer.game(item(archives.listFiles()!!.first()),Console.NES)}.isFailure) {"Unsafe provider entry accepted"}
+   context.malformed=false
+   evidence.appendText("PASS InfiniSelect container listings/opaque entry URIs, loading retry, unsafe-name rejection; no client archive parser\n")
    val nrg=File(work,"original.nrg")
    val original=nrg.readBytes()
    val nrgGame=importer.game(item(nrg),Console.THREEDO)
@@ -57,7 +63,7 @@ object MediaImportSmoke {
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
    for(cue in File(work,"audio").listFiles()!!.filter {it.extension=="cue"}.sortedBy {it.name}) {
-    // Archive-contained cues use the same app loading path while keeping relative resolution in Vault.
+    // Archive-contained cues use the same app loading path while keeping relative reads through InfiniSelect.
     val archive=File(work,"audio-archives/${cue.name}.zip")
     val game=importer.game(item(archive),Console.PSX)
     val imported=File(context.filesDir,"games/${game.file}")
@@ -123,6 +129,7 @@ object MediaImportSmoke {
    check(!report.contains("VERY_PRIVATE_VALUE") && !report.contains("privateuser"))
    check(report.length<2000000)
    evidence.appendText("PASS bounded debug report, firmware metadata, persistent native log and credential redaction\n")
+   context.close()
    evidence.appendText("COMPLETE\n")
    kotlin.system.exitProcess(0)
   } catch(error:Throwable) {

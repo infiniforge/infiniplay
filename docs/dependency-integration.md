@@ -88,3 +88,11 @@ caches to retain those zeros; direct reader callbacks observe readiness on every
 read. JNI bounds each buffer, preserves independent cursors and attaches native
 worker threads when necessary. All decoding stays in Sound, and all remote
 source access still uses InfiniSelect/Vault. Vendor sources remain unmodified.
+
+In 0.5.6 all archive listing/entry reads move to InfiniSelect's existing public
+relay APIs. Production depends on Vault disc-core for NRG normalization only;
+Vault Android remains debug-only to serve generated archive fixtures through a
+test provider. This fixture storage owner is not an application fallback. No
+vendor changes are needed. Select 0.2.7 also binds Folder's no-data browser
+lifetime service while visible; Folder 0.1.15+ supplies that service and accepts
+ordinary selected archive file URIs in the directory relay.

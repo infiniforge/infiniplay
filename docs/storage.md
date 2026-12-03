@@ -44,3 +44,7 @@ the existing 8 GiB complete-import bound remains in place.
 Archive entry selection, NRG CD normalization, native/positional CD audio and negotiated
 positional access are described in [media import](media-import.md). All source
 handles come through InfiniSelect and remain read-only.
+
+Archive navigation uses InfiniSelect listings and opaque resolved entry handles
+throughout. Production Play does not open/decompress outer archives; Folder's
+storage backend owns them. See [compatibility and limits](media-import.md#gateway-compatibility-056).

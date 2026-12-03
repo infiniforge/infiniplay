@@ -1,14 +1,20 @@
 # Archive, CD audio and NRG imports
 
-InfiniSelect owns the selected URI, grants and relative-sibling resolution. Vault owns
-archive and NRG parsing. Sound owns codec selection, audio decoding and PCM
+InfiniSelect owns selected URIs, grants, container directory listings and entry access.
+Its Folder backend owns archive parsing/decompression through Vault; Play never
+opens the outer archive or creates an archive reader. Vault disc-core owns NRG parsing. Sound owns codec selection, audio decoding and PCM
 conversion. Play owns selection policy, limits, private staging and emulator paths.
 No third-party emulator checkout is modified by this integration.
 
 ## First playable archive entry
 
 ZIP (including stored entries), 7z, RAR, TAR and compressed TAR variants,
-CPIO, AR/DEB, ARJ and CAB use Vault's installed readers. Play sorts candidate
+CPIO, AR/DEB, ARJ and CAB use the readers installed in Folder. Play uses only
+`FolderStorage.list`, `InfiniSelect.requireSource` and `StorageAccess` to browse
+and read them. Browsable CUE/ISO rows expose their opaque original `fileUri`,
+which Play opens as media rather than traversing the disc contents.
+A selected outer archive URI is passed unchanged to the listing
+API. Returned child URIs remain opaque, including nested directories. Play sorts candidate
 filenames case-insensitively, with exact-name ordering as a tie breaker, and
 imports the first supported ROM or disc image. CUE/M3U referenced members are
 companions rather than independent candidates. The selected descriptor and only
@@ -27,21 +33,19 @@ A codec/parser error is reported; it never selects an unrelated later game.
 
 ## Positional access and limits
 
-Play opens descriptors through InfiniSelect and probes the actual open handle.
-A seekable, known-length descriptor becomes a read-only block device. Vault uses
-it for archive indexing and entry reads. Stored ZIP and supported uncompressed
-TAR/CPIO/AR entries can expose direct byte windows. NRG footer/table inspection
-and track extraction use positional reads on those windows or the original
-seekable descriptor, without first copying the complete NRG. Compressed archive
-entries still require decoding; direct random access is never claimed for their
-decoded bytes. Sources that cannot seek are staged once per archive operation.
+Play opens leaf descriptors through InfiniSelect and probes the actual handle.
+A seekable, known-length leaf becomes a read-only block device. Folder decides
+whether its entry can support positional access, needs decompression or caching,
+or should be a sequential pipe; Play implements none of those archive decisions.
+NRG footer/table inspection and track extraction use positional leaf reads when
+available. Only the selected ROM/disc and referenced companions are staged for
+the emulator, not a whole expanded archive. Play never stages an outer archive
+to manufacture random access.
 
-Plain-file provider handles close as soon as each track copy finishes; positional
-NRG handles close after that image is normalized. A containing archive keeps its
-one shared source handle for the operation. Stream wrappers explicitly release
-their owned devices because BlockDeviceInputStream itself only borrows a device.
-Failure and size-limit paths use the same release scopes. A 99-track CUE therefore
-does not require 99 simultaneous remote/provider handles.
+Provider handles close as soon as each track copy/inspection finishes. NRG handles
+close after normalization. A 99-track CUE therefore does not require 99 simultaneous
+remote/provider handles. Cancellation and failures close handles and remove partial
+private imports. Background audio reopens its entries through the same selector APIs.
 
 The emulator requires local paths, so chosen ROMs, discs and required companions
 still have private working copies. Decoded PCM uses a positional block/prefix cache;
@@ -49,10 +53,10 @@ existing explicit Sound export APIs still use random WAV header writes. Selected
 read-only; writable provider capability never authorizes modifying a ROM/archive.
 
 Import bounds are 512 media/generated files, three reference levels, 1 MiB per
-CUE/M3U, 4 GiB per ordinary imported file or stream-only outer archive, and 8 GiB
+CUE/M3U, 4 GiB per imported leaf, and 8 GiB
 per complete staged set, including retained encoded audio/NRG and normalized
-NRG tracks. A directly seekable outer archive need not fit the staging bound.
-Seekable NRG tracks are limited by the complete set budget. Archive catalogs are
+NRG tracks. Outer archive size/cache limits are owned by Folder.
+NRG tracks are limited by the complete set budget. Archive catalogs are
 limited to 200,000 members and 512 descriptors (8 MiB combined descriptor data). Free-space checks and cancellation
 remove incomplete working files; no partial game enters the library.
 
@@ -139,3 +143,22 @@ behavior or retail CD/BIOS compatibility. Installed-app acceptance remains neces
 Version 0.5.5 also repairs previously relocated absolute aliases in place,
 preserving cached payloads and saves. Queue state and remaining/failed track
 numbers appear in debug reports. See [shared CD loading](cd-loading.md).
+
+## Gateway compatibility (0.5.6)
+
+Use InfiniSelect 0.2.7 and Folder 0.1.15+ for automatic selection of the first
+playable member from an outer archive. Link/read-error flags are retained; links
+are skipped and unreadable chosen media fail explicitly. Incomplete listings
+are refreshed before selection, with cancellation and a two-minute wait bound
+per directory (an individual blocking provider call still depends on Android).
+The traversal budget is 200,000 entries, 4,096 directories and 64 directory levels;
+a single listing is also subject to InfiniSelect's 20,000-entry bound. Nested
+archives are not recursively searched. Loading records identify source resolution,
+container listing and leaf access separately.
+
+Folder remains optional for ordinary local/granted-provider ROM and CD entry
+reads. Without it, select an actual entry offered by the document source or
+extracted media through the library's fallback picker. Play does not duplicate
+archive parsing as a fallback. Vault Android is a debug-only fixture-provider
+dependency; production Play uses only Core's format metadata and Vault's portable
+NRG disc-core.

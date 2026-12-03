@@ -1,12 +1,17 @@
 package com.infiniplay
 
 import android.content.Context
-import com.infinifolder.archive.*
+import com.infinifolder.archive.ArchiveFormats
+import com.infinifolder.archive.BlockDevice
+import com.infinifolder.archive.BlockDeviceInputStream
+import com.infinifolder.archive.ContentUriBlockDevice
+import android.net.Uri
+import android.os.SystemClock
 import com.infiniplay.core.*
 import io.github.gretchycat.infiniselect.*
 import java.io.*
 
-/** Owns provider handles and any stream-only archive staging for one import/probe. */
+/** Owns InfiniSelect access handles for one import/probe. Container storage stays in Folder. */
 internal class MediaSources(private val context: Context, item: SelectionItem) : Closeable {
     interface Node : Closeable {
         override fun close() {}
@@ -17,14 +22,15 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
         fun relative(reference: String): Node
     }
     private val handles = mutableListOf<Closeable>()
-    private val scratch = File(context.cacheDir, "media-import-${java.util.UUID.randomUUID()}")
+    init { PlayDiagnostics.event("source.resolve.begin", "name=${item.name}") }
     val source = InfiniSelect.requireSelectedSource(context,item.contentUri,item.authoritativeUri.toString(),item.name,item.mimeType,item.sizeBytes)
+    init { PlayDiagnostics.event("source.resolve.done", "name=${item.name}") }
     private val root = Direct(source)
-    private var archive: Archive? = null
-    fun entry(): Node = if(isArchive(root.name)) (archive ?: Archive(root).also { archive=it }).entry() else root
+    private var container: Container? = null
+    fun entry(): Node = if(isArchive(root.name)) (container ?: Container().also { container=it }).entry() else root
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
-    private inner class Direct(private val source: ResolvedSource): Node {
-        override val name = MediaManifest.path((source.displayName ?: "game.rom").substringAfterLast('/').substringAfterLast('\\'))
+    private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
+        override val name = path ?: MediaManifest.path((source.displayName ?: "game.rom").substringAfterLast('/').substringAfterLast('\\'))
         override val size get() = source.sizeBytes
         private var attempted=false
         private var opened: BlockDevice?=null
@@ -57,71 +63,92 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             try {dev.close()} finally {PlayDiagnostics.event("source.closed","file=$name retained=${handles.size}")}
         }
         override fun relative(reference: String): Node {
+            siblings?.let { return it(reference) }
             val uri=InfiniSelect.resolveRelativeLocation(context,source.authoritativeUri,MediaManifest.path(reference))
                 ?: error("Cannot resolve $reference; select this set from a directory accessible through InfiniFolder")
             return Direct(InfiniSelect.requireSource(context,uri.toString(),reference))
         }
     }
-    private inner class Archive(outer: Node) {
-        private val reader: ArchiveReader
-        private val dev: BlockDevice
-        private val tree: ArchiveTree
-        private val entries: Map<String,ArchiveEntry>
-        private val outerName=outer.name
+    /** Lists and reads exclusively through InfiniSelect; no archive bytes or URI syntax here. */
+    private inner class Container {
+        private val entries = linkedMapOf<String, FolderStorage.Entry>()
         init {
-            scratch.mkdirs()
-            dev=outer.device() ?: run {
-                val staged=File(scratch,"archive")
-                copyBounded(outer,staged,4L*1024*1024*1024)
-                FileBlockDevice(RandomAccessFile(staged,"r"),true,ownsFile=true).also { handles.add(it) }
+            PlayDiagnostics.event("container.list.begin", "name=${source.displayName}")
+            val visited = mutableSetOf<String>()
+            var count = 0
+            fun visit(uri: Uri, prefix: String, depth: Int) {
+                require(depth <= 64 && visited.size < 4096) { "Container has too many directories" }
+                require(visited.add(uri.toString())) { "Container directory cycle" }
+                val deadline = SystemClock.elapsedRealtime() + 120000
+                var listing: FolderStorage.Listing
+                do {
+                    if(Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
+                    listing = FolderStorage.list(context, uri)
+                    if(listing.loading) {
+                        require(SystemClock.elapsedRealtime() < deadline) { listing.notice ?: "Container listing timed out" }
+                        Thread.sleep(100)
+                    }
+                } while(listing.loading)
+                PlayDiagnostics.event("container.list.done", "directory=$prefix entries=${listing.entries.size} notice=${listing.notice}")
+                for(row in listing.entries) {
+                    require(++count <= 200000) { "Container has too many entries" }
+                    if(row.symbolicLink) continue
+                    // Names are individual opaque components supplied by the storage owner.
+                    require(row.name.isNotEmpty() && '/' !in row.name && '\\' !in row.name) { "Unsafe container entry name" }
+                    val path = MediaManifest.path(prefix + row.name)
+                    if(row.fileUri != null) {
+                        if(!isArchive(row.name)) {
+                            require(entries.put(path, row) == null) { "Duplicate container entry: $path" }
+                        }
+                    } else if(row.directory) {
+                        // Preserve the existing policy: recurse into directories, not nested containers.
+                        if(!isArchive(row.name)) visit(row.uri, "$path/", depth + 1)
+                    } else {
+                        require(entries.put(path, row) == null) { "Duplicate container entry: $path" }
+                    }
+                }
             }
-            reader=ArchiveReader(File(scratch,"reader").apply {mkdirs()})
-            PlayDiagnostics.event("archive.catalog.begin","archive=$outerName bytes=${dev.size}")
-            tree=reader.catalogForImport(outerName,{BlockDeviceInputStream(dev)},device=borrow(dev))
-            PlayDiagnostics.event("archive.catalog.done","archive=$outerName warnings=${tree.warnings}")
-            val all=tree.entriesByParent.values.flatten().filter { !it.isDirectory }
-            require(all.size<=200000) {"Archive has too many entries"}
-            entries=all.filter { !it.isSymbolicLink && runCatching {MediaManifest.path(it.path)==it.path}.getOrDefault(false) }.associateBy {it.path}
+            visit(source.authoritativeUri, "", 0)
         }
         fun entry(): Node {
-            val descriptors=entries.keys.filter {it.endsWith(".cue",true)||it.endsWith(".m3u",true)}
-            require(descriptors.size<=MediaManifest.MAX_FILES) {"Too many media descriptors"}
-            var descriptorBytes=0L
-            val texts=descriptors.associateWith {path ->
-                if(Thread.currentThread().isInterrupted)throw InterruptedIOException("Import cancelled")
-                val bytes=member(path,1024*1024L).open().use {it.readBytes()}
-                descriptorBytes+=bytes.size
-                require(descriptorBytes<=8*1024*1024) {"Archive descriptors exceed 8 MiB"}
-                String(bytes,Charsets.UTF_8)
+            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".m3u",true) }
+            require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
+            var descriptorBytes = 0L
+            val texts = descriptors.associateWith { path ->
+                val bytes = member(path).use { node ->
+                    require(node.size == null || node.size!! <= 1024*1024) { "Manifest is too large" }
+                    node.open().use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while(out.size() <= 1024*1024) {
+                            if(Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
+                            val n = input.read(buffer, 0, minOf(buffer.size, 1024*1024 + 1 - out.size()))
+                            if(n < 0) break
+                            if(n == 0) throw IOException("Source read made no progress")
+                            out.write(buffer, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                }
+                require(bytes.size <= 1024*1024) { "Manifest is too large" }
+                descriptorBytes += bytes.size
+                require(descriptorBytes <= 8*1024*1024) { "Container descriptors exceed 8 MiB" }
+                String(bytes, Charsets.UTF_8)
             }
-            val selected=ArchiveMedia.first(entries.keys,texts)
-            PlayDiagnostics.event("archive.selected","archive=$outerName selected=$selected members=${entries.size}")
+            val selected = ArchiveMedia.first(entries.keys, texts)
+            PlayDiagnostics.event("container.selected", "selected=$selected members=${entries.size}")
             return member(selected)
         }
-        private fun member(path: String,limit: Long=4L*1024*1024*1024): Node {
-            val info=entries[path] ?: error("Missing archive member: $path")
-            require(info.readError==null) { info.readError ?: "Unreadable archive entry" }
-            require(info.sizeBytes==null || info.sizeBytes!!<=limit) {"Archive entry exceeds import limit: $path"}
-            return object:Node {
-                override val name=path
-                override val size=info.sizeBytes
-                override fun device(): BlockDevice?=runCatching {reader.getEntryBlockDevice(outerName,path,borrow(dev))}.getOrNull()
-                override fun open(): InputStream=device()?.let { member ->
-                    try {
-                        require(member.size<=limit) {"Archive entry exceeds import limit"}
-                        object:FilterInputStream(BlockDeviceInputStream(member)) {
-                            override fun close() {try {super.close()} finally {member.close()}}
-                        }
-                    } catch(error:Throwable) {member.close();throw error}
-                }
-                    ?: reader.openImportEntry(outerName,path,{BlockDeviceInputStream(dev)},limit,device=borrow(dev))
-                override fun relative(reference: String)=member(ArchiveMedia.resolve(entries.keys,path,reference))
-            }
+        private fun member(path: String): Node {
+            val info = entries[path] ?: error("Missing container member: $path")
+            require(info.readError == null) { info.readError ?: "Unreadable container entry" }
+            PlayDiagnostics.event("container.entry.resolve", "file=$path")
+            val resolved = InfiniSelect.requireSource(context, (info.fileUri ?: info.uri).toString(), info.name, info.mime.takeUnless { info.fileUri != null }, info.size)
+            return Direct(resolved, path) { reference -> member(ArchiveMedia.resolve(entries.keys, path, reference)) }
         }
     }
     override fun close() {
         handles.asReversed().forEach { runCatching { it.close() } }
-        scratch.deleteRecursively()
     }
     companion object {
         fun isArchive(name: String)=ArchiveFormats.isArchive(name) && !ArchiveFormats.isDiscImage(name) && !ArchiveFormats.isPlaylist(name)

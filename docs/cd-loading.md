@@ -8,7 +8,7 @@ BIOS requirements, source identity and per-game saves remain authoritative.
 ## Startup and background audio
 
 For CUE/M3U media, data-bearing files materialize first. Independent audio files
-are inspected through InfiniSelect/Vault to obtain their exact CD timeline, then
+are opened through InfiniSelect and inspected by Sound for their exact CD timeline, then
 recorded in an app-private `.cd-loading.json` plan. The session starts once its
 data files and accurate disc layout are available. Audio transfers continue in
 one background queue; requesting a pending track promotes it ahead of other

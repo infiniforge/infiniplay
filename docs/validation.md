@@ -339,3 +339,31 @@ BIOS/game fixtures. Visible lamp placement, firmware startup, retail CD playback
 provider throughput and physical touch/gamepad/lifecycle acceptance remain
 on-device checks. Empty-drive BIOS boot before data/layout readiness is not
 uniformly supported by the bundled core interfaces; see [startup requirements](cd-loading.md).
+
+## InfiniSelect container traversal (0.5.6)
+
+The build wrapper passed 95 portable Play tests, 30 selector JVM tests, Sound/Vault
+suites, all 25 bundled-core synthetic probes and APK storage/native checks. The
+unchanged native core cache was reused; no vendor sources were modified.
+
+The final APK passed the Android ART media suite through a test-only provider
+implementing Folder's public listing/resolution/read contract. Eleven generated
+archive fixtures (ZIP stored/deflated, RAR, 7z, TAR and compressed variants, CPIO,
+AR and Zstandard) retain exact ROM bytes. The provider advertises CUE/disc
+containers as directories plus separate opaque `fileUri` records, matching the
+real broker; selected files open through InfiniSelect. Any attempt by Play to
+open an outer archive fails the test. Incomplete listings retry and unsafe
+entry names fail. Production Play contains no archive reader/decompressor;
+Vault Android is used only by that debug fixture storage owner.
+
+The suite also passed all 13 generated audio-format variants in both PCM modes,
+actual native CD reader checks, direct positional NRG without whole-image
+staging, the 99-track/32-slot provider, data-first startup, pending silence,
+resume/cancellation, failures, cache relocation and report privacy. Source hashes
+remain unchanged. The hosted-browser device-test APK compiled after the new
+lifetime binding; it was not executed against an installed Folder.
+
+This emulated provider test does not establish on-device Folder throughput,
+retail-game compatibility or Android 17 freezer recovery. Install Folder 0.1.15
+and Play 0.5.6 together for the new selected-container/file-identity contract
+and visible hosted-process binding. No proprietary media/BIOS fixtures were used.

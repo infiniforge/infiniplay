@@ -2,7 +2,7 @@ package com.infiniplay
 
 import android.content.Context
 import android.os.SystemClock
-import com.infinifolder.archive.*
+import com.infinifolder.archive.RangeCachedBlockDevice
 import com.infinifolder.audio.*
 import com.infinifolder.audio.stream.*
 import com.infiniplay.core.*

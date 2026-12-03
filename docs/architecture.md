@@ -89,3 +89,10 @@ contracts; Jaguar numeric keys use the existing GL-thread keyboard adapter with
 the core's public number-row option. JAXE's three profiles share one binary and
 select documented compatibility presets through public core options. No new
 storage implementation or companion-app dependency is introduced.
+
+Archive traversal is the existing InfiniSelect/Folder listing and source-resolution
+contract. Play maps names to returned opaque entry URIs for its media-selection
+policy, then prepares private emulator files. No archive parser, decompressor,
+backend URI constructor or outer-archive temporary copy lives in production Play.
+The hosted browser uses Select's visible-lifetime binding to Folder 0.1.15's
+no-data bound service; the complete remote UI stays Folder-owned.

@@ -68,3 +68,13 @@ Reports now distinguish `data-ready`, pending/materialized/failed track counts,
 source transfer failures and asynchronous audio failures. Missing independent
 audio can be expected while the queue runs; the disc layout is already known.
 See [shared loading and its startup requirements](cd-loading.md).
+
+Version 0.5.6 records `source.resolve.begin/done`, `container.list.begin/done`,
+`container.selected` and `container.entry.resolve` to distinguish a blocked
+source-resolution call from directory listing, entry opening or copying.
+The 2026-12-03 0.5.5 report confirms cached Sonic CD alias repair and subsequent
+core frames, but its latest Ys RAR import has no terminal event. A later report
+contains frozen/dead remote Binder replies from the embedded accessibility
+hierarchy. These observations do not prove an archive parser failure. Updated
+Select/Folder add a visible service binding plus bounded reconnect; on-device
+freezer/recovery acceptance remains outstanding.
