@@ -24,3 +24,11 @@ Do not implement a file list, renderer, breadcrumbs or directory navigation in
 Play or move Folder presentation into a client library. Ordinary InfiniSelect
 selection is the fallback when remote embedding is unavailable; libinfiniselect
 owns its SAF fallback.
+
+Archive access must go through InfiniSelect's existing directory listing,
+source-resolution and read APIs, including entry `fileUri` when a browsable
+container must be consumed as a media file. Do not add an archive reader,
+decompressor, archive-URI constructor or outer-archive staging fallback to
+production Play. Media selection policy and private emulator working copies
+remain Play-owned. Debug-only fixture providers may use Vault to emulate the
+storage owner; they must never become an application fallback.
