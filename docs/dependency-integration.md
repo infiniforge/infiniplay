@@ -60,9 +60,10 @@ See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned In
 
 See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.
 
-Archive and CD import adds pinned Vault, Store and Sound public modules. The
-Android package retains their declared native codecs/readers, with one shared
-C++ runtime. The APK verifier maintains an explicit native inventory and checks
+Archive traversal uses the InfiniSelect gateway; CD processing uses pinned
+Vault disc-core and Sound modules. Sound codecs ship in production; Vault Android
+readers belong only to the debug fixture provider. The debug APK shares one
+C++ runtime across these components. The APK verifier maintains an explicit native inventory and checks
 16 KiB alignment, packaged dependency resolution and absence of local runtime
 paths; Termux additionally checks the chosen C++ runtime's build ID. Vendor core
 checkouts remain unchanged. See [media import](media-import.md).
@@ -87,7 +88,7 @@ Returning temporary silence through Android proxy FDs would allow kernel page
 caches to retain those zeros; direct reader callbacks observe readiness on every
 read. JNI bounds each buffer, preserves independent cursors and attaches native
 worker threads when necessary. All decoding stays in Sound, and all remote
-source access still uses InfiniSelect/Vault. Vendor sources remain unmodified.
+source access uses InfiniSelect; Folder owns its Vault archive backend. Vendor sources remain unmodified.
 
 In 0.5.6 all archive listing/entry reads move to InfiniSelect's existing public
 relay APIs. Production depends on Vault disc-core for NRG normalization only;
