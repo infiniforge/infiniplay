@@ -60,3 +60,7 @@ original NES, SNES, Master System and Genesis programs. These checks cover
 coordinate delivery, gun subclasses, trigger/release, retained aim, offscreen
 reload and actual core polling. They do not establish commercial-game hit
 accuracy, cursor appearance, calibration or Android multitouch acceptance.
+
+The user confirmed the 0.4.6 touch light-gun feature working on device on
+2026-12-02. The report did not specify individual games or peripheral profiles;
+it does not establish exhaustive calibration, multitouch or lifecycle coverage.

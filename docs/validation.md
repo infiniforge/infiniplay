@@ -197,3 +197,7 @@ generated original programs. The complete 21-core integration suite and APK
 packaging/signature checks also pass. See [touch light guns](lightguns.md) for
 the tested boundaries. Real-game calibration, visible crosshairs, touch/gamepad
 combinations and lifecycle behavior still require device acceptance.
+
+The user confirmed the 0.4.6 touch light-gun feature working on device on
+2026-12-02. The report did not specify individual games or peripheral profiles;
+it does not establish exhaustive calibration, multitouch or lifecycle coverage.
