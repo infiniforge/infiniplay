@@ -201,3 +201,15 @@ combinations and lifecycle behavior still require device acceptance.
 The user confirmed the 0.4.6 touch light-gun feature working on device on
 2026-12-02. The report did not specify individual games or peripheral profiles;
 it does not establish exhaustive calibration, multitouch or lifecycle coverage.
+
+## Automatic light-gun detection (0.4.7)
+
+Portable policy tests cover Auto resolution, legacy saved selection indices,
+explicit Off/manual overrides and invalid recommendations. Generated original
+programs exercise actual NES 2.0 and NES/Master System CRC database detection,
+Genesis Menacer/Justifier cartridge headers, SNES title/CRC detection and unknown
+content. The core probes verify that recommendations survive manual Off and do
+not leak from a previous game. Auto-selected devices are polled for gun input.
+These checks complement the full build/21-core suite; on-device Auto acceptance
+and individual retail game/region coverage remain pending. See [detection
+coverage and adapters](lightguns.md).

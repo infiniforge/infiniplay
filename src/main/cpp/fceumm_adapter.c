@@ -24,3 +24,11 @@ bool retro_load_game(const struct retro_game_info* info) {
     environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &play_fds_control);
   return loaded;
 }
+
+/* Read the core's ROM database/header recommendation, not the active override. */
+__attribute__((visibility("default"))) int play_detect_lightgun(void) {
+  if (!GameInfo) return 0;
+  for (int port=0; port<2; ++port)
+    if (GameInfo->input[port] == SI_ZAPPER) return (port << 16) | RETRO_DEVICE_ZAPPER;
+  return 0;
+}

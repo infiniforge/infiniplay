@@ -38,7 +38,8 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var active = false
     private var menu = false
     private var sourceDialogShowing = false
-    private var lightGunDevice = TouchLightGun.OFF
+    @Volatile private var lightGunDevice = TouchLightGun.OFF
+    @Volatile private var lightGunSelection = TouchLightGun.AUTO
     private var closing = false
     private lateinit var mediaRow: LinearLayout
     private lateinit var eject: Button
@@ -165,9 +166,8 @@ class SessionActivity : Activity(), LifecycleOwner {
                         finish()
                         return
                     }
-        val gunChoices=TouchLightGun.choices(game.system)
-        val gunIndex=getSharedPreferences("lightguns",MODE_PRIVATE).getInt(game.id,0)
-        lightGunDevice=if(!TouchLightGun.supported(game.system,core.id())) TouchLightGun.OFF else gunChoices.getOrElse(gunIndex) { TouchLightGun.OFF }
+        lightGunSelection=getSharedPreferences("lightguns",MODE_PRIVATE).getInt(game.id,TouchLightGun.AUTO)
+        lightGunDevice=if(!TouchLightGun.supported(game.system,core.id())) TouchLightGun.OFF else TouchLightGun.resolve(game.system,lightGunSelection,0)
         stereoPath = path
         StereoVideo.system = game.system
         StereoVideo.selected = 0
@@ -587,7 +587,11 @@ class SessionActivity : Activity(), LifecycleOwner {
     /** Called on the emulation GL thread after core initialization or device changes. */
     private fun applyLightGun() {
         NativeScreens.resetGuns()
-        if(TouchLightGun.choices(game.system).size<=1) return
+        if(!TouchLightGun.supported(game.system,core.id())) return
+        lightGunDevice=TouchLightGun.resolve(game.system,lightGunSelection,
+            if(lightGunSelection==TouchLightGun.AUTO) NativeScreens.detectGun(stereoPath) else 0)
+        val enabled=lightGunDevice.port()>=0
+        runOnUiThread { pad.lightGun=enabled }
         // Restore default joypads when disabling/changing an optional gun device.
         retro.setControllerType(0,1);retro.setControllerType(1,1)
         if(lightGunDevice.port()>=0) retro.setControllerType(lightGunDevice.port(),lightGunDevice.device())
@@ -598,9 +602,10 @@ class SessionActivity : Activity(), LifecycleOwner {
         }
         val choices=TouchLightGun.choices(game.system)
         AlertDialog.Builder(this).setTitle("Touch light gun").setSingleChoiceItems(
-            choices.map { it.label() }.toTypedArray(),choices.indexOf(lightGunDevice).coerceAtLeast(0)) { dialog,index ->
-            pad.release();lightGunDevice=choices[index];pad.lightGun=lightGunDevice.port()>=0
-            getSharedPreferences("lightguns",MODE_PRIVATE).edit().putInt(game.id,index).apply()
+            (listOf("Auto · detect from game")+choices.map { it.label() }).toTypedArray(),
+            (lightGunSelection+1).coerceIn(0,choices.size)) { dialog,index ->
+            pad.release();lightGunSelection=index-1
+            getSharedPreferences("lightguns",MODE_PRIVATE).edit().putInt(game.id,lightGunSelection).apply()
             retro.queueEvent { applyLightGun() }
             dialog.dismiss();resumeFromMenu()
         }.setOnCancelListener { resumeFromMenu() }.show()
@@ -626,7 +631,7 @@ class SessionActivity : Activity(), LifecycleOwner {
             menuItems.add("N64 bob deinterlacing: $mode")
         }
         val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
-        if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${lightGunDevice.label()}")
+        if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${if(lightGunSelection==TouchLightGun.AUTO) "Auto · " else ""}${lightGunDevice.label()}")
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->

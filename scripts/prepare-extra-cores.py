@@ -65,13 +65,37 @@ play-manifest:
                 text=re.sub(r'(S9xSetController\(port, '+kind+r', [^;]+;)',r'\1\n            Settings.NormalControls = 0;',text)
             text=text.replace('retro_devices[port] = RETRO_DEVICE_LIGHTGUN_JUSTIFIER;',
                 'retro_devices[port] = RETRO_DEVICE_LIGHTGUN_JUSTIFIER;\n            S9xMapPointer(BTN_POINTER, S9xGetCommandT("Pointer Justifier1"));')
+            text+='\n#include "'+str(ROOT/'src/main/cpp/play_snes_guns.h')+'"\n'
+            text+='\n__attribute__((visibility("default"))) int play_detect_lightgun(void) { int device=playSnesGun(Memory.ROMCRC32, Memory.ROMName, Settings.CurrentROMisSuperScopeCompatible); return device ? (1 << 16) | device : 0; }\n'
             generated=OUT/'lightgun-snes-libretro.c';write(generated,text);patched.append(generated.resolve())
         else:patched.append(source)
     sources=patched
  if name=='genesis':
     patched=[]
     for source in sources:
-        if source.name in ('system.c','vdp_ctrl.c'):
+        if source.name=='libretro.c' and source.parent.name=='libretro':
+            # Capture the core's own header/CRC detection before frontend overrides.
+            text='#define retro_load_game play_upstream_gun_load_game\n'+source.read_text()
+            text+='\n#undef retro_load_game\nstatic int playDetectedGun=0;\n'
+            text+='__attribute__((visibility("default"))) int play_detect_lightgun(void) { return playDetectedGun; }\n'
+            text+='''bool retro_load_game(const struct retro_game_info* info) {
+  playDetectedGun=0;
+  // The core retains the previous active peripheral across content unloads.
+  // Begin detection from neutral joypads so Auto never inherits another game.
+  input.system[0]=input.system[1]=SYSTEM_GAMEPAD;
+  old_system[0]=old_system[1]=-1;
+  bool loaded=play_upstream_gun_load_game(info);
+  if(loaded) for(int port=0;port<2;port++) {
+    int device=input.system[port]==SYSTEM_LIGHTPHASER ? RETRO_DEVICE_PHASER :
+      input.system[port]==SYSTEM_MENACER ? RETRO_DEVICE_MENACER :
+      input.system[port]==SYSTEM_JUSTIFIER ? RETRO_DEVICE_JUSTIFIERS : 0;
+    if(device) { playDetectedGun=(port << 16) | device; break; }
+  }
+  return loaded;
+}
+'''
+            generated=OUT/'lightgun-genesis-libretro.c';write(generated,text);patched.append(generated.resolve())
+        elif source.name in ('system.c','vdp_ctrl.c'):
             text=source.read_text()
             original='(work_ram[0x1ffb] & cart.special & HW_3D_GLASSES)'
             assert original in text

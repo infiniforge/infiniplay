@@ -17,6 +17,18 @@ public class TouchLightGunTest {
      assertEquals(core.id(),expected,TouchLightGun.supported(core.system(),core.id()));
    }
  }
+ @Test public void automaticRecommendationsAndManualOverridesStayDistinct() {
+   assertEquals(TouchLightGun.OFF,TouchLightGun.resolve(Console.NES,TouchLightGun.AUTO,0));
+   assertEquals("Zapper",TouchLightGun.resolve(Console.NES,TouchLightGun.AUTO,(1<<16)|258).label());
+   assertEquals(0,TouchLightGun.resolve(Console.NES,TouchLightGun.AUTO,258).port());
+   assertEquals("Menacer",TouchLightGun.resolve(Console.MEGADRIVE,TouchLightGun.AUTO,(1<<16)|516).label());
+   assertEquals("Justifier",TouchLightGun.resolve(Console.SNES,TouchLightGun.AUTO,(1<<16)|516).label());
+   assertEquals(TouchLightGun.OFF,TouchLightGun.resolve(Console.SNES,0,(1<<16)|260));
+   assertEquals("Justifier",TouchLightGun.resolve(Console.SNES,2,(1<<16)|260).label());
+   assertEquals(TouchLightGun.OFF,TouchLightGun.resolve(Console.SNES,TouchLightGun.AUTO,(3<<16)|260));
+   assertEquals(TouchLightGun.OFF,TouchLightGun.resolve(Console.MASTERSYSTEM,TouchLightGun.AUTO,772));
+   assertEquals(TouchLightGun.OFF,TouchLightGun.resolve(Console.NES,99,(1<<16)|258));
+ }
  @Test public void aimIsRelativeToRenderedImageNotWindowBorders() {
    var r=new ScreenLayout.Rect(100,50,900,650);
    assertArrayEquals(new double[]{.5,.5},TouchLightGun.aim(r,500,350,false),.00001);

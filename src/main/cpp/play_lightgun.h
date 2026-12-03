@@ -16,3 +16,18 @@ extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_gun(JNIEnv*,
 extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_resetGuns(JNIEnv*,jclass) {
   playLightGuns={};
 }
+
+#include <dlfcn.h>
+// Query only an already loaded core; never load another binary for detection.
+extern "C" JNIEXPORT jint JNICALL Java_com_infiniplay_NativeScreens_detectGun(JNIEnv* env,jclass,jstring path) {
+  if(!path) return 0;
+  const char* name=env->GetStringUTFChars(path,nullptr);
+  if(!name) return 0;
+  void* handle=dlopen(name,RTLD_NOW|RTLD_NOLOAD);
+  env->ReleaseStringUTFChars(path,name);
+  if(!handle) return 0;
+  auto query=reinterpret_cast<int(*)()>(dlsym(handle,"play_detect_lightgun"));
+  int result=query ? query() : 0;
+  dlclose(handle);
+  return result;
+}

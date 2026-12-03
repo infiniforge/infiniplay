@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.4.6"
+        versionCode = 20
+        versionName = "0.4.7"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -49,6 +49,8 @@ val prepareHost by
             file("third-party.lock.json"),
             file("src/main/cpp/play_screens.h"),
             file("src/main/cpp/play_keyboard.h"),
+            file("src/main/cpp/play_lightgun.h"),
+            file("src/main/cpp/play_snes_guns.h"),
         )
         outputs.files(
             listOf(
@@ -77,6 +79,8 @@ val buildTermuxNative by
             file("src/main/cpp/pce_adapter.c"),
             file("src/main/cpp/ngp_adapter.c"),
             file("src/main/cpp/play_keyboard.h"),
+            file("src/main/cpp/play_lightgun.h"),
+            file("src/main/cpp/play_snes_guns.h"),
         )
         outputs.files(
             listOf(
