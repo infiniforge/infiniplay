@@ -17,6 +17,9 @@ state-load operations clear pending eye pairs and cached source images.
 
 Virtual Boy requests gap-free side-by-side white eye images from Beetle VB,
 allowing full eye separation before output conversion. Flat shows its left eye.
+Virtual Boy Parallel and Cross-eye output presents both views in red on black.
+This console-specific output palette preserves red intensity and alpha after
+packing, without modifying the original eye images or anaglyph conversion.
 Master System reads the core's existing 3D-cartridge flag and glasses register.
 Generated build copies of Genesis Plus GX's system/VDP files disable its legacy
 one-eye suppression and export the shutter phase. Ordinary cartridges retain

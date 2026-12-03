@@ -60,9 +60,33 @@ object StereoVideo {
             output=FxRenderTarget(fbo[0],ew,eh,tex[0],alphaMode=FxAlphaMode.OPAQUE)
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,binding[0])
         }
-        val result=renderer!!.render(input,output!!,FxStereoOptions(modes[selected.coerceIn(modes.indices)],glasses=FxAnaglyph.RED_CYAN,viewPosition=position))
-        if(result is FxRenderResult.Success) { presentable=true;output!!.attachedTextureName!! } else { report(result.toString());0 }
+        val mode=modes[selected.coerceIn(modes.indices)]
+        val result=renderer!!.render(input,output!!,FxStereoOptions(mode,glasses=FxAnaglyph.RED_CYAN,viewPosition=position))
+        if(result is FxRenderResult.Success) {
+            if(system==Console.VIRTUALBOY && mode in listOf(FxStereoMode.PARALLEL,FxStereoMode.CROSS_EYE))
+                applyVirtualBoyRed(output!!)
+            presentable=true;output!!.attachedTextureName!!
+        } else { report(result.toString());0 }
     } catch(error: Exception) { report(error.toString());0 }
+    }
+    /** Keep the converted red intensity and alpha; remove green/blue from both packed eyes. */
+    private fun applyVirtualBoyRed(target: FxRenderTarget) {
+        val framebuffer=IntArray(1).also { GL.glGetIntegerv(GL.GL_DRAW_FRAMEBUFFER_BINDING,it,0) }[0]
+        val mask=IntArray(4).also { GL.glGetIntegerv(GL.GL_COLOR_WRITEMASK,it,0) }
+        val clear=FloatArray(4).also { GL.glGetFloatv(GL.GL_COLOR_CLEAR_VALUE,it,0) }
+        val scissor=GL.glIsEnabled(GL.GL_SCISSOR_TEST)
+        try {
+            GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER,target.framebufferName)
+            GL.glDisable(GL.GL_SCISSOR_TEST)
+            GL.glColorMask(false,true,true,false)
+            GL.glClearColor(0f,0f,0f,0f)
+            GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+        } finally {
+            GL.glColorMask(mask[0]!=0,mask[1]!=0,mask[2]!=0,mask[3]!=0)
+            GL.glClearColor(clear[0],clear[1],clear[2],clear[3])
+            if(scissor) GL.glEnable(GL.GL_SCISSOR_TEST)
+            GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER,framebuffer)
+        }
     }
     private fun report(message: String) { if(message!=failure) {failure=message;Log.e("InfiniPlayStereo",message)} }
 }
