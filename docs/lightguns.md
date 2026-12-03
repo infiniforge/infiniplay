@@ -109,5 +109,6 @@ and CRC-only recommendations, unknown-game fallback, cross-game isolation and
 recommendations surviving manual Off. Fixtures are generated original programs;
 CRC-targeted padding exercises database rows without including game content.
 The portable policy tests verify Auto resolution, manual overrides, stable saved
-indices and rejection of incompatible recommendations. Device acceptance of Auto
-remains separate from the user's confirmed manual light-gun support in 0.4.6.
+indices and rejection of incompatible recommendations. The user subsequently reported Auto detection working on device in 0.4.7.
+The report did not identify individual games, regions or peripheral profiles;
+it confirms the reported workflow without establishing exhaustive coverage.

@@ -210,6 +210,7 @@ programs exercise actual NES 2.0 and NES/Master System CRC database detection,
 Genesis Menacer/Justifier cartridge headers, SNES title/CRC detection and unknown
 content. The core probes verify that recommendations survive manual Off and do
 not leak from a previous game. Auto-selected devices are polled for gun input.
-These checks complement the full build/21-core suite; on-device Auto acceptance
-and individual retail game/region coverage remain pending. See [detection
+These checks complement the full build/21-core suite. The user subsequently
+reported Auto working on device in 0.4.7; individual game/region coverage was
+not specified and remains unverified. See [detection
 coverage and adapters](lightguns.md).
