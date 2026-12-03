@@ -114,53 +114,55 @@ class MediaImport(private val context: Context) {
             return MediaSources(context,item).use { media ->
                 val first=media.entry()
                 fun visit(relative: String, src: MediaSources.Node, depth: Int): String {
-                    require(depth<=3) {"Media references are nested too deeply"}
-                    val safe=MediaManifest.path(relative)
-                    replacements[safe]?.let {return it}
-                    claim()
-                    replacements[safe]=safe
-                    PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
-                    val target=File(directory,safe)
-                    if(safe.endsWith(".nrg",true)) {
-                        require(system in setOf(Console.PSX,Console.SATURN,Console.SEGACD,Console.PCECD,Console.THREEDO)) {"NRG requires a supported CD system"}
-                        val device=src.device()
-                        val source=if(device!=null) object:org.infiniforge.vault.disc.NrgImage.Source {
-                            override fun size()=device.size
-                            override fun readAt(position:Long,data:ByteArray,offset:Int,length:Int)=device.readAt(position,data,offset,length)
-                        } else {
-                            bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
-                            null
-                        }
-                        val layout=if(source!=null)org.infiniforge.vault.disc.NrgImage.inspect(source) else org.infiniforge.vault.disc.NrgImage.inspect(target)
-                        PlayDiagnostics.event("import.nrg.layout",layout.toString())
-                        val output=File(directory,"$safe.tracks")
-                        val cue=if(source!=null) org.infiniforge.vault.disc.NrgImage.normalize(source,output,maxBytes-bytes)
-                            else org.infiniforge.vault.disc.NrgImage.normalize(target,output,maxBytes-bytes)
-                        val generated=output.listFiles()!!.filter {it.isFile}
-                        claim(generated.size)
-                        bytes+=generated.sumOf {it.length()}
-                        replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
-                        return replacements.getValue(safe)
-                    }
-                    bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
-                    if(target.extension.lowercase() in setOf("cue","m3u")) {
-                        require(target.length()<=1024*1024) {"Manifest is too large"}
-                        var text=target.readText()
-                        for(ref in MediaManifest.references(target.name,text)) {
-                            val prefix=safe.substringBeforeLast('/',"")
-                            val child=if(prefix.isEmpty())ref else "$prefix/$ref"
-                            val prepared=visit(child,src.relative(ref),depth+1)
-                            if(target.extension.equals("m3u",true) && prepared!=child) {
-                                val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
-                                text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
+                    try {
+                        require(depth<=3) {"Media references are nested too deeply"}
+                        val safe=MediaManifest.path(relative)
+                        replacements[safe]?.let {return it}
+                        claim()
+                        replacements[safe]=safe
+                        PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
+                        val target=File(directory,safe)
+                        if(safe.endsWith(".nrg",true)) {
+                            require(system in setOf(Console.PSX,Console.SATURN,Console.SEGACD,Console.PCECD,Console.THREEDO)) {"NRG requires a supported CD system"}
+                            val device=src.device()
+                            val source=if(device!=null) object:org.infiniforge.vault.disc.NrgImage.Source {
+                                override fun size()=device.size
+                                override fun readAt(position:Long,data:ByteArray,offset:Int,length:Int)=device.readAt(position,data,offset,length)
+                            } else {
+                                bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
+                                null
                             }
+                            val layout=if(source!=null)org.infiniforge.vault.disc.NrgImage.inspect(source) else org.infiniforge.vault.disc.NrgImage.inspect(target)
+                            PlayDiagnostics.event("import.nrg.layout",layout.toString())
+                            val output=File(directory,"$safe.tracks")
+                            val cue=if(source!=null) org.infiniforge.vault.disc.NrgImage.normalize(source,output,maxBytes-bytes)
+                                else org.infiniforge.vault.disc.NrgImage.normalize(target,output,maxBytes-bytes)
+                            val generated=output.listFiles()!!.filter {it.isFile}
+                            claim(generated.size)
+                            bytes+=generated.sumOf {it.length()}
+                            replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
+                            return replacements.getValue(safe)
                         }
-                        val old=target.length()
-                        target.writeText(text)
-                        bytes+=target.length()-old
-                    }
-                    require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
-                    return safe
+                        bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
+                        if(target.extension.lowercase() in setOf("cue","m3u")) {
+                            require(target.length()<=1024*1024) {"Manifest is too large"}
+                            var text=target.readText()
+                            for(ref in MediaManifest.references(target.name,text)) {
+                                val prefix=safe.substringBeforeLast('/',"")
+                                val child=if(prefix.isEmpty())ref else "$prefix/$ref"
+                                val prepared=visit(child,src.relative(ref),depth+1)
+                                if(target.extension.equals("m3u",true) && prepared!=child) {
+                                    val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
+                                    text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
+                                }
+                            }
+                            val old=target.length()
+                            target.writeText(text)
+                            bytes+=target.length()-old
+                        }
+                        require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
+                        return safe
+                    } finally {src.close()}
                 }
                 val imported=visit(MediaManifest.path(first.name),first,0)
                 val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)

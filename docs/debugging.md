@@ -42,3 +42,13 @@ intact, and M3U display labels retain the original disc names.
 Old v2 imports can reuse retained encoded tracks and create new short descriptors
 without downloading/copying the disc again. Game IDs and saves remain unchanged.
 See [audio and archive import](media-import.md) for the current playback policy.
+
+## Track-count import failure (0.5.4)
+
+The reported 0.5.3 failure occurred while copying a CD companion, before audio
+preparation or core launch: `Too many open storage handles`. Play retained each
+completed track's positional descriptor until the entire import ended, exhausting
+Folder's 32 concurrent source slots. Version 0.5.4 closes each copied track and
+releases normalization-only handles in a per-file finalizer. Folder's limit and
+InfiniSelect source routing are unchanged. `source.closed` messages include the
+remaining retained-handle count for future reports.

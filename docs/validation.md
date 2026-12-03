@@ -291,3 +291,18 @@ firmware metadata, native logs, credential redaction and bounded output. These
 probes do not install/navigate activities or test the Android share sheet, audible
 CD playback, every decoder, retail discs/BIOS, or multi-disc/lifecycle acceptance.
 The debug-report workflow supports investigating those remaining device failures.
+
+## Provider handle lifetime (0.5.4)
+
+The build wrapper, portable tests, all 25 bundled-core probes and APK packaging
+checks passed using the existing unchanged native engine cache. The Android ART
+import/session suite also passed with its archive, NRG and audio fixtures.
+
+A new Android ContentProvider fixture enforces Folder's 32 simultaneous-handle
+budget. The actual InfiniSelect → MediaSources → MediaImport path imports a
+99-track CUE with byte-identical payloads, a measured peak of one provider handle,
+and zero retained handles after completion. An injected provider failure at
+track 80 removes the partial import and releases all handles. A copy byte-limit
+failure releases its source before the containing MediaSources scope closes.
+Original fixture contents remain unchanged. The provider runs locally under ART;
+real Folder/SFTP throughput and retail-disc playback still need device retesting.

@@ -8,7 +8,8 @@ import java.io.*
 
 /** Owns provider handles and any stream-only archive staging for one import/probe. */
 internal class MediaSources(private val context: Context, item: SelectionItem) : Closeable {
-    interface Node {
+    interface Node : Closeable {
+        override fun close() {}
         val name: String
         val size: Long?
         fun device(): BlockDevice?
@@ -43,7 +44,18 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             }
             return opened?.let(::borrow)
         }
-        override fun open(): InputStream = device()?.let { BlockDeviceInputStream(it) } ?: StorageAccess.openRead(context,source.contentUri)
+        override fun open(): InputStream = device()?.let { dev ->
+            // BlockDeviceInputStream borrows its device: close the owning node too.
+            object:FilterInputStream(BlockDeviceInputStream(dev)) {
+                override fun close() {try {super.close()} finally {this@Direct.close()}}
+            }
+        } ?: StorageAccess.openRead(context,source.contentUri)
+        override fun close() {
+            val dev=opened ?: return
+            opened=null;attempted=false
+            handles.remove(dev)
+            try {dev.close()} finally {PlayDiagnostics.event("source.closed","file=$name retained=${handles.size}")}
+        }
         override fun relative(reference: String): Node {
             val uri=InfiniSelect.resolveRelativeLocation(context,source.authoritativeUri,MediaManifest.path(reference))
                 ?: error("Cannot resolve $reference; select this set from a directory accessible through InfiniFolder")
@@ -94,7 +106,14 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                 override val name=path
                 override val size=info.sizeBytes
                 override fun device(): BlockDevice?=runCatching {reader.getEntryBlockDevice(outerName,path,borrow(dev))}.getOrNull()
-                override fun open(): InputStream=device()?.let { require(it.size<=limit) {"Archive entry exceeds import limit"}; BlockDeviceInputStream(it) }
+                override fun open(): InputStream=device()?.let { member ->
+                    try {
+                        require(member.size<=limit) {"Archive entry exceeds import limit"}
+                        object:FilterInputStream(BlockDeviceInputStream(member)) {
+                            override fun close() {try {super.close()} finally {member.close()}}
+                        }
+                    } catch(error:Throwable) {member.close();throw error}
+                }
                     ?: reader.openImportEntry(outerName,path,{BlockDeviceInputStream(dev)},limit,device=borrow(dev))
                 override fun relative(reference: String)=member(ArchiveMedia.resolve(entries.keys,path,reference))
             }

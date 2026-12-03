@@ -35,6 +35,13 @@ seekable descriptor, without first copying the complete NRG. Compressed archive
 entries still require decoding; direct random access is never claimed for their
 decoded bytes. Sources that cannot seek are staged once per archive operation.
 
+Plain-file provider handles close as soon as each track copy finishes; positional
+NRG handles close after that image is normalized. A containing archive keeps its
+one shared source handle for the operation. Stream wrappers explicitly release
+their owned devices because BlockDeviceInputStream itself only borrows a device.
+Failure and size-limit paths use the same release scopes. A 99-track CUE therefore
+does not require 99 simultaneous remote/provider handles.
+
 The emulator requires local paths, so chosen ROMs, discs and required companions
 still have private working copies. Decoded PCM uses a positional block/prefix cache;
 existing explicit Sound export APIs still use random WAV header writes. Selected source media is always opened

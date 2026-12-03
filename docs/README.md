@@ -24,4 +24,4 @@ Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto
 
 - [Archive, NRG, CD audio and positional import](media-import.md).
 
-- [Debug reports and CD loading diagnostics](debugging.md).
+- [Debug reports and CD loading diagnostics](debugging.md), including per-track provider handle lifetime.

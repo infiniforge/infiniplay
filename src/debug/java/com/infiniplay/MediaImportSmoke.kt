@@ -85,6 +85,7 @@ object MediaImportSmoke {
      evidence.appendText("PASS CD audio ${cue.name} raw=$raw\n")
     }
    }
+   MediaHandleSmoke.verify(context,work,evidence)
    PlayDiagnostics.nativeCapture(context)
    PlayDiagnostics.snapshot("launch",mapOf("directory" to nrgGame.id,"entry" to nrgGame.file,"core" to "segacd_us","system" to "SEGACD"))
    PlayDiagnostics.event("privacy.probe","sftp://privateuser:VERY_PRIVATE_VALUE@example.com/game?access_token=VERY_PRIVATE_VALUE")
