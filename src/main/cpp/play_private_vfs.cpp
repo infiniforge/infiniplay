@@ -1,0 +1,109 @@
+#include "play_private_vfs.h"
+#include "play_diagnostics.h"
+#include <jni.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <dirent.h>
+#include <cerrno>
+#include <cstring>
+#include <algorithm>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace {
+struct Backing {int fd;int64_t length;Backing(int f,int64_t n):fd(f),length(n){} ~Backing(){if(fd>=0)::close(fd);}};
+struct View {std::shared_ptr<Backing> backing;std::string path;int64_t position=0;std::mutex lock;};
+struct Directory {DIR* dir;std::string path,name;};
+std::mutex mutex;
+std::unordered_map<std::string,std::shared_ptr<Backing>> files;
+std::unordered_map<retro_vfs_file_handle*,std::shared_ptr<View>> views;
+retro_vfs_interface* base=nullptr;
+retro_vfs_interface api{};
+std::string normalized(const char* p) {
+    std::string path=p?p:"";if(path.find("://")!=std::string::npos)return path;
+    std::vector<std::string> parts;size_t start=0;
+    while(start<path.size()) {auto end=path.find('/',start);if(end==std::string::npos)end=path.size();auto part=path.substr(start,end-start);
+        if(part=="..") {if(!parts.empty())parts.pop_back();} else if(!part.empty() && part!=".")parts.push_back(part);start=end+1;}
+    std::string result=path.empty() || path[0]!='/'?"":"/";
+    for(auto& part:parts){if(!result.empty() && result.back()!='/')result+='/';result+=part;}return result;
+}
+std::shared_ptr<View> view(retro_vfs_file_handle* h) {std::lock_guard<std::mutex> guard(mutex);auto i=views.find(h);return i==views.end()?nullptr:i->second;}
+std::shared_ptr<Backing> backing(const char* p) {std::lock_guard<std::mutex> guard(mutex);auto i=files.find(normalized(p));return i==files.end()?nullptr:i->second;}
+const char* getPath(retro_vfs_file_handle* h) {auto v=view(h);return v?v->path.c_str():(base && base->get_path?base->get_path(h):nullptr);}
+retro_vfs_file_handle* openFile(const char* path,unsigned mode,unsigned hints) {
+    auto data=backing(path);if(!data)return base && base->open?base->open(path,mode,hints):nullptr;
+    if(mode&RETRO_VFS_FILE_ACCESS_WRITE)return nullptr;
+    auto v=std::make_shared<View>();v->backing=data;v->path=normalized(path);
+    auto h=reinterpret_cast<retro_vfs_file_handle*>(v.get());std::lock_guard<std::mutex> guard(mutex);views[h]=v;return h;
+}
+int closeFile(retro_vfs_file_handle* h) {
+    {std::lock_guard<std::mutex> guard(mutex);auto i=views.find(h);if(i!=views.end()){views.erase(i);return 0;}}
+    return base && base->close?base->close(h):-1;
+}
+int64_t sizeFile(retro_vfs_file_handle* h) {auto v=view(h);return v?v->backing->length:(base && base->size?base->size(h):-1);}
+int64_t tellFile(retro_vfs_file_handle* h) {auto v=view(h);if(!v)return base && base->tell?base->tell(h):-1;std::lock_guard<std::mutex> guard(v->lock);return v->position;}
+int64_t seekFile(retro_vfs_file_handle* h,int64_t offset,int where) {
+    auto v=view(h);if(!v)return base && base->seek?base->seek(h,offset,where):-1;
+    std::lock_guard<std::mutex> guard(v->lock);
+    int64_t from=where==RETRO_VFS_SEEK_POSITION_START?0:where==RETRO_VFS_SEEK_POSITION_CURRENT?v->position:where==RETRO_VFS_SEEK_POSITION_END?v->backing->length:-1;
+    if(from<0)return -1;__int128 next=(__int128)from+offset;
+    if(next<0 || next>std::numeric_limits<int64_t>::max())return -1;v->position=(int64_t)next;return v->position;
+}
+int64_t readFile(retro_vfs_file_handle* h,void* bytes,uint64_t length) {
+    auto v=view(h);if(!v)return base && base->read?base->read(h,bytes,length):-1;
+    std::lock_guard<std::mutex> guard(v->lock);
+    if(v->position>=v->backing->length)return 0;
+    size_t n=(size_t)std::min<uint64_t>({length,(uint64_t)(v->backing->length-v->position),(uint64_t)std::numeric_limits<ssize_t>::max()});
+    ssize_t got;do {got=pread(v->backing->fd,bytes,n,(off_t)v->position);}while(got<0 && errno==EINTR);
+    if(got>0)v->position+=got;
+    if(got<0)playDiagnosticCoreLog(3,("PCM VFS read failed: "+v->path+" errno="+std::to_string(errno)).c_str());
+    return got;
+}
+int64_t writeFile(retro_vfs_file_handle* h,const void* data,uint64_t n) {if(view(h))return -1;return base && base->write?base->write(h,data,n):-1;}
+int flushFile(retro_vfs_file_handle* h) {if(view(h))return 0;return base && base->flush?base->flush(h):-1;}
+int removeFile(const char* p) {if(backing(p))return -1;return base && base->remove?base->remove(p):-1;}
+int renameFile(const char* a,const char* b) {if(backing(a)||backing(b))return -1;return base && base->rename?base->rename(a,b):-1;}
+int64_t truncateFile(retro_vfs_file_handle* h,int64_t n) {if(view(h))return -1;return base && base->truncate?base->truncate(h,n):-1;}
+int statFile(const char* p,int32_t* size) {
+    auto b=backing(p);if(b){if(size)*size=(int32_t)std::min<int64_t>(b->length,INT32_MAX);return RETRO_VFS_STAT_IS_VALID;}
+    struct stat st{};if(::stat(p,&st)!=0)return 0;if(size)*size=(int32_t)std::min<int64_t>(st.st_size,INT32_MAX);
+    return RETRO_VFS_STAT_IS_VALID|(S_ISDIR(st.st_mode)?RETRO_VFS_STAT_IS_DIRECTORY:0)|(S_ISCHR(st.st_mode)?RETRO_VFS_STAT_IS_CHARACTER_SPECIAL:0);
+}
+int mkdirFile(const char* p) {return ::mkdir(p,0700);}
+retro_vfs_dir_handle* openDirectory(const char* p,bool) {DIR* dir=::opendir(p);if(!dir)return nullptr;return reinterpret_cast<retro_vfs_dir_handle*>(new Directory{dir,p,""});}
+bool readDirectory(retro_vfs_dir_handle* h) {auto d=reinterpret_cast<Directory*>(h);auto e=::readdir(d->dir);if(!e)return false;d->name=e->d_name;return true;}
+const char* directoryName(retro_vfs_dir_handle* h) {return reinterpret_cast<Directory*>(h)->name.c_str();}
+bool directoryIsDir(retro_vfs_dir_handle* h) {auto d=reinterpret_cast<Directory*>(h);struct stat s{};return ::stat((d->path+"/"+d->name).c_str(),&s)==0 && S_ISDIR(s.st_mode);}
+int closeDirectory(retro_vfs_dir_handle* h) {auto d=reinterpret_cast<Directory*>(h);int result=::closedir(d->dir);delete d;return result;}
+}
+bool playHasPrivateFiles() {std::lock_guard<std::mutex> guard(mutex);return !files.empty();}
+bool playSetPrivateFiles(const char* const* paths,const int* descriptors,const int64_t* lengths,size_t count) {
+    std::unordered_map<std::string,std::shared_ptr<Backing>> replacement;
+    for(size_t i=0;i<count;i++) {
+        if(!paths[i] || descriptors[i]<0 || lengths[i]<0)return false;
+        int fd=dup(descriptors[i]);if(fd<0)return false;
+        replacement[normalized(paths[i])]=std::make_shared<Backing>(fd,lengths[i]);
+    }
+    std::lock_guard<std::mutex> guard(mutex);files.swap(replacement);return true;
+}
+retro_vfs_interface* playPrivateVfsInterface(retro_vfs_interface* fallback) {
+    if(fallback)base=fallback;
+    api.get_path=getPath;api.open=openFile;api.close=closeFile;api.size=sizeFile;api.tell=tellFile;api.seek=seekFile;api.read=readFile;api.write=writeFile;
+    api.flush=flushFile;api.remove=removeFile;api.rename=renameFile;api.truncate=truncateFile;api.stat=statFile;api.mkdir=mkdirFile;
+    api.opendir=openDirectory;api.readdir=readDirectory;api.dirent_get_name=directoryName;api.dirent_is_dir=directoryIsDir;api.closedir=closeDirectory;return &api;
+}
+extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_privateFiles(JNIEnv* env,jclass,jobjectArray names,jintArray fds,jlongArray sizes) {
+    if(!names || !fds || !sizes){playSetPrivateFiles(nullptr,nullptr,nullptr,0);return;}
+    auto n=env->GetArrayLength(names);if(n!=env->GetArrayLength(fds) || n!=env->GetArrayLength(sizes) || n>512)return;
+    std::vector<std::string> strings;std::vector<const char*> paths;std::vector<int> descriptors(n);std::vector<int64_t> lengths(n);
+    auto fd=env->GetIntArrayElements(fds,nullptr);auto size=env->GetLongArrayElements(sizes,nullptr);
+    for(int i=0;i<n;i++){auto name=(jstring)env->GetObjectArrayElement(names,i);auto text=env->GetStringUTFChars(name,nullptr);strings.emplace_back(text);env->ReleaseStringUTFChars(name,text);env->DeleteLocalRef(name);descriptors[i]=fd[i];lengths[i]=size[i];}
+    env->ReleaseIntArrayElements(fds,fd,JNI_ABORT);env->ReleaseLongArrayElements(sizes,size,JNI_ABORT);
+    for(auto& text:strings)paths.push_back(text.c_str());
+    if(!playSetPrivateFiles(paths.data(),descriptors.data(),lengths.data(),n))
+        env->ThrowNew(env->FindClass("java/io/IOException"),"Cannot retain CD PCM descriptors");
+}

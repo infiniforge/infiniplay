@@ -53,6 +53,7 @@ internal class LoadingOverlay(private val activity: Activity) {
         }
         card.addView(spinner, LinearLayout.LayoutParams(dp(64), dp(64)))
         card.addView(title, LinearLayout.LayoutParams(-2, -2))
+        card.addView(PlayUi.button(activity,"Share debug report") {PlayDiagnostics.share(activity)},LinearLayout.LayoutParams(-2,-2))
         cover.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         dialog.setContentView(cover)
     }

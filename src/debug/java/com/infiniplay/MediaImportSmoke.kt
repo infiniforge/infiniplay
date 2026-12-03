@@ -9,6 +9,7 @@ import java.io.File
 
 /** Debug-only, generated-media probe run with ART; no UI, commercial media or installed app required. */
 object MediaImportSmoke {
+ @JvmStatic external fun probeVfs(path:String,cue:String,corePath:String,raw:Boolean):String?
  @JvmStatic fun main(args:Array<String>) {
   val work=File(args[0])
   val evidence=File(work,"evidence.txt")
@@ -22,6 +23,8 @@ object MediaImportSmoke {
     override fun getFilesDir()=File(work,"files").apply {mkdirs()}
     override fun getCacheDir()=File(work,"cache").apply {mkdirs()}
    }
+   PlayDiagnostics.nativeCapture(context)
+   System.load(File(args[1]).absolutePath)
    val importer=MediaImport(context)
    fun item(file:File)=SelectionItem(Uri.fromFile(file),file.name,sizeBytes=file.length(),sourceReference=Uri.fromFile(file).toString())
    val rom=File(work,"fixture.nes").readBytes()
@@ -48,7 +51,7 @@ object MediaImportSmoke {
    val nrg=File(work,"original.nrg")
    val original=nrg.readBytes()
    val nrgGame=importer.game(item(nrg),Console.THREEDO)
-   check(nrgGame.file.endsWith(".tracks/disc.cue"))
+   check(nrgGame.file.endsWith(".cue") && nrgGame.file.contains("/.play-cd-"))
    check(!File(context.filesDir,"games/${nrgGame.id}/${nrg.name}").exists()) {"Seekable NRG was unnecessarily staged"}
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
@@ -57,13 +60,41 @@ object MediaImportSmoke {
     val archive=File(work,"audio-archives/${cue.name}.zip")
     val game=importer.game(item(archive),Console.PSX)
     val imported=File(context.filesDir,"games/${game.file}")
-    check(imported.readText().contains(".cdda/track.wav\" WAVE"))
-    val wav=imported.parentFile!!.walkTopDown().first {it.name=="track.wav" && it.parentFile!!.name.endsWith(".cdda")}
-    check((wav.length()-44)%2352==0L)
-    check(wav.length()>44)
-    check(wav.readBytes().drop(44).any {it!=0.toByte()}) {"Decoded tone is silent: ${cue.name}"}
-    evidence.appendText("PASS CD audio ${cue.name}\n")
+    check(!imported.readText().contains(".cdda/track.wav")) {"Import still performs a full PCM conversion"}
+    for(raw in listOf(false,true))CdAudioSession.prepare(context,imported,allowVorbis=true,rawPcm=raw).use { session ->
+     val runtime=session.entry.readText()
+     val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,runtime).single()
+     val track=File(session.entry.parentFile,ref)
+     val native=cue.name.startsWith("native-")
+     val caches=session.entry.parentFile!!.listFiles()!!.filter {it.extension=="cache"}
+     if(native) {
+      check(caches.isEmpty()) {"Native audio allocated a PCM cache"}
+      if(cue.name.contains("ogg"))check(runtime.contains(" OGG"))
+     } else {
+      check(caches.size==1)
+      check(caches.single().length()<100000) {"Complete PCM prepared before reads: ${cue.name}"}
+     }
+     if(!native || (raw && cue.name.contains("native-wav"))) {
+      check(!track.exists()) {"PCM file was eagerly materialized"}
+      if(raw)check(runtime.contains(" BINARY"))
+      session.registerNativeFiles()
+      val failure=probeVfs(track.absolutePath,session.entry.absolutePath,args[2],raw)
+      check(failure==null) {"Native VFS probe failed for ${cue.name}, raw=$raw: $failure"}
+      if(!native)check(caches.single().length()>=44) {"No on-demand read reached the Sound cache"}
+     }
+     evidence.appendText("PASS CD audio ${cue.name} raw=$raw\n")
+    }
    }
+   PlayDiagnostics.nativeCapture(context)
+   PlayDiagnostics.snapshot("launch",mapOf("directory" to nrgGame.id,"entry" to nrgGame.file,"core" to "segacd_us","system" to "SEGACD"))
+   PlayDiagnostics.event("privacy.probe","sftp://privateuser:VERY_PRIVATE_VALUE@example.com/game?access_token=VERY_PRIVATE_VALUE")
+   val report=PlayDiagnostics.createReport(context).readText()
+   check(report.contains("InfiniPlay debug report"))
+   check(report.contains("Firmware segacd_us"))
+   check(report.contains("Native core logging started"))
+   check(!report.contains("VERY_PRIVATE_VALUE") && !report.contains("privateuser"))
+   check(report.length<2000000)
+   evidence.appendText("PASS bounded debug report, firmware metadata, persistent native log and credential redaction\n")
    evidence.appendText("COMPLETE\n")
    kotlin.system.exitProcess(0)
   } catch(error:Throwable) {

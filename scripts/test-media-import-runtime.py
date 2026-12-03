@@ -28,25 +28,33 @@ rar+=rar_header(0x74,0x8000,body)+rom+rar_header(0x7b,0,b'')
 classes=[ROOT/'play-core/build/classes/java/test',ROOT/'play-core/build/classes/java/main',ROOT/'libraries/libinfinivault/disc-core/build/classes/java/main']
 subprocess.run(['java','-cp',os.pathsep.join(map(str,classes)),'com.infiniplay.core.NrgSmoke',str(work)],check=True,capture_output=True)
 audio=work/'audio';audio.mkdir();audio_archives=work/'audio-archives';audio_archives.mkdir()
-for ext in ['wav','mp3','flac','aiff','ogg','opus','m4a','aac','wma','wv']:
- target=audio/('track.'+ext)
- subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-f','lavfi','-i','sine=frequency=440:sample_rate=22050','-t','0.25','-ac','1',str(target)],check=True)
+for ext in ['wav','mp3','flac','aiff','ogg','opus','m4a','aac','wma','wv','native-wav','native-ogg','long-flac']:
+ native=ext.startswith('native-') or ext=='long-flac'
+ suffix=ext.split('-')[-1] if native else ext
+ target=audio/('track-'+ext+'.'+suffix)
+ subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-f','lavfi','-i','sine=frequency=440:sample_rate='+('44100' if native else '22050'),'-t','120' if ext=='long-flac' else '0.25','-ac','2' if native else '1',str(target)],check=True)
  cue=audio/(ext+'.cue');cue.write_text(f'FILE "{target.name}" WAVE\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n')
  with zipfile.ZipFile(audio_archives/(cue.name+'.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
   z.write(cue,cue.name);z.write(target,target.name)
 apk=work/'runtime.apk'
-shutil.copyfile(ROOT/'InfiniPlay-debug.apk',apk);apk.chmod(0o444)
+shutil.copyfile(Path(os.environ.get('INFINIPLAY_APK',ROOT/'InfiniPlay-debug.apk')),apk);apk.chmod(0o444)
 native=work/'native';native.mkdir()
 with zipfile.ZipFile(apk) as z:
  for name in z.namelist():
   if name.startswith('lib/arm64-v8a/')and name.endswith('.so'):
    target=native/Path(name).name;target.write_bytes(z.read(name));target.chmod(0o444)
+probe=work/'libcd_audio_probe.so'
+subprocess.run(['clang++','-shared','-fPIC','-std=c++17',str(ROOT/'scripts/cd-audio-vfs-probe.cpp'),
+ '-I'+str(ROOT/'src/main/cpp'),'-I'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp'),
+ '-I'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretro/libretro-common/include'),
+ '-I'+str(Path(os.environ['PREFIX'])/'include'),'-L'+str(native),'-llibretrodroid','-ldl','-o',str(probe)],check=True)
+subprocess.run(['patchelf','--remove-rpath',str(probe)],check=True);probe.chmod(0o444)
 sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in [*archives.iterdir(),*audio.iterdir(),*audio_archives.iterdir(),work/'original.nrg']}
 env=os.environ.copy();env['CLASSPATH']=str(apk)
 # Termux's preload alters ART startup; the native paths come only from the checked APK.
 env.pop('LD_PRELOAD',None);env.pop('LD_LIBRARY_PATH',None)
 with (work/'runtime.log').open('w')as log:
- result=subprocess.run(['/system/bin/app_process64','-Djava.library.path='+str(native),'/system/bin','com.infiniplay.MediaImportSmoke',str(work)],env=env,stdout=log,stderr=subprocess.STDOUT,timeout=180)
+ result=subprocess.run(['/system/bin/app_process64','-Djava.library.path='+str(native),'/system/bin','com.infiniplay.MediaImportSmoke',str(work),str(probe),str(native/'libgenesis.so')],env=env,stdout=log,stderr=subprocess.STDOUT,timeout=180)
 evidence=(work/'evidence.txt').read_text()if(work/'evidence.txt').exists()else 'No runtime evidence; inspect '+str(work/'runtime.log')
 print(evidence)
 assert result.returncode==0 and evidence.endswith('COMPLETE\n'), 'Android media import probe failed'

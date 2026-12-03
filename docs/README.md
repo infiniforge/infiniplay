@@ -23,3 +23,5 @@ See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, 
 Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto/On/Off selection in the pause menu, applied on the next launch.
 
 - [Archive, NRG, CD audio and positional import](media-import.md).
+
+- [Debug reports and CD loading diagnostics](debugging.md).

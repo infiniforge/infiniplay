@@ -1,6 +1,6 @@
 # InfiniPlay application
 
-InfiniPlay 0.5.2 is an independently built Android frontend running Libretro cores inside an emulator process. It owns system/core selection, a private imported game library, controller layouts, session lifecycle, save states and persistent game data. Libretro cores own emulation. InfiniSelect is the gateway to Folder-owned browsing and provider-neutral source resolution; InfiniFolder remains optional.
+InfiniPlay 0.5.3 is an independently built Android frontend running Libretro cores inside an emulator process. It owns system/core selection, a private imported game library, controller layouts, session lifecycle, save states and persistent game data. Libretro cores own emulation. InfiniSelect is the gateway to Folder-owned browsing and provider-neutral source resolution; InfiniFolder remains optional.
 
 Twenty-five bundled implementations cover the [first system batch](systems.md): Atari consoles/Lynx, Sega 8/16-bit consoles and CD/32X add-ons, NES/FDS, GB/GBC, SNES, PC Engine/CD, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color. N64, PlayStation, PSP, DS and 3DS now bundle Mupen64Plus-Next, PCSX-ReARMed, PPSSPP, DeSmuME and Citra respectively. gpSP and melonDS remain optional manual imports. These are not claims of tested game compatibility. The old placeholder design using a separately installed Libretro app has been superseded by the user's in-process selection.
 
@@ -17,3 +17,7 @@ Missing required firmware prompts through InfiniSelect before launch. Source gam
 See [architecture](architecture.md), [storage](storage.md), [validation](validation.md) and [licenses](third-party.md). Future work includes a core downloader/compatibility database, more bundled cores, verified DS/3DS devices, calibrated 3DS hardware variants, save export and richer library management. Local/SAF use works without Folder; manifests require provider access to their referenced siblings.
 
 The main screen uses the embedded InfiniSelect View with Recents, Favorites and Open. Setup is in a hamburger menu; no persistent system chooser is shown. File selection and incoming View/Share intents share immediate launch and interoperable .iflink collections. See [browser behavior](browser.md).
+
+CD audio stays encoded after import; the core plays supported original formats or
+reads a Sound-owned positional PCM view. Debug reports are available from the
+library, loader, error dialogs and pause menu. See [diagnostics](debugging.md).

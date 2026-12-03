@@ -1,0 +1,44 @@
+# CD loading diagnostics
+
+Tap **Debug** in the library, **Share debug report** on the loading screen, or
+**Share debug report** in the pause menu. Import/core-error dialogs also offer
+sharing. Sharing an error report leaves that dialog open so Return to library
+still works afterward. The report is created on a separate worker from import
+and emulation, then Android's share sheet lets you choose where to send it.
+
+For a failed game, reproduce the failure and share immediately. If the emulator
+process crashes, return to the library and tap Debug; its last persistent messages
+remain available. No destination is selected and nothing is sent automatically.
+
+## Included information
+
+- App/Android versions, device model, process memory and available disk space.
+- The selected system/core, core options, entry filename and source access mode.
+- Archive selection, copy byte counts/timings, NRG track tables and import errors.
+- Working-file sizes, CUE/M3U references, missing files, track modes, indices and
+  pregaps. Small probes at the declared data index report sector alignment and
+  Sega CD/Saturn boot-signature presence without attaching game data.
+- Required firmware filenames, expected/actual sizes and MD5/SHA-256 hashes.
+  Size checks alone do not establish that the correct regional BIOS was selected.
+- Persistent app/core messages and best-effort recent Android messages for this
+  app's UID. Reports distinguish native audio, positional PCM and duration scans.
+
+URI locations, credentials and common token/password fields are redacted. Game
+images and BIOS files are not attached; filenames and diagnostic messages remain
+visible. Reports are app-private until shared. Each exported text file is capped
+at 2 MiB; five recent report files are retained in cache. App and native logs
+rotate and native message rates are limited. Android may clear cached reports.
+
+## Large discs and compatibility changes
+
+Saturn and PC Engine CD explicitly disable complete-image RAM caching. Normal
+core file access and on-demand CHD decoding are retained. CUE/M3U boot descriptors
+use short, flat private filenames because Genesis Plus GX's CUE reader has
+128-byte line and 256-byte path buffers and builds subsequent FILE paths from the
+previous filename. Private symbolic links avoid copying large payloads again;
+a bounded copy is used only if links are unavailable. Original descriptors stay
+intact, and M3U display labels retain the original disc names.
+
+Old v2 imports can reuse retained encoded tracks and create new short descriptors
+without downloading/copying the disc again. Game IDs and saves remain unchanged.
+See [audio and archive import](media-import.md) for the current playback policy.

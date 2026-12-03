@@ -261,3 +261,33 @@ header formats and the second member's physical offset.
 These generated-content probes run without installing or navigating the app.
 They do not establish retail-game/BIOS compatibility, every codec, remote URI
 provider behavior, or Android activity/lifecycle acceptance.
+
+## CD diagnostics and encoded playback (0.5.3)
+
+The standalone build wrapper passed Play's 92 tests and Sound's 121 tests,
+Vault archive/NRG and InfiniSelect tests, the bundled 25-core synthetic probes,
+and APK ARM64/16 KiB/dependency/storage checks. The changed host was rebuilt from
+source. Unchanged core binaries were reused from the signature-verified 0.5.2 APK
+with matching source locks after the local engine build cache was cleared;
+this run does not establish a fresh complete engine source rebuild. Default
+standalone source-build commands and pinned engine sources remain unchanged.
+
+The APK's actual import/session code passed under Android ART with generated
+ROM archives, positional NRG and thirteen audio fixtures. Compatible WAVE/Vorbis
+created no PCM cache. Other fixtures retained their encoded files and read PCM
+through Android proxy descriptors and the app's public Libretro VFS adapter.
+Checks cover exact sizes/CD sector padding, independent open cursors, early/late
+reads, nonzero decoded samples, EOF, read-only operations and VFS version
+negotiation. The actual Genesis CD reader opened these virtual audio files.
+A two-minute FLAC exercises late seeking without eager whole-track conversion.
+Raw PCM variants are also compared against sectors returned by the actual
+Saturn and PC Engine CD readers, including Saturn hybrid VFS fallback. Native
+WAVE payload windows exclude container metadata and need no PCM cache.
+A separate real Genesis reader fixture reproduces long-name failure and verifies
+that short private aliases expose the original Sega CD boot header.
+
+All original fixture hashes remained unchanged. Debug report creation includes
+firmware metadata, native logs, credential redaction and bounded output. These
+probes do not install/navigate activities or test the Android share sheet, audible
+CD playback, every decoder, retail discs/BIOS, or multi-disc/lifecycle acceptance.
+The debug-report workflow supports investigating those remaining device failures.

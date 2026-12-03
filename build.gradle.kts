@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.5.2"
+        versionCode = 24
+        versionName = "0.5.3"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -50,6 +50,7 @@ val prepareHost by
             file("scripts/prepare-extra-cores.py"),
             file("third-party.lock.json"),
             file("src/main/cpp/play_screens.h"),
+            file("src/main/cpp/play_diagnostics.h"),
             file("src/main/cpp/play_keyboard.h"),
             file("src/main/cpp/play_lightgun.h"),
             file("src/main/cpp/play_snes_guns.h"),
@@ -58,6 +59,7 @@ val prepareHost by
             listOf(
                     "video.cpp",
                     "input.cpp",
+                    "environment.cpp",
                     "quicknes-sources.cmake",
                     "gambatte-sources.cmake",
                     "fceumm-sources.cmake",
@@ -78,6 +80,10 @@ val buildTermuxNative by
             file("src/main/cpp/play_screens.h"),
             file("scripts/build-native.py"),
             file("scripts/mupen-asm-defines.py"),
+            file("src/main/cpp/play_private_vfs.cpp"),
+            file("src/main/cpp/play_private_vfs.h"),
+            file("src/main/cpp/play_diagnostics.cpp"),
+            file("src/main/cpp/play_diagnostics.h"),
             file("src/main/cpp/fds_adapter.c"),
             file("src/main/cpp/fceumm_adapter.c"),
             file("src/main/cpp/pce_adapter.c"),
@@ -164,5 +170,6 @@ dependencies {
     implementation(project(":retro-host"))
     implementation("io.github.gretchycat.libinfiniselect:select-android:0.2.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
+    implementation("androidx.core:core:1.15.0")
     testImplementation("junit:junit:4.13.2")
 }

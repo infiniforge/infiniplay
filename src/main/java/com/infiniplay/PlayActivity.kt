@@ -39,6 +39,7 @@ class PlayActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        PlayDiagnostics.initialize(this)
         store = PlayStore(this)
         collections = PlayCollections(this)
         page = state?.getString("page") ?: "recents"
@@ -72,6 +73,7 @@ class PlayActivity : Activity() {
                 .apply { contentDescription = "Setup menu" }
         )
         top.addView(PlayUi.label(this, "InfiniPlay", 24f), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(PlayUi.button(this,"Debug") {PlayDiagnostics.share(this)}.apply {contentDescription="Share debug report"})
         root.addView(top)
         val tabs = LinearLayout(this)
         for ((id, label) in
@@ -777,8 +779,11 @@ class PlayActivity : Activity() {
             )
             return
         }
+        PlayDiagnostics.snapshot("launch",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to coreId,"entry" to game.file,"directory" to game.id))
+        PlayDiagnostics.event("launch.request","game=${game.name} system=${game.system} core=$coreId entry=${game.file}")
         val missing = Firmware.missing(coreId, File(filesDir, "firmware/$coreId"))
         if (missing.isNotEmpty()) {
+            PlayDiagnostics.event("firmware.missing","core=$coreId missing=${missing.map {it.name()}}")
             val next = missing.first()
             firmwareName = next.name()
             AlertDialog.Builder(this)
@@ -809,11 +814,12 @@ class PlayActivity : Activity() {
     }
 
     private fun <T> work(action: () -> T, label: String = "Loading…", done: (T) -> Unit) {
+        PlayDiagnostics.event("operation.begin",label)
         progress.beginWork()
         loadingLabel = label
         refreshLibrary()
         worker.execute {
-            val result = runCatching(action)
+            val result = runCatching(action).onFailure {PlayDiagnostics.failure("worker.failed label=$label",it)}
             runOnUiThread {
                 if (!isDestroyed) {
                     try {
@@ -822,8 +828,10 @@ class PlayActivity : Activity() {
                         pendingGame = null
                         restorePendingLaunch = false
                         progress.release()
+                        PlayDiagnostics.failure("operation.failed",error)
                         message("Unable to import", error.message ?: error.javaClass.simpleName)
                     } finally {
+                        PlayDiagnostics.event("operation.end",label)
                         progress.finishWork()
                         resumePendingLaunch()
                         refreshLibrary()
@@ -859,6 +867,7 @@ class PlayActivity : Activity() {
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton("Done", null)
+            .setNeutralButton("Share debug report") {_,_->PlayDiagnostics.share(this)}
             .show()
     }
 

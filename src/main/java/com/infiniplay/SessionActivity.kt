@@ -41,6 +41,7 @@ class SessionActivity : Activity(), LifecycleOwner {
     @Volatile private var lightGunDevice = TouchLightGun.OFF
     @Volatile private var lightGunSelection = TouchLightGun.AUTO
     private var closing = false
+    private var coreFailed = false
     private lateinit var mediaRow: LinearLayout
     private lateinit var eject: Button
     private lateinit var previous: Button
@@ -57,6 +58,13 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var downTime = 0L
     private val touchIdle = TouchControlsTimeout()
     private val touchHandler = Handler(Looper.getMainLooper())
+    private val memoryWatch=object:Runnable {
+        override fun run() {
+            if(!active || isFinishing || isDestroyed)return
+            PlayDiagnostics.sampleMemory(if(starting)"loading" else "running")
+            touchHandler.postDelayed(this,if(starting)1000L else 10000L)
+        }
+    }
     private val hideControls = object : Runnable {
         override fun run() {
             if(!active || controlsHidden || !::pad.isInitialized) return
@@ -129,6 +137,8 @@ class SessionActivity : Activity(), LifecycleOwner {
         }
     }
     private var frames = 0
+    private var cdAudio:CdAudioSession?=null
+    private val audioClosing=java.util.concurrent.atomic.AtomicBoolean()
     private val stateFile
         get() = File(filesDir, "saves/${game.id}/${core.id()}/slot.state")
 
@@ -137,6 +147,8 @@ class SessionActivity : Activity(), LifecycleOwner {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        PlayDiagnostics.initialize(this)
+        PlayDiagnostics.nativeCapture(this)
         store = PlayStore(this)
         game =
             store.games().firstOrNull { it.id == intent.getStringExtra("game") }
@@ -157,7 +169,40 @@ class SessionActivity : Activity(), LifecycleOwner {
             finish()
             return
         }
+        PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "starting"))
+        PlayDiagnostics.event("session.start","game=${game.name} core=${core.id()} entry=${game.file}")
         requestedOrientation = store.orientation()
+        loadingOverlay=LoadingOverlay(this)
+        loadingOverlay.show("Preparing ${game.name}…")
+        worker.execute {
+            val prepared=runCatching {
+                CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
+                    allowVorbis=core.id()=="beetle_saturn" || core.id()=="pcecd" || core.id().startsWith("segacd_"),
+                    rawPcm=!core.id().startsWith("segacd_"),
+                    onProgress={message->runOnUiThread {if(active && starting && !isFinishing && !isDestroyed)loadingOverlay.show(message)}})
+            }
+            runOnUiThread {
+                if(isDestroyed || isFinishing) {prepared.getOrNull()?.close();return@runOnUiThread}
+                prepared.onSuccess { audio ->
+                    cdAudio=audio
+                    loadingOverlay.hide()
+                    runCatching {startGame()}.onFailure {showPreparationError(it)}
+                }.onFailure {showPreparationError(it)}
+            }
+        }
+    }
+
+    private fun showPreparationError(error:Throwable) {
+        PlayDiagnostics.failure("session.prepare.failed",error)
+        loadingOverlay.hide();starting=false;coreFailed=true
+        AlertDialog.Builder(this).setTitle("Unable to prepare CD audio").setMessage(error.message ?: error.javaClass.simpleName)
+            .setPositiveButton("Return to library") {_,_->finish()}
+            .setNeutralButton("Share debug report",null).setOnCancelListener {finish()}.show()
+            .also {PlayDiagnostics.keepShareButton(it,this)}
+    }
+
+    private fun startGame() {
+        cdAudio?.registerNativeFiles()
         val path =
             if (core.bundled()) File(applicationInfo.nativeLibraryDir, core.file()).absolutePath
             else
@@ -177,7 +222,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         val data =
             GLRetroViewData(this).apply {
                 coreFilePath = path
-                gameFilePath = File(filesDir, "games/${game.file}").absolutePath
+                gameFilePath = cdAudio?.entry?.absolutePath ?: File(filesDir, "games/${game.file}").absolutePath
                 systemDirectory =
                     File(filesDir, "firmware/${core.id()}").apply { mkdirs() }.absolutePath
                 savesDirectory = ramFile.parentFile!!.apply { mkdirs() }.absolutePath
@@ -194,12 +239,15 @@ class SessionActivity : Activity(), LifecycleOwner {
                     options.putAll(mapOf("vb_3dmode" to "side-by-side", "vb_sidebyside_separation" to "0", "vb_color_mode" to "black & white"))
                 options.putAll(mapOf("genesis_plus_gx_gun_cursor" to "enabled", "genesis_plus_gx_gun_input" to "lightgun",
                     "fceumm_zapper_mode" to "clightgun", "fceumm_show_crosshair" to "enabled"))
+                PlayDiagnostics.event("core.options",options.toString())
                 variables = options.map { Variable(it.key, it.value) }.toTypedArray()
             }
         labels =
             runCatching {
                     val entry = File(filesDir, "games/${game.file}")
-                    if (entry.extension.equals("m3u", true) && entry.length() <= 1024 * 1024)
+                    val named=File(entry.parentFile,entry.name+".labels")
+                    if(named.isFile && named.length()<=1024*1024)named.readLines()
+                    else if (entry.extension.equals("m3u", true) && entry.length() <= 1024 * 1024)
                         MediaManifest.references(entry.name, entry.readText()).map {
                             it.substringAfterLast('/')
                         }
@@ -344,6 +392,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                 when (event) {
                     is GLRetroView.GLRetroEvents.SurfaceCreated -> {
                         ready = true
+                        PlayDiagnostics.event("core.surface.ready","core=${core.id()}")
                         retro.queueEvent {
                             StereoVideo.newSurface()
                             NativeScreens.stereo(null,null,null)
@@ -363,17 +412,22 @@ class SessionActivity : Activity(), LifecycleOwner {
                     is GLRetroView.GLRetroEvents.FrameRendered -> {
                         if (starting) {
                             starting = false
+                            PlayDiagnostics.event("core.first.frame","core=${core.id()}")
+                            PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "running"))
                             touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
                             loadingOverlay.hide()
                         }
                         if (++frames % 120 == 0) mediaCommand(0, 0)
+                        if(frames%600==0) PlayDiagnostics.event("core.running","core=${core.id()} frames=$frames media=${media.joinToString()}")
                     }
                 }
             }
         }
         lifecycleScope.launch {
             retro.getGLRetroErrors().collect { code ->
-                if (!closing) {
+                if (!closing && !coreFailed) {
+                    coreFailed=true
+                    PlayDiagnostics.event("core.error","core=${core.id()} code=$code game=${game.name}")
                     ready = false
                     starting = false
                     loadingOverlay.hide()
@@ -387,13 +441,19 @@ class SessionActivity : Activity(), LifecycleOwner {
                                 "Your source files are unchanged."
                         )
                         .setPositiveButton("Return to library") { _, _ -> finish() }
+                        .setNeutralButton("Share debug report",null)
                         .setOnCancelListener { finish() }
-                        .show()
+                        .show().also {PlayDiagnostics.keepShareButton(it,this@SessionActivity)}
                 }
             }
         }
         registry.currentState = Lifecycle.State.CREATED
         registry.addObserver(retro)
+        if(active) {
+            router.start()
+            registry.currentState=Lifecycle.State.RESUMED
+            if(starting)loadingOverlay.show("Starting ${game.name}…")
+        }
     }
 
     private fun portrait() =
@@ -647,9 +707,12 @@ class SessionActivity : Activity(), LifecycleOwner {
         if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${if(lightGunSelection==TouchLightGun.AUTO) "Auto · " else ""}${lightGunDevice.label()}")
         val fmMenuIndex=if(core.id()=="sms") menuItems.size else -1
         if(fmMenuIndex>=0) menuItems.add("Yamaha FM · ${masterSystemFm().label}")
+        val debugIndex=menuItems.size
+        menuItems.add("Share debug report")
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->
+                if(n==debugIndex) {resumeFromMenu();PlayDiagnostics.share(this);return@setItems}
                 if(n==gunMenuIndex) { chooseLightGun();return@setItems }
                 if(n==fmMenuIndex) { chooseMasterSystemFm();return@setItems }
                 when (n) {
@@ -840,16 +903,18 @@ class SessionActivity : Activity(), LifecycleOwner {
     override fun onResume() {
         super.onResume()
         active = true
+        touchHandler.removeCallbacks(memoryWatch);touchHandler.post(memoryWatch)
         revealControls();stereoRow?.visibility=View.GONE
         touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
         if(::pad.isInitialized) pad.post { geometry() }
         tilt.reset();updateStereoSensor()
         if (starting && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
-        if (::retro.isInitialized && !menu) registry.currentState = Lifecycle.State.RESUMED
+        if (::retro.isInitialized && !menu && !coreFailed) registry.currentState = Lifecycle.State.RESUMED
     }
 
     override fun onPause() {
+        touchHandler.removeCallbacks(memoryWatch)
         touchHandler.removeCallbacks(hideControls)
         (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(sensorListener)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
@@ -870,10 +935,13 @@ class SessionActivity : Activity(), LifecycleOwner {
     }
 
     override fun onDestroy() {
+        touchHandler.removeCallbacks(memoryWatch)
         touchHandler.removeCallbacks(hideControls)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
         ready = false
         if (::retro.isInitialized) registry.currentState = Lifecycle.State.DESTROYED
+        audioClosing.set(true)
+        cdAudio?.close();cdAudio=null
         worker.shutdown()
         super.onDestroy()
     }
@@ -882,7 +950,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         super.onConfigurationChanged(newConfig)
         if (active && starting && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
-        pad.post { geometry() }
+        if(::pad.isInitialized)pad.post { geometry() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent) =

@@ -69,3 +69,32 @@ write(out/'input.cpp',s)
 
 # PCSX consumes a generated version header; keep it out of the pinned checkout.
 write(out/'revision.h', '#define REV "InfiniPlay-pinned"\n')
+
+# Capture core messages in bounded app-owned logs, without editing the vendor source.
+source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/environment.cpp'
+s=source.read_text()
+needle='void Environment::callback_retro_log(enum retro_log_level level, const char *fmt, ...) {'
+assert s.count(needle)==1
+s='#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include <cstdio>\n'+s
+# Relocation changes quoted-include lookup: disambiguate the host's VFS class
+# from libretro-common's header with the same suffix.
+s=s.replace('#include "vfs/vfs.h"','#include "'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/vfs/vfs.h')+'"')
+needle='    if (!useVirtualFileSystem) {'
+assert s.count(needle)==1
+s=s.replace(needle,'''    if (playHasPrivateFiles()) {
+        if (vfsInterfaceInfo->required_interface_version > 3) return false;
+        vfsInterfaceInfo->required_interface_version = 3;
+        static auto fallback = libretrodroid::VFS::getInterface();
+        vfsInterfaceInfo->iface = playPrivateVfsInterface(fallback);
+        return true;
+    }
+    if (!useVirtualFileSystem || vfsInterfaceInfo->required_interface_version > libretrodroid::VFS::SUPPORTED_VERSION) {''')
+needle='    va_start(argptr, fmt);'
+assert s.count(needle)==1
+s=s.replace(needle,needle+"\n    va_list copy; va_copy(copy,argptr); char message[2048];\n    vsnprintf(message,sizeof(message),fmt,copy); va_end(copy);\n    playDiagnosticCoreLog((int)level,message);")
+needle='bool Environment::callback_set_rumble_state'
+before,after=s.split(needle,1)
+pos=before.rfind('\n}')
+before=before[:pos]+'\n    va_end(argptr);'+before[pos:]
+s=before+needle+after
+write(out/'environment.cpp',s)

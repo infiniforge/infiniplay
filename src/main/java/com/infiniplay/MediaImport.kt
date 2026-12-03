@@ -8,6 +8,7 @@ import java.io.*
 import java.util.*
 
 class MediaImport(private val context: Context) {
+    init {PlayDiagnostics.initialize(context)}
     fun copy(source: ResolvedSource, target: File, limit: Long): Long {
         require(source.sizeBytes == null || source.sizeBytes!! <= limit) {
             "File exceeds the import limit"
@@ -66,14 +67,23 @@ class MediaImport(private val context: Context) {
     fun needsPreparation(previous: PlayStore.Game): Boolean {
         val file=File(context.filesDir,"games/${previous.file}")
         val root=File(context.filesDir,"games/${previous.id}")
-        val first=previous.file.substringAfter('/').substringBefore('/')
-        val markerRoot=if(first.startsWith("media-import-"))File(root,first) else root
         return file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
-            (file.extension.lowercase() in setOf("cue","m3u") && !File(markerRoot,".media-import-v2").isFile)
+            (file.extension.lowercase() in setOf("cue","m3u") && (!File(root,".media-import-v4").isFile || !previous.file.contains("/.play-cd-")))
     }
 
     /** Replace cached imports without changing IDs, settings, URI identity or saves. */
     fun refresh(item: SelectionItem, previous: PlayStore.Game, store: PlayStore): PlayStore.Game {
+        val existingRoot=File(context.filesDir,"games/${previous.id}")
+        val existing=File(context.filesDir,"games/${previous.file}")
+        val oldMarkers=existingRoot.walkTopDown().maxDepth(2).any {it.name==".media-import-v2"}
+        if(existing.isFile && existing.extension.lowercase() in setOf("cue","m3u") && oldMarkers) {
+            val boot=CdBootMedia.prepare(existingRoot,previous.file.substringAfter('/'),0,true)
+            val updated=previous.copy(file="${previous.id}/${boot.entry()}")
+            store.addGame(updated)
+            File(existingRoot,".media-import-v4").writeText("4\n")
+            PlayDiagnostics.event("import.cached.cd.prepare","entry=${boot.entry()} links=${boot.links()}; encoded originals reused")
+            return updated
+        }
         val replacement=game(item,previous.system)
         val staged=File(context.filesDir,"games/${replacement.id}")
         val root=File(context.filesDir,"games/${previous.id}")
@@ -81,6 +91,7 @@ class MediaImport(private val context: Context) {
         try {
             java.nio.file.Files.move(staged.toPath(),destination.toPath())
             val updated=previous.copy(file="${previous.id}/${destination.name}/${replacement.file.substringAfter('/')}")
+            File(root,".media-import-v4").writeText("4\n")
             store.addGame(updated)
             return updated
         } catch(error:Exception) {
@@ -91,12 +102,13 @@ class MediaImport(private val context: Context) {
     fun game(item: SelectionItem, system: Console): PlayStore.Game {
         val id=UUID.randomUUID().toString()
         val directory=File(context.filesDir,"games/$id").apply {mkdirs()}
+        PlayDiagnostics.snapshot("import",mapOf("directory" to id,"name" to item.name,"system" to system.name,"source" to PlayDiagnostics.source(item.authoritativeUri),"stage" to "starting"))
+        PlayDiagnostics.event("import.start","name=${item.name} system=$system bytes=${item.sizeBytes}")
         val maxBytes=8L*1024*1024*1024
         val maxFile=4L*1024*1024*1024
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
-        val convertedAudio=mutableMapOf<String,String>()
         fun claim(n: Int=1) {count+=n;require(count<=MediaManifest.MAX_FILES) {"Too many media files"}}
         try {
             return MediaSources(context,item).use { media ->
@@ -107,6 +119,7 @@ class MediaImport(private val context: Context) {
                     replacements[safe]?.let {return it}
                     claim()
                     replacements[safe]=safe
+                    PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
                     val target=File(directory,safe)
                     if(safe.endsWith(".nrg",true)) {
                         require(system in setOf(Console.PSX,Console.SATURN,Console.SEGACD,Console.PCECD,Console.THREEDO)) {"NRG requires a supported CD system"}
@@ -118,6 +131,8 @@ class MediaImport(private val context: Context) {
                             bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
                             null
                         }
+                        val layout=if(source!=null)org.infiniforge.vault.disc.NrgImage.inspect(source) else org.infiniforge.vault.disc.NrgImage.inspect(target)
+                        PlayDiagnostics.event("import.nrg.layout",layout.toString())
                         val output=File(directory,"$safe.tracks")
                         val cue=if(source!=null) org.infiniforge.vault.disc.NrgImage.normalize(source,output,maxBytes-bytes)
                             else org.infiniforge.vault.disc.NrgImage.normalize(target,output,maxBytes-bytes)
@@ -140,23 +155,6 @@ class MediaImport(private val context: Context) {
                                 text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
                             }
                         }
-                        if(target.extension.equals("cue",true)) {
-                            com.infinifolder.audio.AudioProcessing.initialize(context)
-                            text=CueAudio.rewrite(text) { ref,bigEndian ->
-                                val original=File(target.parentFile,ref)
-                                val key=original.canonicalPath+if(bigEndian)"#be" else "#encoded"
-                                val converted=convertedAudio.getOrPut(key) {
-                                    claim()
-                                    val wav=File(original.parentFile,original.name+".cdda/track.wav")
-                                    com.infinifolder.audio.CdAudio.prepare(
-                                        com.infinifolder.audio.stream.FileAudioInput(original,if(bigEndian)original.name+".cdda-be" else original.name),
-                                        wav,minOf(maxFile,maxBytes-bytes))
-                                    bytes+=wav.length()
-                                    directory.toPath().relativize(wav.toPath()).toString()
-                                }
-                                MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,converted).toPath()).toString())
-                            }
-                        }
                         val old=target.length()
                         target.writeText(text)
                         bytes+=target.length()-old
@@ -164,11 +162,15 @@ class MediaImport(private val context: Context) {
                     require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
                     return safe
                 }
-                val entry=visit(MediaManifest.path(first.name),first,0)
-                File(directory,".media-import-v2").writeText("2\n")
+                val imported=visit(MediaManifest.path(first.name),first,0)
+                val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
+                val entry=boot.entry()
+                PlayDiagnostics.event("import.cd.paths","entry=$entry links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
+                File(directory,".media-import-v4").writeText("4\n")
                 PlayStore.Game(id,first.name.substringAfterLast('/').substringBeforeLast('.'),MediaSystem.fromFilename(first.name,system),"$id/$entry",media.source.authoritativeUri.toString())
             }
         } catch(error:Exception) {
+            PlayDiagnostics.failure("import.failed",error)
             directory.deleteRecursively()
             throw error
         }

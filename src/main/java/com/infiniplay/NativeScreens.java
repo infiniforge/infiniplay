@@ -1,6 +1,10 @@
 package com.infiniplay;
 /** Call on the Libretro GL thread, after the host has loaded its native library. */
 public final class NativeScreens {
+  /** Configure app-private bounded logging before the core starts; no GL-thread wait. */
+  public static native void debugLog(String path);
+  /** App-owned PCM descriptors, registered before core initialization; null arrays clear the table. */
+  public static native void privateFiles(String[] paths,int[] descriptors,long[] lengths);
   public static native void stereo(Class<?> callback, String corePath, float[] rectangle);
   public static native void gun(int port,float x,float y,boolean pressed);
   public static native void resetGuns();

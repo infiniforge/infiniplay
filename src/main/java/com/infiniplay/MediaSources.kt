@@ -35,9 +35,10 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                     try {
                         if(StorageAccess.seekable(descriptor)==StorageAccess.Support.SUPPORTED) {
                             val dev=ContentUriBlockDevice(descriptor,true)
+                            PlayDiagnostics.event("source.positional","file=$name bytes=${dev.size}")
                             if(dev.size>0) {opened=dev;handles.add(dev)} else dev.close()
-                        } else descriptor.close()
-                    } catch(error:Exception) { descriptor.close() }
+                        } else {PlayDiagnostics.event("source.sequential","file=$name");descriptor.close()}
+                    } catch(error:Exception) {PlayDiagnostics.event("source.descriptor.failed","file=$name ${error.message}");descriptor.close()}
                 }
             }
             return opened?.let(::borrow)
@@ -63,7 +64,9 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                 FileBlockDevice(RandomAccessFile(staged,"r"),true,ownsFile=true).also { handles.add(it) }
             }
             reader=ArchiveReader(File(scratch,"reader").apply {mkdirs()})
+            PlayDiagnostics.event("archive.catalog.begin","archive=$outerName bytes=${dev.size}")
             tree=reader.catalogForImport(outerName,{BlockDeviceInputStream(dev)},device=borrow(dev))
+            PlayDiagnostics.event("archive.catalog.done","archive=$outerName warnings=${tree.warnings}")
             val all=tree.entriesByParent.values.flatten().filter { !it.isDirectory }
             require(all.size<=200000) {"Archive has too many entries"}
             entries=all.filter { !it.isSymbolicLink && runCatching {MediaManifest.path(it.path)==it.path}.getOrDefault(false) }.associateBy {it.path}
@@ -79,7 +82,9 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                 require(descriptorBytes<=8*1024*1024) {"Archive descriptors exceed 8 MiB"}
                 String(bytes,Charsets.UTF_8)
             }
-            return member(ArchiveMedia.first(entries.keys,texts))
+            val selected=ArchiveMedia.first(entries.keys,texts)
+            PlayDiagnostics.event("archive.selected","archive=$outerName selected=$selected members=${entries.size}")
+            return member(selected)
         }
         private fun member(path: String,limit: Long=4L*1024*1024*1024): Node {
             val info=entries[path] ?: error("Missing archive member: $path")
@@ -105,6 +110,8 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             require(source.size==null || source.size!!<=limit) {"File exceeds the import limit"}
             target.parentFile!!.mkdirs()
             var total=0L
+            val start=System.nanoTime()
+            PlayDiagnostics.event("copy.begin","file=${source.name} expected=${source.size} limit=$limit")
             source.open().use { input -> target.outputStream().use {output ->
                 val buffer=ByteArray(128*1024)
                 while(true) {
@@ -112,13 +119,19 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                     val n=input.read(buffer)
                     if(n<0)break
                     if(n==0)throw IOException("Source read made no progress")
+                    val before=total
                     total+=n
+                    if(total/(16*1024*1024)!=before/(16*1024*1024)) {
+                        PlayDiagnostics.event("copy.progress","file=${source.name} bytes=$total expected=${source.size} elapsed_ms=${(System.nanoTime()-start)/1000000} free=${target.parentFile!!.usableSpace}")
+                        PlayDiagnostics.snapshot("copy-progress",mapOf("file" to source.name,"bytes" to total,"expected" to source.size,"elapsed_ms" to (System.nanoTime()-start)/1000000))
+                    }
                     require(total<=limit) {"File exceeds the import limit"}
                     require(target.parentFile!!.usableSpace>16*1024*1024) {"Not enough free space"}
                     output.write(buffer,0,n)
                 }
             } }
             require(total>0) {"Selected file is empty"}
+            PlayDiagnostics.event("copy.done","file=${source.name} bytes=$total elapsed_ms=${(System.nanoTime()-start)/1000000}")
             return total
         }
     }

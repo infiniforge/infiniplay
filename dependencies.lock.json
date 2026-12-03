@@ -28,7 +28,7 @@
     },
     "libinfinisound": {
       "url": "https://github.com/infiniforge/libinfinisound.git",
-      "commit": "e9ca068076de69a74528e8d23b3ad47273f5f1d8"
+      "commit": "9c91b7042631106d0ddfb30fc8c683c942ee786f"
     }
   }
 }

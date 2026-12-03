@@ -36,33 +36,60 @@ entries still require decoding; direct random access is never claimed for their
 decoded bytes. Sources that cannot seek are staged once per archive operation.
 
 The emulator requires local paths, so chosen ROMs, discs and required companions
-still have private working copies. WAV generation uses random writes to finish
-RIFF headers and CD-sector padding. Selected source media is always opened
+still have private working copies. Decoded PCM uses a positional block/prefix cache;
+existing explicit Sound export APIs still use random WAV header writes. Selected source media is always opened
 read-only; writable provider capability never authorizes modifying a ROM/archive.
 
 Import bounds are 512 media/generated files, three reference levels, 1 MiB per
 CUE/M3U, 4 GiB per ordinary imported file or stream-only outer archive, and 8 GiB
-per complete staged set, including retained compressed audio/NRG and converted
-tracks. A directly seekable outer archive need not fit the staging bound.
+per complete staged set, including retained encoded audio/NRG and normalized
+NRG tracks. A directly seekable outer archive need not fit the staging bound.
 Seekable NRG tracks are limited by the complete set budget. Archive catalogs are
 limited to 200,000 members and 512 descriptors (8 MiB combined descriptor data). Free-space checks and cancellation
 remove incomplete working files; no partial game enters the library.
 
 ## CD audio
 
-CUE `BINARY` files are preserved byte-for-byte, including interleaved data/audio.
-Other CUE audio FILE types go through Sound's installed decoder registry rather
-than an application extension whitelist. This includes ordinary WAVE, MP3, FLAC,
-AIFF, AAC/M4A, Ogg/Opus and other formats accepted by its portable, Android or
-libVLC fallback handlers. Runtime codec availability and valid input still apply;
-unsupported or corrupt audio fails explicitly. `MOTOROLA` audio is decoded as
-big-endian raw CD PCM; MOTOROLA data tracks are rejected.
+Import retains the encoded audio files. It no longer converts every CUE audio
+track into a complete WAV before launch. Raw BINARY tracks remain byte exact;
+CHD files stay compressed and the core handles their on-demand reads.
 
-Sound writes 44,100 Hz, two-channel, signed 16-bit PCM WAVE and zero-pads the end
-to a 588-frame CD sector. Only the private CUE FILE lines change to the converted
-WAVE locations. TRACK, INDEX and pregap timing stays intact. Each whole audio file
-is converted once, including files containing multiple indexed tracks. Encoded
-files containing data tracks are rejected. No silent substitute audio is used.
+Classic 44.1 kHz stereo 16-bit PCM WAVE files play directly. Readers that
+expect raw CD audio receive a header-free, sector-padded window over the original
+WAVE payload, without decoding or a PCM cache. The linked Saturn,
+PC Engine CD and Sega CD readers also play compatible 44.1 kHz stereo Ogg Vorbis
+tracks directly using their own Tremor decoder. Other formats/rates/layouts use
+Sound's installed streaming decoders and a read-only positional WAVE view,
+normalized to CD PCM as blocks are requested. Sega CD receives a WAVE view;
+Saturn, PC Engine CD, PlayStation and 3DO receive raw PCM views so container
+headers never become audible samples. Sound pads the final partial CD
+sector with silence and preserves CUE INDEX/PREGAP timing. MOTOROLA audio uses
+explicit big-endian decoding; encoded files containing data tracks are rejected.
+
+The Android projection lives in Sound's `AudioPcmDescriptor`; it exposes
+app-owned decoded PCM, never a separate route to user storage. Play owns its
+session descriptors and cache lifetime. Its app-owned adapter exposes virtual PCM
+paths through the public Libretro VFS v3 protocol, using independent positional
+read cursors over borrowed descriptors. Ordinary disc files retain the host
+filesystem implementation. No proxy descriptor is reopened through `/proc`,
+which Android can deny. Unsupported VFS versions are rejected. At most two streaming audio decoders
+remain active, rather than one decoder per track. Frame-seekable decoders seek
+into the original encoded source; other streaming decoders fill a prefix cache.
+The cache may grow to the complete track if all of it is played, and is removed
+when the session closes. Abandoned session caches are cleaned on the next
+emulator-process start. No fabricated silence replaces a decode failure.
+
+Some codecs do not report an exact decoded length. Sound counts their output
+once with bounded buffers and no PCM file, caches the exact frame count against
+encoded file size/mtime and decoder, then reopens for playback. This first check
+can still take time; the loader shows duration-check progress and the report logs
+it. Ordinary legacy decoders that buffer the complete encoded input/PCM are
+excluded from the CD streaming path. Unsupported codecs report a real error.
+
+Private boot descriptors use short flat filenames and filesystem links to the
+imported tracks; the original descriptors and encoded tracks are retained.
+This avoids legacy core filename limits without duplicating payloads. Existing
+v2 cached audio conversions reuse their retained encoded originals when present.
 
 ## Nero NRG
 
@@ -78,10 +105,11 @@ overlapping/out-of-bounds tracks and malformed metadata are rejected. CDTEXT,
 ISRC/catalog, track flags and additional indices are not exported. This is CD
 normalization, not a universal Nero image mount or DVD emulator.
 
-Old cached NRG/archive and pre-conversion CUE/M3U imports are refreshed into a new
-private subdirectory while retaining their game ID, authoritative source, saves
-and settings. Original private cached media is retained. A private import revision
-marker prevents repeated conversions; no metadata is written into selected media.
+Old cached NRG/archive imports are refreshed into a new private subdirectory;
+v2 CUE/M3U conversions reuse retained encoded originals without reimporting the
+source. Game IDs, authoritative sources, saves and settings are preserved.
+Original private cached media is retained. A private import revision
+marker prevents repeated preparation; no metadata is written into selected media.
 
 ## Validation
 

@@ -41,6 +41,6 @@ cartridges/executables and homebrew, without a CIA installation or key-managemen
 workflow. The individual-file bound is 4 GiB to accommodate larger 3DS cartridges;
 the existing 8 GiB complete-import bound remains in place.
 
-Archive entry selection, NRG CD normalization, CD audio conversion and negotiated
+Archive entry selection, NRG CD normalization, native/positional CD audio and negotiated
 positional access are described in [media import](media-import.md). All source
 handles come through InfiniSelect and remain read-only.

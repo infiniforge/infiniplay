@@ -1,6 +1,6 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.2 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.3 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
 - Twenty-five compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
@@ -42,4 +42,9 @@ Master System [Yamaha YM2413 FM audio](docs/master-system-fm.md) offers per-game
 Archive imports choose the first playable ROM/disc in stable filename order,
 keep referenced CD tracks together, and use Vault's positional readers when the
 selected provider supports them. NRG CDs normalize to BIN/CUE; encoded CUE audio
-uses Sound's codec registry and CD PCM conversion. See [media import and limits](docs/media-import.md).
+retains its original files, with native WAV/Vorbis playback or Sound's positional
+PCM views. See [media import and limits](docs/media-import.md).
+
+Use **Debug** in the library or **Share debug report** while loading, after errors,
+or in the pause menu. Reports include CD layouts, firmware hashes, memory/disk
+information and core messages; see [diagnostics](docs/debugging.md).

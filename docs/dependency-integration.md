@@ -66,3 +66,18 @@ C++ runtime. The APK verifier maintains an explicit native inventory and checks
 16 KiB alignment, packaged dependency resolution and absence of local runtime
 paths; Termux additionally checks the chosen C++ runtime's build ID. Vendor core
 checkouts remain unchanged. See [media import](media-import.md).
+
+CD diagnostics generate a host `environment.cpp` view to persist bounded core
+log messages; the upstream checkout is unchanged. Its VFS include is explicitly
+resolved against the host because libretro-common has a different header with
+the same suffix. `play_diagnostics.cpp` owns JNI configuration, log rotation and
+rate limits. Sound owns CD PCM normalization/streaming and the Android file
+projection; Play owns per-session file descriptors and a two-decoder LRU. Private
+short CD aliases adapt legacy core filename limits without modifying the core.
+
+The host's generated environment view negotiates an app-owned public Libretro
+VFS v3 adapter for session PCM paths. Each open gets an independent positional
+cursor over a duplicated Sound proxy descriptor; ordinary files delegate to the
+host. Newer unsupported VFS requests are rejected rather than exposing missing
+callbacks. This bridges Android's restriction on reopening proxy FDs by pathname
+without changing any pinned core or upstream LibretroDroid source.
