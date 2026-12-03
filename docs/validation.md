@@ -188,3 +188,12 @@ checks the exported phase; ordinary Master System content is excluded from
 stereo detection. InfiniFX's own shader/API pixel tests are recorded in its
 documentation. Actual game visuals, slider touch placement, hardware tilt and
 headset use still require on-device acceptance. No commercial ROMs were used.
+
+## Touch light-gun verification (0.4.6)
+
+The standalone Termux build passes portable device/coordinate tests, the actual
+host JNI/input probe and all six selected core-device callback probes using
+generated original programs. The complete 21-core integration suite and APK
+packaging/signature checks also pass. See [touch light guns](lightguns.md) for
+the tested boundaries. Real-game calibration, visible crosshairs, touch/gamepad
+combinations and lifecycle behavior still require device acceptance.

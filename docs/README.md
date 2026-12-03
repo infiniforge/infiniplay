@@ -17,3 +17,5 @@
 - [File selection and storage gateway](storage-gateway.md).
 
 See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
+
+See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.

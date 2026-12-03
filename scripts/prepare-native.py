@@ -60,10 +60,11 @@ subprocess.run(["python3",str(ROOT/"scripts/prepare-extra-cores.py")],check=True
 subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/input.cpp'
-s=source.read_text().replace('#include "input.h"','#include "input.h"\n#include "play_keyboard.h"')
+s=source.read_text().replace('#include "input.h"','#include "input.h"\n#include "play_keyboard.h"\n#include "play_lightgun.h"')
 needle='    switch (device) {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+'\n        case RETRO_DEVICE_KEYBOARD: return id<512 ? playKeyboard[port][id] : 0;')
+s=s.replace('    switch (device) {', 'if ((device & RETRO_DEVICE_MASK) == RETRO_DEVICE_LIGHTGUN) {\n        const auto& gun=playLightGuns[port];\n        const bool trigger=gun.pressed || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_A);\n        switch(id) {\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.x*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.y*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN: return gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_TRIGGER: return trigger;\n          case RETRO_DEVICE_ID_LIGHTGUN_RELOAD: return trigger && gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_A: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_B);\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_B: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_X) || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_Y);\n          case RETRO_DEVICE_ID_LIGHTGUN_START: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n          case RETRO_DEVICE_ID_LIGHTGUN_SELECT: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_SELECT);\n          case RETRO_DEVICE_ID_LIGHTGUN_PAUSE: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n                    default: return 0;\n        }\n    }\n    '+'switch (device) {',1)
 write(out/'input.cpp',s)
 
 # PCSX consumes a generated version header; keep it out of the pinned checkout.

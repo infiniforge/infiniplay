@@ -45,6 +45,29 @@ play-manifest:
     if 'GIT_VERSION' in token:continue
     if name=='desmume' and token=='-DHAVE_OPENGL':continue
     flags.append(token)
+ if name=='snes9x':
+    patched=[]
+    for source in sources:
+        if source.name=='libretro.c' and source.parent.name=='libretro':
+            text=source.read_text()
+            for state,device in [('retro_scope_state','RETRO_DEVICE_LIGHTGUN_SUPER_SCOPE'),('retro_justifier_state[0]','RETRO_DEVICE_LIGHTGUN_JUSTIFIER')]:
+                for axis,size in [(0,256),(1,224)]:
+                    letter='X' if axis==0 else 'Y'
+                    old=f'input_vars.{state}[{axis}] += input_cb(port, {device}, 0, RETRO_DEVICE_ID_LIGHTGUN_{letter});'
+                    assert old in text,old
+                    extent='255' if axis==0 else '(PPU.ScreenHeight - 1)'
+                    new=f'input_vars.{state}[{axis}] = input_cb(port, {device}, 0, RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN) ? -1 : ((int32_t)input_cb(port, {device}, 0, RETRO_DEVICE_ID_LIGHTGUN_SCREEN_{letter}) + 32767) * {extent} / 65534;'
+                    text=text.replace(old,new)
+            text=text.replace('MAKE_BUTTON(2, RETRO_DEVICE_ID_JOYPAD_START), \"Justifier1 Start\"', 'MAKE_BUTTON(2, RETRO_DEVICE_ID_LIGHTGUN_START), \"Justifier1 Start\"')
+            for kind in ('CTL_SUPERSCOPE','CTL_JUSTIFIER'):
+                # This older frontend does not clear its joypad fast-path flag when switching devices.
+                import re
+                text=re.sub(r'(S9xSetController\(port, '+kind+r', [^;]+;)',r'\1\n            Settings.NormalControls = 0;',text)
+            text=text.replace('retro_devices[port] = RETRO_DEVICE_LIGHTGUN_JUSTIFIER;',
+                'retro_devices[port] = RETRO_DEVICE_LIGHTGUN_JUSTIFIER;\n            S9xMapPointer(BTN_POINTER, S9xGetCommandT("Pointer Justifier1"));')
+            generated=OUT/'lightgun-snes-libretro.c';write(generated,text);patched.append(generated.resolve())
+        else:patched.append(source)
+    sources=patched
  if name=='genesis':
     patched=[]
     for source in sources:

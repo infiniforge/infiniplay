@@ -1,6 +1,6 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.4.5 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.4.6 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Twenty-one compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
 - USB/Bluetooth Android HID gamepads and joysticks, up to four player assignments, touch D-pads, sticks and buttons.
@@ -32,3 +32,5 @@ Regenerate the icon with `python3 scripts/build-app-icons.py` (requires `rsvg-co
 GPL-3.0-or-later; component licenses and source pins are included. No commercial games or proprietary console firmware are distributed.
 
 See [stereoscopic output](docs/stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
+
+See [touch light guns](docs/lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.

@@ -38,6 +38,7 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var active = false
     private var menu = false
     private var sourceDialogShowing = false
+    private var lightGunDevice = TouchLightGun.OFF
     private var closing = false
     private lateinit var mediaRow: LinearLayout
     private lateinit var eject: Button
@@ -64,7 +65,7 @@ class SessionActivity : Activity(), LifecycleOwner {
             val remaining=touchIdle.remaining(SystemClock.uptimeMillis())
             if(remaining>0) { touchHandler.postDelayed(this,remaining);return }
             controlsHidden=true
-            pad.release();pad.visibility=View.INVISIBLE
+            pad.release();pad.controlsVisible=false;pad.invalidate()
             menuControl?.visibility=View.INVISIBLE
             mediaRow.alpha=0f
             if(stereoRow?.visibility==View.VISIBLE) { stereoRow?.visibility=View.GONE;geometry() }
@@ -75,7 +76,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         if(active && !controlsHidden) touchHandler.postDelayed(hideControls,touchIdle.remaining(SystemClock.uptimeMillis()).coerceAtLeast(1L))
     }
     private fun revealControls() {
-        controlsHidden=false;if(::pad.isInitialized) pad.visibility=View.VISIBLE;menuControl?.visibility=View.VISIBLE
+        controlsHidden=false;if(::pad.isInitialized) { pad.controlsVisible=true;pad.invalidate() };menuControl?.visibility=View.VISIBLE
         if(::mediaRow.isInitialized) mediaRow.alpha=1f
     }
     private fun hitsOverlay(view: View?, rawX: Float, rawY: Float): Boolean {
@@ -90,12 +91,13 @@ class SessionActivity : Activity(), LifecycleOwner {
         val x=event.rawX-location[0];val y=event.rawY-location[1]
         if(event.actionMasked==MotionEvent.ACTION_DOWN) {
             downX=event.rawX;downY=event.rawY;downTime=now
-            wakeGesture=controlsHidden
-            screenTap=pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) } &&
+            val aiming=lightGunDevice.port()>=0 && pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) }
+            wakeGesture=controlsHidden && !aiming
+            screenTap=lightGunDevice.port()<0 && pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) } &&
                 (controlsHidden || !pad.isControlAt(x,y)) && !pad.editing &&
                 !hitsOverlay(menuControl,event.rawX,event.rawY) && !hitsOverlay(stereoRow,event.rawX,event.rawY) &&
                 !hitsOverlay(if(::mediaRow.isInitialized) mediaRow else null,event.rawX,event.rawY)
-            if(controlsHidden) revealControls()
+            if(controlsHidden && !aiming) revealControls()
         }
         if(event.pointerCount>1 || kotlin.math.abs(event.rawX-downX)>12*resources.displayMetrics.density ||
             kotlin.math.abs(event.rawY-downY)>12*resources.displayMetrics.density) screenTap=false
@@ -163,6 +165,9 @@ class SessionActivity : Activity(), LifecycleOwner {
                         finish()
                         return
                     }
+        val gunChoices=TouchLightGun.choices(game.system)
+        val gunIndex=getSharedPreferences("lightguns",MODE_PRIVATE).getInt(game.id,0)
+        lightGunDevice=if(!TouchLightGun.supported(game.system,core.id())) TouchLightGun.OFF else gunChoices.getOrElse(gunIndex) { TouchLightGun.OFF }
         stereoPath = path
         StereoVideo.system = game.system
         StereoVideo.selected = 0
@@ -186,6 +191,8 @@ class SessionActivity : Activity(), LifecycleOwner {
                 val options = CoreSettings.defaults(core.id()).toMutableMap()
                 if (game.system == Console.VIRTUALBOY)
                     options.putAll(mapOf("vb_3dmode" to "side-by-side", "vb_sidebyside_separation" to "0", "vb_color_mode" to "black & white"))
+                options.putAll(mapOf("genesis_plus_gx_gun_cursor" to "enabled", "genesis_plus_gx_gun_input" to "lightgun",
+                    "fceumm_zapper_mode" to "clightgun", "fceumm_show_crosshair" to "enabled"))
                 variables = options.map { Variable(it.key, it.value) }.toTypedArray()
             }
         labels =
@@ -221,6 +228,11 @@ class SessionActivity : Activity(), LifecycleOwner {
                 }
                 onStylus = { x, y ->
                     if (ready) retro.sendMotionEvent(GLRetroView.MOTION_SOURCE_POINTER, x, y)
+                }
+                lightGun = lightGunDevice.port()>=0
+                onLightGun = { x,y,pressed ->
+                    val port=lightGunDevice.port()
+                    if(ready && port>=0) retro.queueEvent { NativeScreens.gun(port,x,y,pressed) }
                 }
                 onChanged = { store.saveLayout(game.system, portrait(), controls) }
             }
@@ -339,6 +351,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                                 if (game.system == Console.ATARI5200)
                                     retro.setControllerType(p, 769)
                             }
+                            applyLightGun()
                             NativeScreens.setN64Deinterlace(
                                 core.id() == "mupen64plus_next" && store.n64Deinterlace(game.id)
                             )
@@ -404,6 +417,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                 footerHeight,
                 stereoRow!=null && StereoVideo.selected in 2..3,
             )
+        pad.pairedGunAim=stereoRow!=null && StereoVideo.selected in 2..3
         pad.invalidate()
         if (!ready) return
         val screens = pad.screens
@@ -570,6 +584,28 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (active) registry.currentState = Lifecycle.State.RESUMED
     }
 
+    /** Called on the emulation GL thread after core initialization or device changes. */
+    private fun applyLightGun() {
+        NativeScreens.resetGuns()
+        if(TouchLightGun.choices(game.system).size<=1) return
+        // Restore default joypads when disabling/changing an optional gun device.
+        retro.setControllerType(0,1);retro.setControllerType(1,1)
+        if(lightGunDevice.port()>=0) retro.setControllerType(lightGunDevice.port(),lightGunDevice.device())
+    }
+    private fun chooseLightGun() {
+        if(!TouchLightGun.supported(game.system,core.id())) {
+            toast("Touch light gun requires the bundled FCEUmm, Genesis Plus GX or Snes9x2010 core");resumeFromMenu();return
+        }
+        val choices=TouchLightGun.choices(game.system)
+        AlertDialog.Builder(this).setTitle("Touch light gun").setSingleChoiceItems(
+            choices.map { it.label() }.toTypedArray(),choices.indexOf(lightGunDevice).coerceAtLeast(0)) { dialog,index ->
+            pad.release();lightGunDevice=choices[index];pad.lightGun=lightGunDevice.port()>=0
+            getSharedPreferences("lightguns",MODE_PRIVATE).edit().putInt(game.id,index).apply()
+            retro.queueEvent { applyLightGun() }
+            dialog.dismiss();resumeFromMenu()
+        }.setOnCancelListener { resumeFromMenu() }.show()
+    }
+
     private fun openMenu() {
         if (!ready || menu) return
         pauseForMenu()
@@ -589,9 +625,12 @@ class SessionActivity : Activity(), LifecycleOwner {
             val mode = if (store.n64Deinterlace(game.id)) "On" else "Off"
             menuItems.add("N64 bob deinterlacing: $mode")
         }
+        val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
+        if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${lightGunDevice.label()}")
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->
+                if(n==gunMenuIndex) { chooseLightGun();return@setItems }
                 when (n) {
                     0 -> resumeFromMenu()
                     1 -> {
@@ -617,7 +656,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                     }
                     7 -> {
                         resumeFromMenu()
-                        retro.queueEvent { StereoVideo.discontinuity();retro.reset(false) }
+                        retro.queueEvent { StereoVideo.discontinuity();retro.reset(false);applyLightGun() }
                     }
                     8 -> {
                         resumeFromMenu()
@@ -741,7 +780,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                 .onSuccess { bytes ->
                     retro.queueEvent {
                         val loaded =
-                            runCatching { StereoVideo.discontinuity();retro.unserializeState(bytes, false) }.getOrDefault(false)
+                            runCatching { StereoVideo.discontinuity();val restored=retro.unserializeState(bytes,false);applyLightGun();restored }.getOrDefault(false)
                         runOnUiThread {
                             toast(if (loaded) "State loaded" else "Core rejected the saved state")
                         }

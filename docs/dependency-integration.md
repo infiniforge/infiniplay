@@ -57,3 +57,5 @@ and `dist/` also occur in tracked upstream sources; never recursively delete the
 throughout the vendor tree. Keep local diagnostic captures out of source commits.
 
 See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
+
+See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.

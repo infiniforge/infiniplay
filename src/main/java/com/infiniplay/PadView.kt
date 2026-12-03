@@ -10,6 +10,10 @@ class PadView(context: Context) : View(context) {
     var system = Console.NES
     var controls: List<PadLayout.Control> = emptyList()
     var screens: List<ScreenLayout.Screen> = emptyList()
+    var controlsVisible = true
+    var lightGun = false
+    var pairedGunAim = false
+    var onLightGun: (Float,Float,Boolean) -> Unit = { _,_,_ -> }
     var preview = true
     var editing = false
     var selectedId: String? = null
@@ -78,7 +82,7 @@ class PadView(context: Context) : View(context) {
                     paint,
                 )
             }
-        for (c in controls) {
+        for (c in if(controlsVisible) controls else emptyList()) {
             val r = rect(c)
             val active =
                 if (c.kind() == PadLayout.Kind.DPAD) {
@@ -171,7 +175,7 @@ class PadView(context: Context) : View(context) {
     fun isControlAt(x: Float, y: Float) = hit(x,y) != null
 
     private fun hit(x: Float, y: Float) =
-        controls.asReversed().firstOrNull { rect(it).contains(x, y) }
+        controls.takeIf { controlsVisible }?.asReversed()?.firstOrNull { rect(it).contains(x, y) }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         parent?.requestDisallowInterceptTouchEvent(true)
@@ -244,10 +248,10 @@ class PadView(context: Context) : View(context) {
                 else if (
                     stylus == null &&
                         screens.isNotEmpty() &&
-                        screens
+                        (lightGun || screens
                             .last()
                             .destination()
-                            .contains(event.getX(i).toDouble(), event.getY(i).toDouble())
+                            .contains(event.getX(i).toDouble(), event.getY(i).toDouble()))
                 )
                     stylus = id
             }
@@ -258,7 +262,7 @@ class PadView(context: Context) : View(context) {
                 onKeys("finger:$id", emptySet())
                 if (stylus == id) {
                     stylus = null
-                    onStylus(-10f, -10f)
+                    if(lightGun) onLightGun(-1f,-1f,false) else onStylus(-10f,-10f)
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     release()
@@ -307,8 +311,9 @@ class PadView(context: Context) : View(context) {
             }
             if (stylus == id) {
                 val p =
-                    ScreenLayout.touch(screens, event.getX(i).toDouble(), event.getY(i).toDouble())
-                onStylus(p[0].toFloat(), p[1].toFloat())
+                    if(lightGun) TouchLightGun.aim(screens.last().destination(),event.getX(i).toDouble(),event.getY(i).toDouble(),pairedGunAim)
+                    else ScreenLayout.touch(screens,event.getX(i).toDouble(),event.getY(i).toDouble())
+                if(lightGun) onLightGun(p[0].toFloat(),p[1].toFloat(),true) else onStylus(p[0].toFloat(),p[1].toFloat())
             }
         }
         if (!analog) onAnalog(0f, 0f)
@@ -320,7 +325,7 @@ class PadView(context: Context) : View(context) {
         fingers.clear()
         stylus = null
         onAnalog(0f, 0f)
-        onStylus(-10f, -10f)
+        if(lightGun) onLightGun(-1f,-1f,false) else onStylus(-10f,-10f)
     }
 
     override fun performClick(): Boolean {
