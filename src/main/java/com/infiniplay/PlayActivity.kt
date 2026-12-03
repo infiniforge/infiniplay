@@ -73,7 +73,7 @@ class PlayActivity : Activity() {
                 .apply { contentDescription = "Setup menu" }
         )
         top.addView(PlayUi.label(this, "InfiniPlay", 24f), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(PlayUi.button(this,"Debug") {PlayDiagnostics.share(this)}.apply {contentDescription="Share debug report"})
+        top.addView(org.infiniforge.bug.InfiniBug.button(this))
         root.addView(top)
         val tabs = LinearLayout(this)
         for ((id, label) in
@@ -867,7 +867,7 @@ class PlayActivity : Activity() {
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton("Done", null)
-            .setNeutralButton("Share debug report") {_,_->PlayDiagnostics.share(this)}
+            .apply { if(org.infiniforge.bug.InfiniBug.enabled(this@PlayActivity))setNeutralButton("Offload debug information") {_,_->PlayDiagnostics.share(this@PlayActivity)} }
             .show()
     }
 

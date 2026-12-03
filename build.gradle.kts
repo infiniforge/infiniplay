@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.5.6"
+        versionCode = 28
+        versionName = "0.5.7"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -162,6 +162,7 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    implementation("org.infiniforge.libinfinibug:bug-android:0.1.0")
     implementation("io.github.infiniforge.libinfinifx:fx-gles:0.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":play-core"))

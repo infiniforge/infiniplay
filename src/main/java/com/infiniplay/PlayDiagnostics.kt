@@ -6,8 +6,7 @@ import android.app.Application
 import android.content.*
 import android.os.*
 import android.os.Process
-import android.widget.Toast
-import androidx.core.content.FileProvider
+import org.infiniforge.bug.InfiniBug
 import com.infiniplay.core.*
 import org.json.JSONObject
 import java.io.*
@@ -25,7 +24,6 @@ internal object PlayDiagnostics {
     private var process="app"
     private val lock=Any()
     private val executor=Executors.newSingleThreadExecutor()
-    private val exporting=AtomicBoolean()
     private val memoryPending=AtomicBoolean()
     private const val LOG_LIMIT=256*1024L
     private val directory:File get()=File(app!!.filesDir,"diagnostics").apply {mkdirs()}
@@ -34,6 +32,7 @@ internal object PlayDiagnostics {
         synchronized(lock) {
             if(app!=null)return
             app=context.applicationContext
+            InfiniBug.register("InfiniPlay media and core state") { ctx -> createReport(ctx).readText() }
             val name=if(Build.VERSION.SDK_INT>=28)Application.getProcessName().orEmpty() else runCatching {
                 File("/proc/self/cmdline").readText().substringBefore('\u0000')
             }.getOrDefault("")
@@ -92,32 +91,15 @@ internal object PlayDiagnostics {
         }.onFailure {failure("native.capture.unavailable",it)}
     }
     fun keepShareButton(dialog:android.app.AlertDialog,activity:Activity) {
-        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {share(activity)}
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.apply {
+            visibility=if(InfiniBug.enabled(activity))android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {share(activity,dialog.window ?: activity.window)}
+        }
     }
     /** Independent of the import worker and GL thread, including while either is blocked. */
-    fun share(activity:Activity) {
+    fun share(activity:Activity, window:android.view.Window=activity.window) {
         initialize(activity)
-        if(!exporting.compareAndSet(false,true))return
-        Toast.makeText(activity,"Preparing debug report…",Toast.LENGTH_SHORT).show()
-        executor.execute {
-            val result=runCatching { createReport(activity.applicationContext) }
-            activity.runOnUiThread {
-                exporting.set(false)
-                if(activity.isFinishing || activity.isDestroyed)return@runOnUiThread
-                result.onSuccess {file ->
-                    runCatching {
-                        val uri=FileProvider.getUriForFile(activity,activity.packageName+".debug-reports",file)
-                        val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM,uri)
-                            .putExtra(Intent.EXTRA_SUBJECT,"InfiniPlay debug report")
-                            .apply {
-                                clipData=ClipData.newRawUri("InfiniPlay debug report",uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        activity.startActivity(Intent.createChooser(intent,"Share debug report"))
-                    }.onFailure {Toast.makeText(activity,"Unable to open sharing: ${it.message}",Toast.LENGTH_LONG).show()}
-                }.onFailure {Toast.makeText(activity,"Unable to create report: ${it.message}",Toast.LENGTH_LONG).show()}
-            }
-        }
+        InfiniBug.report(activity,window)
     }
     private fun tail(file:File,limit:Int):String {
         if(!file.isFile)return "[not available]\n"
@@ -137,7 +119,7 @@ internal object PlayDiagnostics {
     internal fun createReport(context:Context):File {
         initialize(context)
         val text=StringBuilder("InfiniPlay debug report\n")
-        fun line(value:String="") {if(text.length<1500000)text.append(DiagnosticText.clean(value,65536)).append('\n')}
+        fun line(value:String="") {if(text.length<1500000)text.append(DiagnosticText.clean(value,128*1024)).append('\n')}
         val info=context.packageManager.getPackageInfo(context.packageName,0)
         line("Version=${info.versionName} code=${if(Build.VERSION.SDK_INT>=28)info.longVersionCode else info.versionCode.toLong()}")
         line("UTC=${java.time.Instant.now()} Android=${Build.VERSION.RELEASE} SDK=${Build.VERSION.SDK_INT} device=${Build.MANUFACTURER} ${Build.MODEL} ABIs=${Build.SUPPORTED_ABIS.joinToString()}")
@@ -154,6 +136,9 @@ internal object PlayDiagnostics {
             }
         }.onFailure {line("Memory details unavailable: ${it.message}")}
         line("Report contains metadata, filenames, firmware hashes and bounded logs. No game data or BIOS files are attached.")
+        for(name in listOf("app.previous.log","app.log","emulator.previous.log","emulator.log","core.log.previous","core.log")) {
+            line("\n=== $name ===");line(tail(File(directory,name),128*1024))
+        }
         val snapshots=directory.listFiles().orEmpty().filter {it.extension=="json"}.sortedBy {it.name}
         val roots=linkedSetOf<String>();val coreIds=linkedSetOf<String>()
         for(file in snapshots) {
@@ -167,7 +152,7 @@ internal object PlayDiagnostics {
             require(root.toPath().startsWith(base.toPath()))
             line("\n=== Working media: $relative ===")
             var files=0;var layouts=0
-            if(!root.isDirectory)line("Working directory not present (import may have failed and cleaned up)")
+            if(!root.isDirectory)line("Working directory not present (it may have moved, been canceled, or been cleaned up)")
             root.walkTopDown().onEnter {it.toPath().startsWith(root.toPath())}.forEach {file ->
                 if(file.isFile && files++<1024) {
                     line("${file.relativeTo(root)} bytes=${file.length()} readable=${file.canRead()}")
@@ -188,9 +173,6 @@ internal object PlayDiagnostics {
                     line("MD5=${hash(file,"MD5")} SHA256=${hash(file,"SHA-256")}")
             }
         }.onFailure {line("Firmware inspection failed: ${it.message}")}
-        for(name in listOf("app.previous.log","app.log","emulator.previous.log","emulator.log","core.log.previous","core.log")) {
-            line("\n=== $name ===");line(tail(File(directory,name),128*1024))
-        }
         line("\n=== Recent Android messages (own UID only) ===")
         runCatching {
             val output=File.createTempFile("logcat-",".tmp",directory)

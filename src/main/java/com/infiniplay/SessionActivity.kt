@@ -199,7 +199,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         loadingOverlay.hide();starting=false;coreFailed=true
         AlertDialog.Builder(this).setTitle("Unable to prepare CD audio").setMessage(error.message ?: error.javaClass.simpleName)
             .setPositiveButton("Return to library") {_,_->finish()}
-            .setNeutralButton("Share debug report",null).setOnCancelListener {finish()}.show()
+            .setNeutralButton("Offload debug information",null).setOnCancelListener {finish()}.show()
             .also {PlayDiagnostics.keepShareButton(it,this)}
     }
 
@@ -449,7 +449,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                                 "Your source files are unchanged."
                         )
                         .setPositiveButton("Return to library") { _, _ -> finish() }
-                        .setNeutralButton("Share debug report",null)
+                        .setNeutralButton("Offload debug information",null)
                         .setOnCancelListener { finish() }
                         .show().also {PlayDiagnostics.keepShareButton(it,this@SessionActivity)}
                 }
@@ -724,8 +724,8 @@ class SessionActivity : Activity(), LifecycleOwner {
         if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${if(lightGunSelection==TouchLightGun.AUTO) "Auto · " else ""}${lightGunDevice.label()}")
         val fmMenuIndex=if(core.id()=="sms") menuItems.size else -1
         if(fmMenuIndex>=0) menuItems.add("Yamaha FM · ${masterSystemFm().label}")
-        val debugIndex=menuItems.size
-        menuItems.add("Share debug report")
+        val debugIndex=if(org.infiniforge.bug.InfiniBug.enabled(this))menuItems.size else -1
+        if(debugIndex>=0)menuItems.add("Offload debug information")
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->

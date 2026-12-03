@@ -32,3 +32,5 @@ includeBuild("libraries/libinfiniselect")
 includeBuild("libraries/libinfinifx")
 
 includeBuild("libraries/libinfinivault")
+
+includeBuild("libraries/libinfinibug")

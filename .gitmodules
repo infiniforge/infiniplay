@@ -97,3 +97,6 @@
 [submodule "libraries/libinfinisound"]
 	path = libraries/libinfinisound
 	url = https://github.com/infiniforge/libinfinisound.git
+[submodule "libraries/libinfinibug"]
+	path = libraries/libinfinibug
+	url = https://github.com/infiniforge/libinfinibug.git

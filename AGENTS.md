@@ -32,3 +32,7 @@ decompressor, archive-URI constructor or outer-archive staging fallback to
 production Play. Media selection policy and private emulator working copies
 remain Play-owned. Debug-only fixture providers may use Vault to emulate the
 storage owner; they must never become an application fallback.
+
+Use the pinned libinfinibug public API for debug buttons, screenshots, report notes
+and export; see docs/debug-actions.md and libraries/libinfinibug/docs/integration.md.
+Do not add separate debug sharing, pickers, capture or GitHub authorization code.

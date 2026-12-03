@@ -27,3 +27,5 @@ Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto
 - [Debug reports and CD loading diagnostics](debugging.md), including per-track provider handle lifetime.
 
 - [Shared CD loading, pending audio and drive activity](cd-loading.md).
+
+- [Shared debug actions](debug-actions.md): supplied button, long-press destination and report export.

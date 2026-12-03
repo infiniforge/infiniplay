@@ -367,3 +367,27 @@ This emulated provider test does not establish on-device Folder throughput,
 retail-game compatibility or recovery on the user's SFTP server. Install Folder 0.1.15
 and Play 0.5.6 together for the new selected-container/file-identity contract
 and the updated shared storage backend. No proprietary media/BIOS fixtures were used.
+
+## Shared debug actions (0.5.7)
+
+The debug export path now uses libinfinibug’s window capture, notes, attachment
+choices, directory offload and sharing. Persistent log sections preserve their
+complete bounded newest tails instead of discarding the newest 64 KiB.
+
+On 2026-12-03 the Android build, JVM suites, generated native-core probes and APK
+verification passed with:
+
+```sh
+./build.sh --max-workers=1 --console=plain --no-daemon -Pkotlin.compiler.execution.strategy=in-process -x :buildStandaloneCores -x :buildTermuxNative
+```
+
+Native sources and their declared build inputs were unchanged. All 27 staged
+native binaries were SHA-256 identical to the previous APK, so this Java/Kotlin
+update reused that verified cache. The wrapper still ran the native smoke checks,
+including generated PSP/3DS GLES programs, serialization and source preservation.
+This is not a claim of a fresh native rebuild. Normal standalone/fresh-checkout
+build commands remain unchanged.
+
+Interactive directory grants, first-selection return from the emulator process,
+screenshot contents, notes, attachment exclusion and actual exported files still
+need device acceptance. No real GitHub issue or report was submitted.

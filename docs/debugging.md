@@ -1,14 +1,18 @@
 # CD loading diagnostics
 
-Tap **Debug** in the library, **Share debug report** on the loading screen, or
-**Share debug report** in the pause menu. Import/core-error dialogs also offer
-sharing. Sharing an error report leaves that dialog open so Return to library
-still works afterward. The report is created on a separate worker from import
-and emulation, then Android's share sheet lets you choose where to send it.
+Debug builds use the supplied bug button in the library or loading screen, and
+**Offload debug information** in the pause/error menus. Tap prepares the report;
+if no dump directory is configured, InfiniSelect’s directory chooser opens
+directly. Long-press the bug button to set or change the destination. The shared
+libinfinibug composer accepts extra text and allows excluding logs or screenshots
+before saving separate JSON/log/PNG files or sharing a ZIP. No GitHub account,
+OAuth registration or automatic submission is used. Release has no report actions.
 
-For a failed game, reproduce the failure and share immediately. If the emulator
-process crashes, return to the library and tap Debug; its last persistent messages
-remain available. No destination is selected and nothing is sent automatically.
+For a failed game, reproduce it and export immediately. After an emulator crash,
+return to the library and use its bug button; persistent core messages remain.
+The app supplies disc/firmware diagnostics through the library’s public contributor
+API, independent of the import worker and GL thread. Error dialogs remain open
+behind report preparation. See [shared debug actions](debug-actions.md).
 
 ## Included information
 
@@ -25,7 +29,7 @@ remain available. No destination is selected and nothing is sent automatically.
 
 URI locations, credentials and common token/password fields are redacted. Game
 images and BIOS files are not attached; filenames and diagnostic messages remain
-visible. Reports are app-private until shared. Each exported text file is capped
+visible. Reports are app-private until saved to the chosen directory or shared. Each generated diagnostic text file is capped
 at 2 MiB; five recent report files are retained in cache. App and native logs
 rotate and native message rates are limited. Android may clear cached reports.
 
@@ -79,3 +83,17 @@ hierarchy. These observations do not prove an archive parser or browser lifetime
 The user reported a dropped SFTP server; connection recovery belongs in Store
 behind InfiniSelect. Folder 0.1.15 includes bounded stream/range reconnection,
 with byte-offset resumption and source size/mtime checks.
+
+## Recent-event retention (0.5.7)
+
+The previous exporter read the latest 128 KiB of each persistent log and then
+head-truncated that section to 64 KiB, dropping its newest events. Reports now
+preserve each full bounded tail and place persistent messages before potentially
+large media inventories. The shared collector also includes recent own-process
+exit reasons on Android 11+ and an independent tail of app/core logs.
+
+The later 2026-12-03 report (14:33 local, 0.5.6) contains a partially copied
+YsBookI&II.bin, stale session snapshots and frozen/dead embedded accessibility
+Binder replies. It has no current terminal import error. This evidence does not
+establish whether an SFTP disconnect, cancellation or process termination ended
+the copy; collect a new report with this exporter before attributing a cause.
