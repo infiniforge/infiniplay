@@ -1,4 +1,4 @@
-InfiniPlay 0.4.7
+InfiniPlay 0.5.0
 Copyright 2026 InfiniForge contributors
 App code: GPL-3.0-or-later. Emulator plugins retain their respective licenses.
 Source: https://github.com/infiniforge/infiniplay
@@ -22,6 +22,12 @@ Thanks also to the PCSX-ReARMed, DeSmuME, Mupen64Plus/GLideN64, PPSSPP and Citra
 teams and their dependency maintainers, and the Android Open Source Project for
 its NDK compatibility sources. Their licenses and exact sources are retained in
 the bundled offline notices and source lock.
+
+Version 0.5.0 also thanks the Virtual Jaguar, Opera, Beetle Saturn/Mednafen
+and JAXE authors. JAXE is MIT-licensed; the other cores retain the licenses in
+their pinned repositories. Opera embeds the GPL-2.0-only opera-boot project
+(https://github.com/trapexit/opera-boot); the upstream header records its exact
+source identity. The APK's generated notices include the checked-out licenses.
 
 
 Libretro API header license
@@ -125,6 +131,18 @@ third-party.lock.json
       "commit": "bc55d462f0b2d6b073ea93dc552ebd73cec60fd1"
     },
     {
+      "name": "jaguar",
+      "path": "third_party/jaguar",
+      "url": "https://github.com/libretro/virtualjaguar-libretro.git",
+      "commit": "4e27ea44da58978d7f02a68a4d6bf36553cc25a2"
+    },
+    {
+      "name": "jaxe",
+      "path": "third_party/jaxe",
+      "url": "https://github.com/kurtjd/jaxe.git",
+      "commit": "c767afd785e01a15bcd575a2d93b737add82b675"
+    },
+    {
       "name": "libretrodroid",
       "path": "third_party/libretrodroid",
       "url": "https://github.com/Swordfish90/LibretroDroid.git",
@@ -147,6 +165,12 @@ third-party.lock.json
       "path": "third_party/ngp",
       "url": "https://github.com/libretro/beetle-ngp-libretro.git",
       "commit": "a50d5ac288a81f2104ddf43195a4efdd15c72227"
+    },
+    {
+      "name": "opera",
+      "path": "third_party/opera",
+      "url": "https://github.com/libretro/opera-libretro.git",
+      "commit": "973f5dd1b9a85b9631c837c3de91bfac976487c7"
     },
     {
       "name": "pce",
@@ -183,6 +207,12 @@ third-party.lock.json
       "path": "third_party/quicknes",
       "url": "https://github.com/libretro/QuickNES_Core.git",
       "commit": "26bb785c9deddb66a17717b21bb4e328f03ade32"
+    },
+    {
+      "name": "saturn",
+      "path": "third_party/saturn",
+      "url": "https://github.com/libretro/beetle-saturn-libretro.git",
+      "commit": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd"
     },
     {
       "name": "snes9x",
@@ -10849,6 +10879,58 @@ third_party/handy/lynx/license.txt
 // 3. This notice may not be removed or altered from any source distribution.
 //
 
+third_party/jaguar/app/third_party/musashi/LICENSE
+MUSASHI - MIT license
+
+A portable Motorola M680x0 processor emulation engine.
+Copyright Karl Stenerud.  All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+third_party/jaxe/LICENSE
+Copyright © 2021 <Kurtis Dinelle>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+third_party/jaxe/fonts/license.txt
+Thanks for downloading one of codeman38's retro video game fonts, as seen on Memepool, BoingBoing, and all around the blogosphere.
+
+So, you're wondering what the license is for these fonts? Pretty simple; it's based upon that used for Bitstream's Vera font set <http://www.gnome.org/fonts/>.
+
+Basically, here are the key points summarized, in as little legalese as possible; I hate reading license agreements as much as you probably do:
+
+With one specific exception, you have full permission to bundle these fonts in your own free or commercial projects-- and by projects, I'm referring to not just software but also electronic documents and print publications.
+
+So what's the exception? Simple: you can't re-sell these fonts in a commercial font collection. I've seen too many font CDs for sale in stores that are just a repackaging of thousands of freeware fonts found on the internet, and in my mind, that's quite a bit like highway robbery. Note that this *only* applies to products that are font collections in and of themselves; you may freely bundle these fonts with an operating system, application program, or the like.
+
+Feel free to modify these fonts and even to release the modified versions, as long as you change the original font names (to ensure consistency among people with the font installed) and as long as you give credit somewhere in the font file to codeman38 or zone38.net. I may even incorporate these changes into a later version of my fonts if you wish to send me the modifed fonts via e-mail.
+
+Also, feel free to mirror these fonts on your own site, as long as you make it reasonably clear that these fonts are not your own work. I'm not asking for much; linking to zone38.net or even just mentioning the nickname codeman38 should be enough.
+
+Well, that pretty much sums it up... so without further ado, install and enjoy these fonts from the golden age of video games.
+
+[ codeman38 | cody@zone38.net | http://www.zone38.net/ ]
+
 third_party/libretrodroid/LICENSE
 GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
@@ -15579,6 +15661,55 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+third_party/opera/LICENSE
+Opera / FreeDO licensing
+========================
+
+Inherited FreeDO license notice
+------------------------------
+
+www.freedo.org
+The first working 3DO multiplayer emulator.
+
+The FreeDO licensed under modified GNU LGPL, with following notes:
+
+*   The owners and original authors of the FreeDO have full right to
+*   develop closed source derivative work.
+
+*   Any non-commercial uses of the FreeDO sources or any knowledge
+*   obtained by studying or reverse engineering of the sources, or
+*   any other material published by FreeDO have to be accompanied
+*   with full credits.
+
+*   Any commercial uses of FreeDO sources or any knowledge obtained
+*   by studying or reverse engineering of the sources, or any other
+*   material published by FreeDO is strictly forbidden without
+*   owners approval.
+
+The above notes are taking precedence over GNU LGPL in conflicting
+situations.
+
+Project authors:
+*  Alexander Troosh
+*  Maxim Grishin
+*  Allen Wright
+*  John Sammons
+*  Felix Lazarev
+*  Antonio SJ Musumeci (trapexit) <trapexit@spawn.link>
+
+
+trapexit contributions
+---------------------
+
+Contributions by Antonio SJ Musumeci (trapexit) <trapexit@spawn.link>
+are licensed under the GNU Lesser General Public License, version 2.1
+or (at your option) any later version (LGPL-2.1-or-later).
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+Existing copyright and license notices remain applicable. This
+contribution-specific grant does not replace the license terms for
+inherited code, third-party dependencies, or generated Opera Boot ROM data.
 
 third_party/pcsx/COPYING
 GNU GENERAL PUBLIC LICENSE

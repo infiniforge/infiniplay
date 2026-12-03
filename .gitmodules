@@ -76,3 +76,15 @@
 [submodule "libraries/libinfinifx"]
 	path = libraries/libinfinifx
 	url = https://github.com/infiniforge/libinfinifx.git
+[submodule "third_party/jaguar"]
+	path = third_party/jaguar
+	url = https://github.com/libretro/virtualjaguar-libretro.git
+[submodule "third_party/opera"]
+	path = third_party/opera
+	url = https://github.com/libretro/opera-libretro.git
+[submodule "third_party/saturn"]
+	path = third_party/saturn
+	url = https://github.com/libretro/beetle-saturn-libretro.git
+[submodule "third_party/jaxe"]
+	path = third_party/jaxe
+	url = https://github.com/kurtjd/jaxe.git

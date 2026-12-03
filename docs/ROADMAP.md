@@ -14,7 +14,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [x] Atari 5200
 - [x] Atari 7800
 - [x] Atari Lynx
-- [ ] Atari Jaguar
+- [?] Atari Jaguar — bundled Virtual Jaguar; cartridge profile
 - [ ] Atari Jaguar CD
 
 ## Nintendo
@@ -42,7 +42,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [?] Mega-CD / Sega CD
 - [x] 32X
 - [ ] Sega CD + 32X
-- [ ] Saturn
+- [?] Saturn — bundled Beetle Saturn; BIOS required
 - [ ] Dreamcast
 
 ## NEC
@@ -80,7 +80,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [ ] Fairchild Channel F
 - [ ] Bally Astrocade
 - [ ] Emerson Arcadia 2001
-- [ ] 3DO Interactive Multiplayer
+- [?] 3DO Interactive Multiplayer — bundled Opera
 - [ ] Philips CD-i
 - [?] Bandai WonderSwan
 - [?] WonderSwan Color
@@ -88,3 +88,15 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [ ] FM Towns Marty
 - [ ] Bandai Playdia
 - [ ] Watara Supervision
+
+## CHIP-8 family
+
+- [?] CHIP-8 — bundled JAXE
+- [?] Super-CHIP — bundled JAXE, separate compatibility profile
+- [?] XO-CHIP — bundled JAXE, separate compatibility profile
+- [ ] CHIP-8X
+- [ ] CHIP-10
+- [ ] Mega-Chip
+
+The 0.5.0 batch adds Jaguar cartridges, 3DO, Saturn and the first three CHIP
+profiles. These statuses describe integration, not device/game validation.

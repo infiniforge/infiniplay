@@ -104,7 +104,7 @@ def main():
     check(disk.eject(True),'Eject failed');check(not disk.select(6),'Invalid side accepted');check(disk.index()==5,'Invalid select changed side');core.run();check(disk.index()==5 and disk.ejected(),'FDS save restore lost drive state');core.close()
     print('FDS: missing BIOS rejection, 6-side eject/select/insert, invalid-side rejection, frames and state passed',flush=True)
     # Core initialization/export checks include BIOS-dependent systems without using real firmware.
-    for name in ('genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan'):
+    for name in ('jaguar','opera','saturn','jaxe','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan'):
         core=Core(name,directory);check(core.info.name and core.info.extensions,name+' did not report its capabilities');core.close(False);print(name+': ABI, initialization and advertised media passed',flush=True)
     # Generated Z80, 68000, HuC6280 and 6502 cartridges exercise additional runtimes.
     sms=bytearray(32768);sms[:6]=bytes.fromhex('2130c03418fd');sms[0x7ff0:0x7ff8]=b'TMR SEGA';sms[0x7fff]=0x40

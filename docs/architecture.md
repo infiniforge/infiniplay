@@ -82,3 +82,10 @@ restoration record.
 See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
 
 See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.
+
+The 0.5.0 profiles add four pinned Makefile-source-manifest cores: Virtual
+Jaguar, Opera, Beetle Saturn and JAXE. `ExtendedLayouts` owns their controller
+contracts; Jaguar numeric keys use the existing GL-thread keyboard adapter with
+the core's public number-row option. JAXE's three profiles share one binary and
+select documented compatibility presets through public core options. No new
+storage implementation or companion-app dependency is introduced.

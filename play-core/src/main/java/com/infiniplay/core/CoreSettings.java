@@ -2,8 +2,16 @@ package com.infiniplay.core;
 import java.util.*;
 /** Required machine selection prevents multi-system cores from booting a different console. */
 public final class CoreSettings {
+  private static Map<String,String> chipQuirks(boolean xo) {
+    var options=new HashMap<String,String>();
+    String[] names={"0_ram_init","1_8xy6_8xye","2_fx55_fx65","3_bnnn","4_big_sprite_lores","5_00fe_00ff","6_sprite_wrapping","7_collision_enumeration","8_collision_bottom_of_screen","9_disable_undefined_VF_after_logical_OR_AND_XOR"};
+    for(int i=0;i<names.length;i++) options.put("jaxe_quirk_"+names[i],(!xo&&i==6 || xo&&i==9)?"enabled":"disabled");
+    return Map.copyOf(options);
+  }
   public static Map<String, String> defaults(String id) {
     return switch (id) {
+      case "virtualjaguar" -> Map.of("virtualjaguar_p1_numpad_to_kb","numbers");
+      case "jaxe_schip", "jaxe_xo" -> chipQuirks(id.equals("jaxe_xo"));
       case "sg1000" -> Map.of("genesis_plus_gx_system_hw", "sg-1000 II");
       case "sms" -> Map.of("genesis_plus_gx_system_hw", "master system");
       case "gg" -> Map.of("genesis_plus_gx_system_hw", "game gear");

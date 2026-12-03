@@ -17,6 +17,9 @@ public final class Firmware {
   }
   public static List<Required> requirements(String core) {
     return switch (core) {
+      case "beetle_saturn" -> List.of(
+          new Required("sega_101.bin","Saturn Japan BIOS",List.of(524288L)),
+          new Required("mpr-17933.bin","Saturn North America/Europe BIOS",List.of(524288L)));
       case "handy" -> List.of(new Required("lynxboot.img", "Atari Lynx boot ROM", List.of(512L)));
       case "pcecd" ->
         List.of(

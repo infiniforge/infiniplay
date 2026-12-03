@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.4.7"
+        versionCode = 21
+        versionName = "0.5.0"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -85,6 +85,7 @@ val buildTermuxNative by
         outputs.files(
             listOf(
                     "liblibretrodroid.so",
+                    "libjaguar.so", "libopera.so", "libsaturn.so", "libjaxe.so",
                     "libquicknes.so",
                     "libgambatte.so",
                     "libfceumm.so",

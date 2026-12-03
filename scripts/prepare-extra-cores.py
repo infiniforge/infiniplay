@@ -6,7 +6,7 @@ def write(path,text):
     if not path.is_file() or path.read_text()!=text:
         path.write_text(text)
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-source';OUT.mkdir(parents=True,exist_ok=True)
-CORES={'genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
+CORES={'jaguar':'Makefile','opera':'Makefile','saturn':'Makefile','jaxe':'Makefile.libretro','genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
 cmake=[]
 for name,makefile in CORES.items():
  root=ROOT/'third_party'/name
@@ -15,8 +15,8 @@ for name,makefile in CORES.items():
  probe=OUT/(name+'.mk')
  probe.write_text('''.PHONY: play-manifest
 play-manifest:
-\t$(file >CAPTURE,sources=$(SOURCES_C) $(SOURCES_CXX) $(SOURCES) $(OBJS) $(SOURCES_ASM))
-\t$(file >>CAPTURE,flags=$(CFLAGS) $(CXXFLAGS) $(INCFLAGS) $(INCDIRS) $(LIBRETRO_CFLAGS) $(CPPFLAGS))
+\t$(file >CAPTURE,sources=$(SOURCES_C) $(SOURCES_CXX) $(SOURCES) $(OBJS) $(SOURCES_ASM) $(SOURCES_LIBCHDR))
+\t$(file >>CAPTURE,flags=$(CFLAGS) $(CXXFLAGS) $(INCFLAGS) $(INCDIRS) $(LIBRETRO_CFLAGS) $(CPPFLAGS) $(FLAGS) $(INCLUDES) $(LIBCHDR_CFLAGS))
 \t@:
 '''.replace('CAPTURE',str(capture)))
  args=['make','--no-print-directory','-s','-f',makefile,'-f',str(probe),'play-manifest','platform=unix','ARCH=arm64','CC=clang','CXX=clang++','NO_ARM_ASM=1','use_sh2drc=0','use_svpdrc=0','PLATFORM_TREMOR=1','PLATFORM_ZLIB=1']
@@ -34,7 +34,7 @@ play-manifest:
     if p.suffix not in ('.c','.cpp','.cxx','.S','.s'):continue
     assert p.is_file(), (name,p)
     sources.append(p.resolve())
- assert len(sources)>5,(name,sources)
+ assert len(sources)>=2,(name,sources)
  flags=[]
  tokens=shlex.split(data['flags']);i=0
  while i<len(tokens):

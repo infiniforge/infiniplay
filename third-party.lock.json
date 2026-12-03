@@ -50,6 +50,18 @@
       "commit": "bc55d462f0b2d6b073ea93dc552ebd73cec60fd1"
     },
     {
+      "name": "jaguar",
+      "path": "third_party/jaguar",
+      "url": "https://github.com/libretro/virtualjaguar-libretro.git",
+      "commit": "4e27ea44da58978d7f02a68a4d6bf36553cc25a2"
+    },
+    {
+      "name": "jaxe",
+      "path": "third_party/jaxe",
+      "url": "https://github.com/kurtjd/jaxe.git",
+      "commit": "c767afd785e01a15bcd575a2d93b737add82b675"
+    },
+    {
       "name": "libretrodroid",
       "path": "third_party/libretrodroid",
       "url": "https://github.com/Swordfish90/LibretroDroid.git",
@@ -72,6 +84,12 @@
       "path": "third_party/ngp",
       "url": "https://github.com/libretro/beetle-ngp-libretro.git",
       "commit": "a50d5ac288a81f2104ddf43195a4efdd15c72227"
+    },
+    {
+      "name": "opera",
+      "path": "third_party/opera",
+      "url": "https://github.com/libretro/opera-libretro.git",
+      "commit": "973f5dd1b9a85b9631c837c3de91bfac976487c7"
     },
     {
       "name": "pce",
@@ -108,6 +126,12 @@
       "path": "third_party/quicknes",
       "url": "https://github.com/libretro/QuickNES_Core.git",
       "commit": "26bb785c9deddb66a17717b21bb4e328f03ade32"
+    },
+    {
+      "name": "saturn",
+      "path": "third_party/saturn",
+      "url": "https://github.com/libretro/beetle-saturn-libretro.git",
+      "commit": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd"
     },
     {
       "name": "snes9x",

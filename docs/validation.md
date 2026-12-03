@@ -214,3 +214,22 @@ These checks complement the full build/21-core suite. The user subsequently
 reported Auto working on device in 0.4.7; individual game/region coverage was
 not specified and remains unverified. See [detection
 coverage and adapters](lightguns.md).
+
+## Additional engines (0.5.0)
+
+The ARM64 Termux source build packages 25 cores. Portable tests cover new content
+routing, ambiguous disc extensions, unique complete CHIP keypads, Jaguar keyboard
+keypad contracts and Saturn firmware requirements. The native addition probe runs
+generated original CHIP-8/Super-CHIP/XO-CHIP programs with frames/audio/state round
+trips, an original looping Jaguar cartridge with frames/state and source
+preservation, and Opera's open-source boot with a generated blank disc through
+frames/audio/state. Saturn is checked for initialization and rejection without
+BIOS; this does not test a Saturn game or prove which rejection condition fired.
+The regular integration suite also checks all four core ABIs/extensions.
+
+No proprietary BIOS or commercial game is a test fixture. All six new profiles
+remain awaiting real-game and Android device acceptance. Saturn performance,
+region BIOS boot, multi-disc swapping, physical/touch controls, background save
+persistence and CHIP dialect quirks need device testing. The existing regression
+suite and APK ARM64/16 KiB/dependency/signature/permissions checks remain required.
+Desktop NDK construction has not been exercised here.

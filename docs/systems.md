@@ -69,3 +69,34 @@ installed in private storage automatically before launch. PlayStation uses the
 existing missing-BIOS prompt and removable-media controls. Generic disc/ELF/PBP
 extensions remain ambiguous and ask for a system once. `.cso` selects PSP;
 `.3dsx` selects 3DS; a PS-X EXE signature selects PlayStation.
+
+## Version 0.5.0 batch
+
+| System | Core | Content | Firmware |
+| --- | --- | --- | --- |
+| Atari Jaguar | Virtual Jaguar | `.j64`, `.jag`, `.abs`, `.cof`; ambiguous `.rom`/`.bin` require system choice | Built-in HLE cartridge boot |
+| 3DO | Opera | `.iso`, `.cue` + tracks, `.chd`, `.bin` | Pinned open-source opera-boot replacement, GPL-2.0-only |
+| Sega Saturn | Beetle Saturn | `.cue` + tracks, `.chd`, `.m3u` | `sega_101.bin` and `mpr-17933.bin`, 524,288 bytes each |
+| CHIP-8 | JAXE | `.ch8`, `.c8`, `.hc8` | None |
+| Super-CHIP | JAXE | `.sc8` | None |
+| XO-CHIP | JAXE | `.xo8` | None |
+
+Saturn uses automatic region detection; this first profile requests both BIOS
+files so either region can boot. Selection and staging use InfiniSelect. No
+proprietary BIOS is shipped. Opera uses its upstream included open-source
+[opera-boot](https://github.com/trapexit/opera-boot) replacement; compatibility
+with real games still needs device confirmation. Jaguar CD remains outside the
+exposed cartridge profile.
+
+CHIP-8-family profiles share JAXE's opcode interpreter. The CHIP-8 profile keeps
+its default quirks; Super-CHIP uses JAXE's legacy preset and XO-CHIP uses its XO
+preset. The profiles are not automatic opcode dialect detectors: use the
+appropriate extension/profile, and expect unusual historical interpreters to
+need further compatibility work. CHIP-8X, CHIP-10 and Mega-Chip are roadmap
+entries, not supported dialect claims. A full 1–F/0 keypad maps to the core's
+public RetroPad inputs. Jaguar exposes A/B/C, Pause/Option and all twelve keypad
+keys; Saturn uses a six-button pad with L/R; 3DO exposes A/B/C, L/R, P and X.
+
+All four engines are source-built at exact pins with unmodified upstream
+checkouts. New profiles remain awaiting device/game confirmation. Saturn uses
+the portable core build rather than promising device-specific performance.

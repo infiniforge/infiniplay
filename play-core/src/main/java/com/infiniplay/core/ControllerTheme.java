@@ -7,6 +7,10 @@ public record ControllerTheme(
     int shell, int cap, int ink, int accent, String mediaLabel, boolean roundMedia) {
   public static ControllerTheme of(Console system) {
     return switch (system) {
+      case JAGUAR -> new ControllerTheme(0xff292a30,0xffb63e3e,0xffffffff,0xffb63e3e,"⏏ EJECT",false);
+      case THREEDO -> new ControllerTheme(0xff34383a,0xff676b70,0xffffffff,0xff4983a7,"⏏ OPEN",false);
+      case SATURN -> new ControllerTheme(0xffaaaeb5,0xff666b75,0xff20212a,0xff4269a8,"⏏ OPEN",true);
+      case CHIP8, SUPERCHIP, XOCHIP -> new ControllerTheme(0xff242c28,0xff46594d,0xffabffb0,0xff64cf79,"⏏ EJECT",false);
       case NES ->
         new ControllerTheme(0xffb2b4af, 0xff323536, 0xfff4f0e7, 0xffbc3436, "⏏ EJECT", false);
       case FDS ->

@@ -3,7 +3,13 @@ import java.util.*;
 public final class CoreCatalog {
   public record Core(String id, String title, Console system, boolean bundled, String file) {}
   public static final List<Core> ALL =
-      List.of(built("stella", "Stella 2014", Console.ATARI2600, "stella"),
+      List.of(built("virtualjaguar","Virtual Jaguar",Console.JAGUAR,"jaguar"),
+          built("opera","Opera",Console.THREEDO,"opera"),
+          built("beetle_saturn","Beetle Saturn",Console.SATURN,"saturn"),
+          built("jaxe","JAXE · CHIP-8",Console.CHIP8,"jaxe"),
+          built("jaxe_schip","JAXE · Super-CHIP",Console.SUPERCHIP,"jaxe"),
+          built("jaxe_xo","JAXE · XO-CHIP",Console.XOCHIP,"jaxe"),
+          built("stella", "Stella 2014", Console.ATARI2600, "stella"),
           built("atari5200", "Atari800 · 5200", Console.ATARI5200, "atari800"),
           built("prosystem", "ProSystem", Console.ATARI7800, "prosystem"),
           built("handy", "Handy", Console.LYNX, "handy"),

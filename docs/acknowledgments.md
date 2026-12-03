@@ -15,3 +15,9 @@ Thanks also to the PCSX-ReARMed, DeSmuME, Mupen64Plus/GLideN64, PPSSPP and Citra
 teams and their dependency maintainers, and the Android Open Source Project for
 its NDK compatibility sources. Their licenses and exact sources are retained in
 the bundled offline notices and source lock.
+
+Version 0.5.0 also thanks the Virtual Jaguar, Opera, Beetle Saturn/Mednafen
+and JAXE authors. JAXE is MIT-licensed; the other cores retain the licenses in
+their pinned repositories. Opera embeds the GPL-2.0-only opera-boot project
+(https://github.com/trapexit/opera-boot); the upstream header records its exact
+source identity. The APK's generated notices include the checked-out licenses.

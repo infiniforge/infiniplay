@@ -25,6 +25,10 @@ public final class MediaSystem {
     name = name.substring(name.lastIndexOf('/') + 1);
     String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     return switch (extension) {
+      case "j64", "jag", "abs", "cof" -> Console.JAGUAR;
+      case "ch8", "c8", "hc8" -> Console.CHIP8;
+      case "sc8" -> Console.SUPERCHIP;
+      case "xo8" -> Console.XOCHIP;
       case "gba", "agb" -> Console.GBA;
       case "ngp" -> selected == Console.NGPC ? Console.NGPC : Console.NGP;
       case "ngc", "ngpc" -> Console.NGPC;

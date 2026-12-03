@@ -18,6 +18,7 @@ fi
 python3 libraries/libinfiniselect/scripts/check-client-storage.py .
 ./gradlew :play-core:test :libinfiniselect:select-android:testDebugUnitTest assembleDebug testDebugUnitTest "$@"
 if [ -n "${TERMUX_VERSION:-}" ]; then
+    timeout 120 python3 scripts/test-additional-cores.py
     python3 scripts/test-lightgun-host.py
     python3 scripts/test-lightgun-cores.py
     python3 scripts/test-stereo-adapters.py

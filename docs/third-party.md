@@ -49,3 +49,16 @@ These cores are compiled from the pinned sources; no downloaded core binaries,
 commercial games or proprietary BIOS/key files are bundled. Upstream gitlinks
 remain unmodified; the Citra generated CMake source view and Termux include
 adapter are documented in [architecture](architecture.md).
+
+Version 0.5.0 pins four additional sources in `third-party.lock.json`:
+
+| Component | Source | License document |
+| --- | --- | --- |
+| Virtual Jaguar and contributors | https://github.com/libretro/virtualjaguar-libretro | `third_party/jaguar/LICENSE` |
+| Opera and contributors | https://github.com/libretro/opera-libretro | `third_party/opera/LICENSE` and per-file notices; embedded opera-boot GPL-2.0-only |
+| Beetle Saturn / Mednafen and contributors | https://github.com/libretro/beetle-saturn-libretro | `third_party/saturn/COPYING` and per-file notices |
+| JAXE, kurtjd and contributors | https://github.com/kurtjd/jaxe | `third_party/jaxe/LICENSE` (MIT) |
+
+The four upstream working trees remain unmodified. Only their declared source
+manifests are compiled; their test ROMs, screenshots and standalone frontends are
+not APK assets. The generated notices collect the pinned license texts.
