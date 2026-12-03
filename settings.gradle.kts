@@ -15,6 +15,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io") { content { includeGroup("com.github.omicronapps") } }
     }
 }
 
@@ -29,3 +30,5 @@ includeBuild("libraries/libinfinistream")
 includeBuild("libraries/libinfiniselect")
 
 includeBuild("libraries/libinfinifx")
+
+includeBuild("libraries/libinfinivault")

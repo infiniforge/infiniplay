@@ -1,0 +1,32 @@
+package com.infiniplay.core;
+import java.util.*;
+
+/** Stable entry selection; descriptor companions are never mistaken for separate games. */
+public final class ArchiveMedia {
+ private ArchiveMedia() {}
+ public static boolean playable(String path) {
+  if(MediaSystem.fromFilename(path,null)!=null)return true;
+  String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+  return Set.of("bin","rom","iso","cue","m3u","chd","pbp","nrg","exe","elf","img","dsk","atr","adf","3do","opera").contains(ext);
+ }
+ public static String resolve(Collection<String> paths,String parent,String reference) {
+  String prefix=parent.contains("/")?parent.substring(0,parent.lastIndexOf('/')+1):"";
+  String wanted=MediaManifest.path(prefix+MediaManifest.path(reference));
+  if(paths.contains(wanted))return wanted;
+  List<String> matches=new ArrayList<>();
+  for(String path:paths)if(path.equalsIgnoreCase(wanted))matches.add(path);
+  if(matches.size()!=1)throw new IllegalArgumentException((matches.isEmpty()?"Missing":"Ambiguous")+" archive member: "+wanted);
+  return matches.get(0);
+ }
+ public static String first(Collection<String> paths,Map<String,String> descriptors) {
+  Set<String> companions=new HashSet<>();
+  for(var descriptor:descriptors.entrySet())
+   for(String ref:MediaManifest.references(descriptor.getKey(),descriptor.getValue()))
+    companions.add(resolve(paths,descriptor.getKey(),ref));
+  return paths.stream().filter(ArchiveMedia::playable).filter(p->!companions.contains(p))
+   .filter(p->!p.toLowerCase(Locale.ROOT).endsWith(".m3u") ||
+       MediaManifest.references(p,descriptors.getOrDefault(p,"")).stream().allMatch(ArchiveMedia::playable))
+   .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder())).findFirst()
+   .orElseThrow(()->new IllegalArgumentException("Archive contains no supported ROM or disc image"));
+ }
+}

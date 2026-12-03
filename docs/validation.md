@@ -240,3 +240,24 @@ The generated original FM-only Z80 cartridge exercises the actual YM2413 through
 the pinned Genesis Plus GX core. Enabled produces a tone; disabled produces
 silence; Auto boots with the export-header default. Frames, audio, state and
 source preservation are checked. See [FM controls and verification limits](master-system-fm.md).
+
+## Archive/CD import validation (0.5.2)
+
+The complete `./build.sh --max-workers=1 --console=plain --no-daemon` passed with
+85 Play core tests, 54 Vault archive tests, nine portable NRG parser tests and
+115 Sound core tests, plus InfiniSelect tests, all bundled-core synthetic probes
+and the APK's exact native inventory, ARM64/16 KiB/dependency/storage checks.
+Generated NRG → BIN/CUE → Opera boot/frame/audio/state checks passed.
+
+`python3 scripts/test-media-import-runtime.py` passed against the debug APK under
+Android ART. Actual application imports returned byte-identical generated ROMs
+from stored/deflated ZIP, RAR, 7z, AR, CPIO, plain TAR, gzip/bzip2/xz TAR and
+standalone Zstandard. A seekable NRG avoided a complete NRG staging copy. CUE
+tracks encoded as AAC, AIFF, FLAC, M4A, MP3, Ogg, Opus, WAVE, WMA and WavPack
+converted to sector-padded WAVE containing nonzero PCM. All original fixture
+hashes stayed unchanged. CPIO direct-window regression fixtures cover all four
+header formats and the second member's physical offset.
+
+These generated-content probes run without installing or navigating the app.
+They do not establish retail-game/BIOS compatibility, every codec, remote URI
+provider behavior, or Android activity/lifecycle acceptance.

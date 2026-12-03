@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.5.1"
+        versionCode = 23
+        versionName = "0.5.2"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -35,7 +35,9 @@ android {
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/core-assets"))
     packaging {
         jniLibs.useLegacyPackaging = true
-        resources.merges += "META-INF/services/io.github.gretchycat.infinistream.CapabilityProvider"
+        jniLibs.pickFirsts += "**/libc++_shared.so"
+        resources.merges += setOf("META-INF/services/**", "META-INF/DEPENDENCIES")
+        resources.excludes += setOf("META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/AL2.0", "META-INF/LGPL2.1")
     }
 }
 
@@ -68,6 +70,8 @@ val buildTermuxNative by
     tasks.registering(Exec::class) {
         dependsOn(prepareHost)
         inputs.files(prepareHost)
+        // Keep the host's packaged C++ runtime in sync with Sound's pinned Termux inputs.
+        inputs.file("libraries/libinfinisound/termux-native-dependencies.json")
         commandLine("python3", "scripts/build-native.py")
         inputs.files(
             file("src/main/cpp/CMakeLists.txt"),
@@ -155,6 +159,8 @@ dependencies {
     implementation("io.github.infiniforge.libinfinifx:fx-gles:0.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":play-core"))
+    implementation("io.github.gretchycat.libinfinivault:vault-android:0.1.0")
+    implementation("io.github.gretchycat.libinfinisound:audio-processing:0.2.1")
     implementation(project(":retro-host"))
     implementation("io.github.gretchycat.libinfiniselect:select-android:0.2.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")

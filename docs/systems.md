@@ -102,3 +102,8 @@ checkouts. New profiles remain awaiting device/game confirmation. Saturn uses
 the portable core build rather than promising device-specific performance.
 
 Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto/On/Off selection in the pause menu, applied on the next launch.
+
+Supported single-session Nero NRG CDs can now be imported for PlayStation,
+Saturn, Sega CD, PC Engine CD and 3DO. They normalize to the existing BIN/CUE
+core inputs; this does not add DVD or multisession support. Encoded CUE audio
+uses Sound's installed codecs and CD PCM preparation. See [media import](media-import.md).

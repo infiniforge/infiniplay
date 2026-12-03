@@ -59,3 +59,10 @@ throughout the vendor tree. Keep local diagnostic captures out of source commits
 See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned InfiniFX pipeline and generated eye-signal adapters.
 
 See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.
+
+Archive and CD import adds pinned Vault, Store and Sound public modules. The
+Android package retains their declared native codecs/readers, with one shared
+C++ runtime. The APK verifier maintains an explicit native inventory and checks
+16 KiB alignment, packaged dependency resolution and absence of local runtime
+paths; Termux additionally checks the chosen C++ runtime's build ID. Vendor core
+checkouts remain unchanged. See [media import](media-import.md).

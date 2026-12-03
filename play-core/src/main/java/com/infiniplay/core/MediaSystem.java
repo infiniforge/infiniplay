@@ -13,6 +13,7 @@ public final class MediaSystem {
     if (extension == Console.NGP && header.length >= 0x24 && (header[0x23] & 255) == 0x10)
       return Console.NGPC;
     if (extension != null) return extension;
+    if(filename.toLowerCase(Locale.ROOT).endsWith(".nrg")) return null; // Disc wrapper is shared by multiple systems.
     if (header.length >= 8 && new String(header, 0, 8, java.nio.charset.StandardCharsets.US_ASCII).equals("PS-X EXE")) return Console.PSX;
     if (header.length >= 4 && header[0]=='N' && header[1]=='E' && header[2]=='S' && header[3]==0x1a) return Console.NES;
     if (header.length >= 4 && header[0]=='F' && header[1]=='D' && header[2]=='S' && header[3]==0x1a) return Console.FDS;

@@ -237,18 +237,10 @@ class PlayActivity : Activity() {
                 require(!selected.name.endsWith(".iflink", true)) { "Too many nested game links" }
                 val known =
                     store.games().firstOrNull { it.source == selected.authoritativeUri.toString() }
-                val header =
-                    StorageAccess.openRead(this, selected.contentUri).use { input ->
-                        val bytes = ByteArray(512)
-                        var offset = 0
-                        while (offset < bytes.size) {
-                            val n = input.read(bytes, offset, bytes.size - offset)
-                            if (n < 0) break
-                            offset += n
-                        }
-                        bytes.copyOf(offset)
-                    }
-                Opened(selected, hint ?: known?.system, MediaSystem.identify(selected.name, header))
+                val importer=MediaImport(this)
+                val detected=if(known!=null && !importer.needsPreparation(known))
+                    MediaSystem.fromFilename(known.file,known.system) else importer.identify(selected)
+                Opened(selected, hint ?: known?.system, detected)
             },
             label = "Opening ${item.name}…",
         ) { opened ->
@@ -323,10 +315,16 @@ class PlayActivity : Activity() {
         work(
             {
                 collections.initialize(store.games())
-                val game =
-                    store.games().firstOrNull {
-                        it.source == item.authoritativeUri.toString() && it.system == selected
-                    } ?: MediaImport(this).game(item, selected).also { store.addGame(it) }
+                val known=store.games().firstOrNull {
+                    it.source == item.authoritativeUri.toString() && it.system == selected
+                }
+                val importer=MediaImport(this)
+                val game=when {
+                    known==null -> importer.game(item,selected).also {store.addGame(it)}
+                    importer.needsPreparation(known) ->
+                        importer.refresh(item,known,store)
+                    else -> known
+                }
                 collections.directory("favorites", game.system)
                 collections.link("recents", game)
                 if (favorite == true) collections.link("favorites", game)
@@ -605,6 +603,7 @@ class PlayActivity : Activity() {
                                 "elf",
                                 "exe",
                                 "3dsx",
+                                "nrg",
                                 "iso",
                                 "zip",
                                 "bin",
@@ -615,7 +614,9 @@ class PlayActivity : Activity() {
                                 "3ds",
                                 "cci",
                                 "cxi",
-                            )
+                            ).plus(com.infinifolder.archive.ArchiveFormats.knownExtensions.filter {
+                                MediaSources.isArchive("game.$it")
+                            }).distinct()
                     },
             ),
             41,

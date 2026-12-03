@@ -21,3 +21,5 @@ See [stereoscopic output](stereo.md) for the flat-default mode slider, pinned In
 See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, core cursors and generated integration adapters.
 
 Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto/On/Off selection in the pause menu, applied on the next launch.
+
+- [Archive, NRG, CD audio and positional import](media-import.md).

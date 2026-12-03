@@ -88,3 +88,12 @@
 [submodule "third_party/jaxe"]
 	path = third_party/jaxe
 	url = https://github.com/kurtjd/jaxe.git
+[submodule "libraries/libinfinivault"]
+	path = libraries/libinfinivault
+	url = https://github.com/infiniforge/libinfinivault.git
+[submodule "libraries/libinfinistore"]
+	path = libraries/libinfinistore
+	url = https://github.com/infiniforge/libinfinistore.git
+[submodule "libraries/libinfinisound"]
+	path = libraries/libinfinisound
+	url = https://github.com/infiniforge/libinfinisound.git
