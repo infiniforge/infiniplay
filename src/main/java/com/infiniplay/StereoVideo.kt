@@ -46,31 +46,34 @@ object StereoVideo {
             }
             else -> FxStereoInput.Anaglyph(texture,nesGlasses ?: return 0,version)
         }
+        val mode=modes[selected.coerceIn(modes.indices)]
+        val packed=mode in listOf(FxStereoMode.PARALLEL,FxStereoMode.CROSS_EYE)
         val (ew,eh)=input.eyeSize()
+        val ow=if(packed) ew*2 else ew
         val old=output
-        if(old==null || old.width!=ew || old.height!=eh) {
+        if(old==null || old.width!=ow || old.height!=eh) {
             old?.let { GL.glDeleteTextures(1,intArrayOf(it.attachedTextureName!!),0);GL.glDeleteFramebuffers(1,intArrayOf(it.framebufferName),0) }
             val binding=IntArray(1);GL.glGetIntegerv(GL.GL_FRAMEBUFFER_BINDING,binding,0)
             val tex=IntArray(1);val fbo=IntArray(1)
             GL.glGenTextures(1,tex,0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex[0])
             GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR)
-            GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA8,ew,eh,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,null)
+            GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA8,ow,eh,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,null)
             GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_CLAMP_TO_EDGE);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_CLAMP_TO_EDGE)
             GL.glGenFramebuffers(1,fbo,0);GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,fbo[0]);GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER,GL.GL_COLOR_ATTACHMENT0,GL.GL_TEXTURE_2D,tex[0],0)
-            output=FxRenderTarget(fbo[0],ew,eh,tex[0],alphaMode=FxAlphaMode.OPAQUE)
+            output=FxRenderTarget(fbo[0],ow,eh,tex[0],alphaMode=FxAlphaMode.OPAQUE)
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,binding[0])
         }
-        val mode=modes[selected.coerceIn(modes.indices)]
         val result=renderer!!.render(input,output!!,FxStereoOptions(mode,glasses=FxAnaglyph.RED_CYAN,viewPosition=position))
         if(result is FxRenderResult.Success) {
-            if(system==Console.VIRTUALBOY && mode in listOf(FxStereoMode.PARALLEL,FxStereoMode.CROSS_EYE))
-                applyVirtualBoyRed(output!!)
+            decorateOutput(output!!, system==Console.VIRTUALBOY && mode in listOf(FxStereoMode.FLAT_LEFT,FxStereoMode.PARALLEL,FxStereoMode.CROSS_EYE), packed)
             presentable=true;output!!.attachedTextureName!!
         } else { report(result.toString());0 }
     } catch(error: Exception) { report(error.toString());0 }
     }
     /** Keep the converted red intensity and alpha; remove green/blue from both packed eyes. */
-    private fun applyVirtualBoyRed(target: FxRenderTarget) {
+    private fun decorateOutput(target: FxRenderTarget, red: Boolean, divider: Boolean) {
+        if(!red && !divider) return
+        val box=IntArray(4).also { GL.glGetIntegerv(GL.GL_SCISSOR_BOX,it,0) }
         val framebuffer=IntArray(1).also { GL.glGetIntegerv(GL.GL_DRAW_FRAMEBUFFER_BINDING,it,0) }[0]
         val mask=IntArray(4).also { GL.glGetIntegerv(GL.GL_COLOR_WRITEMASK,it,0) }
         val clear=FloatArray(4).also { GL.glGetFloatv(GL.GL_COLOR_CLEAR_VALUE,it,0) }
@@ -78,13 +81,23 @@ object StereoVideo {
         try {
             GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER,target.framebufferName)
             GL.glDisable(GL.GL_SCISSOR_TEST)
-            GL.glColorMask(false,true,true,false)
-            GL.glClearColor(0f,0f,0f,0f)
-            GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+            if(red) {
+                GL.glColorMask(false,true,true,false)
+                GL.glClearColor(0f,0f,0f,0f)
+                GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+            }
+            if(divider) {
+                GL.glEnable(GL.GL_SCISSOR_TEST)
+                GL.glScissor(target.width/2-1,0,2,target.height)
+                GL.glColorMask(true,true,true,true)
+                GL.glClearColor(0f,0f,0f,1f)
+                GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+            }
         } finally {
             GL.glColorMask(mask[0]!=0,mask[1]!=0,mask[2]!=0,mask[3]!=0)
             GL.glClearColor(clear[0],clear[1],clear[2],clear[3])
-            if(scissor) GL.glEnable(GL.GL_SCISSOR_TEST)
+            GL.glScissor(box[0],box[1],box[2],box[3])
+            if(scissor) GL.glEnable(GL.GL_SCISSOR_TEST) else GL.glDisable(GL.GL_SCISSOR_TEST)
             GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER,framebuffer)
         }
     }

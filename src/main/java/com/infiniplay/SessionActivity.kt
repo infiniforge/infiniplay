@@ -37,6 +37,7 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var ready = false
     private var active = false
     private var menu = false
+    private var sourceDialogShowing = false
     private var closing = false
     private lateinit var mediaRow: LinearLayout
     private lateinit var eject: Button
@@ -45,6 +46,74 @@ class SessionActivity : Activity(), LifecycleOwner {
     private lateinit var mediaText: TextView
     private var media = intArrayOf(0, 0, 0, 0)
     private var labels = emptyList<String>()
+    private var menuControl: View? = null
+    private var controlsHidden = false
+    private var wakeGesture = false
+    private var screenTap = false
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private val touchIdle = TouchControlsTimeout()
+    private val touchHandler = Handler(Looper.getMainLooper())
+    private val hideControls = object : Runnable {
+        override fun run() {
+            if(!active || controlsHidden || !::pad.isInitialized) return
+            if(starting || menu || sourceDialogShowing || (::pad.isInitialized && pad.editing)) {
+                touchHandler.postDelayed(this,TouchControlsTimeout.DELAY_MILLIS);return
+            }
+            val remaining=touchIdle.remaining(SystemClock.uptimeMillis())
+            if(remaining>0) { touchHandler.postDelayed(this,remaining);return }
+            controlsHidden=true
+            pad.release();pad.visibility=View.INVISIBLE
+            menuControl?.visibility=View.INVISIBLE
+            mediaRow.alpha=0f
+            if(stereoRow?.visibility==View.VISIBLE) { stereoRow?.visibility=View.GONE;geometry() }
+        }
+    }
+    private fun scheduleControlsHide() {
+        touchHandler.removeCallbacks(hideControls)
+        if(active && !controlsHidden) touchHandler.postDelayed(hideControls,touchIdle.remaining(SystemClock.uptimeMillis()).coerceAtLeast(1L))
+    }
+    private fun revealControls() {
+        controlsHidden=false;if(::pad.isInitialized) pad.visibility=View.VISIBLE;menuControl?.visibility=View.VISIBLE
+        if(::mediaRow.isInitialized) mediaRow.alpha=1f
+    }
+    private fun hitsOverlay(view: View?, rawX: Float, rawY: Float): Boolean {
+        if(view==null || view.visibility!=View.VISIBLE || view.alpha==0f) return false
+        val location=IntArray(2);view.getLocationOnScreen(location)
+        return rawX>=location[0] && rawX<location[0]+view.width && rawY>=location[1] && rawY<location[1]+view.height
+    }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if(!::pad.isInitialized) return super.dispatchTouchEvent(event)
+        val now=SystemClock.uptimeMillis()
+        val location=IntArray(2);pad.getLocationOnScreen(location)
+        val x=event.rawX-location[0];val y=event.rawY-location[1]
+        if(event.actionMasked==MotionEvent.ACTION_DOWN) {
+            downX=event.rawX;downY=event.rawY;downTime=now
+            wakeGesture=controlsHidden
+            screenTap=pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) } &&
+                (controlsHidden || !pad.isControlAt(x,y)) && !pad.editing &&
+                !hitsOverlay(menuControl,event.rawX,event.rawY) && !hitsOverlay(stereoRow,event.rawX,event.rawY) &&
+                !hitsOverlay(if(::mediaRow.isInitialized) mediaRow else null,event.rawX,event.rawY)
+            if(controlsHidden) revealControls()
+        }
+        if(event.pointerCount>1 || kotlin.math.abs(event.rawX-downX)>12*resources.displayMetrics.density ||
+            kotlin.math.abs(event.rawY-downY)>12*resources.displayMetrics.density) screenTap=false
+        val pointers=when(event.actionMasked) {
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> 0
+            MotionEvent.ACTION_POINTER_UP -> event.pointerCount-1
+            else -> event.pointerCount
+        }
+        touchIdle.touch(now,pointers);scheduleControlsHide()
+        val handled=if(wakeGesture) true else super.dispatchTouchEvent(event)
+        if(event.actionMasked==MotionEvent.ACTION_UP) {
+            if(screenTap && now-downTime<400 && stereoRow!=null && stereoRow?.visibility!=View.VISIBLE) {
+                stereoRow?.visibility=View.VISIBLE;geometry()
+            }
+            wakeGesture=false;screenTap=false
+        } else if(event.actionMasked==MotionEvent.ACTION_CANCEL) { wakeGesture=false;screenTap=false }
+        return handled
+    }
     private var stereoRow: LinearLayout? = null
     private var stereoPath = ""
     private val tilt = org.infiniforge.fx.api.FxStereoTiltController()
@@ -163,7 +232,10 @@ class SessionActivity : Activity(), LifecycleOwner {
             if(game.system==Console.NES) row.addView(Button(this).apply {
                 text="3D source…";maxLines=1
                 setOnClickListener {
-                    AlertDialog.Builder(this@SessionActivity).setTitle("NES video source").setItems(arrayOf("Ordinary 2D game","Red/blue 3D game","Red/cyan 3D game","Famicom shutter glasses","Famicom shutter glasses · swap eyes")) { _,index ->
+                    sourceDialogShowing=true
+                    AlertDialog.Builder(this@SessionActivity).setOnDismissListener {
+                        sourceDialogShowing=false;touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
+                    }.setTitle("NES video source").setItems(arrayOf("Ordinary 2D game","Red/blue 3D game","Red/cyan 3D game","Famicom shutter glasses","Famicom shutter glasses · swap eyes")) { _,index ->
                         stereoPreferences.edit().putInt(game.id,index).apply()
                         StereoVideo.nesShutter=when(index) {3->1;4->2;else->0}
                         StereoVideo.nesGlasses=when(index) {1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null}
@@ -181,17 +253,18 @@ class SessionActivity : Activity(), LifecycleOwner {
                                 StereoVideo.nesGlasses=org.infiniforge.fx.api.FxAnaglyph.RED_BLUE
                                 stereoPreferences.edit().putInt(game.id,1).apply()
                             }
-                            StereoVideo.selected=value;tilt.recenter();updateStereoSensor()
+                            StereoVideo.selected=value;tilt.recenter();updateStereoSensor();geometry()
                         }
                         label.text="3D output · ${StereoVideo.labels[value]}"
                     }
                 })
             })
+            row.visibility=View.GONE
             stereoRow=row;area.addView(row,FrameLayout.LayoutParams(-1,-2))
         }
         val density = resources.displayMetrics.density
         area.addView(
-            PlayUi.sessionMenuButton(this) { openMenu() },
+            PlayUi.sessionMenuButton(this) { openMenu() }.also { menuControl=it },
             FrameLayout.LayoutParams(
                 (48 * density).toInt(),
                 (48 * density).toInt(),
@@ -276,6 +349,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                     is GLRetroView.GLRetroEvents.FrameRendered -> {
                         if (starting) {
                             starting = false
+                            touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
                             loadingOverlay.hide()
                         }
                         if (++frames % 120 == 0) mediaCommand(0, 0)
@@ -315,19 +389,20 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (!::pad.isInitialized || pad.width <= 0 || pad.height <= 0) return
         pad.release()
         pad.controls = store.layouts(game.system, portrait())
-        val footerHeight = stereoRow?.let { row ->
+        val footerHeight = stereoRow?.takeIf { it.visibility==View.VISIBLE }?.let { row ->
             row.measure(View.MeasureSpec.makeMeasureSpec((pad.width*.96f).toInt().coerceAtLeast(1), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             row.measuredHeight.toDouble().coerceAtMost((pad.height-1).toDouble())
         } ?: 0.0
         pad.screens =
-            ScreenLayout.fitWithFooter(
+            ScreenLayout.fitPresentation(
                 game.system,
                 pad.width.toDouble(),
                 pad.height.toDouble(),
                 portrait(),
                 store.gap(game.system),
                 footerHeight,
+                stereoRow!=null && StereoVideo.selected in 2..3,
             )
         pad.invalidate()
         if (!ready) return
@@ -335,7 +410,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         stereoRow?.let { row ->
             val d=screens.first().destination()
             row.layoutParams=(row.layoutParams as FrameLayout.LayoutParams).apply {
-                width=(d.right()-d.left()).toInt();leftMargin=d.left().toInt();topMargin=d.bottom().toInt()
+                width=(pad.width*.96f).toInt();leftMargin=(pad.width*.02f).toInt();topMargin=d.bottom().toInt()
             }
             retro.queueEvent { NativeScreens.stereo(StereoVideo::class.java,stereoPath,floatArrayOf(
                 d.left().toFloat()/pad.width,d.top().toFloat()/pad.height,d.right().toFloat()/pad.width,d.bottom().toFloat()/pad.height)) }
@@ -483,6 +558,7 @@ class SessionActivity : Activity(), LifecycleOwner {
 
     private fun resumeFromMenu() {
         menu = false
+        touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
         pad.editing = false
         (pad.parent as? FrameLayout)?.let { parent ->
             for (i in parent.childCount - 1 downTo 0) {
@@ -704,6 +780,9 @@ class SessionActivity : Activity(), LifecycleOwner {
     override fun onResume() {
         super.onResume()
         active = true
+        revealControls();stereoRow?.visibility=View.GONE
+        touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
+        if(::pad.isInitialized) pad.post { geometry() }
         tilt.reset();updateStereoSensor()
         if (starting && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
@@ -711,6 +790,7 @@ class SessionActivity : Activity(), LifecycleOwner {
     }
 
     override fun onPause() {
+        touchHandler.removeCallbacks(hideControls)
         (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(sensorListener)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
         if (::pad.isInitialized) {
@@ -730,6 +810,7 @@ class SessionActivity : Activity(), LifecycleOwner {
     }
 
     override fun onDestroy() {
+        touchHandler.removeCallbacks(hideControls)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
         ready = false
         if (::retro.isInitialized) registry.currentState = Lifecycle.State.DESTROYED

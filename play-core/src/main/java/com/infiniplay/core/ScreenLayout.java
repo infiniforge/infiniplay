@@ -45,6 +45,15 @@ public final class ScreenLayout {
       throw new IllegalArgumentException("Invalid screen footer height");
     return fit(system, width, height - footerHeight, portrait, gap);
   }
+  /** Packed eyes get twice the single-eye aspect and use the entire available surface. */
+  public static List<Screen> fitPresentation(Console system, double width, double height,
+      boolean portrait, double gap, double footerHeight, boolean paired) {
+    if (!paired) return fitWithFooter(system,width,height,portrait,gap,footerHeight);
+    if (!Double.isFinite(width + height + footerHeight) || width <= 0 || height <= footerHeight || footerHeight < 0)
+      throw new IllegalArgumentException("Invalid stereo presentation area");
+    Rect area = new Rect(0,0,width,height-footerHeight);
+    return List.of(new Screen(new Rect(0,0,1,1),fitRect(area,2*system.aspect)));
+  }
   /** The host fits a core's dynamic aspect/rotation inside the near-full-view area. */
   public static Rect availableArea(double width, double height, boolean portrait) {
     if (!Double.isFinite(width + height) || width <= 0 || height <= 0)

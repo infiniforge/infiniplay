@@ -168,6 +168,8 @@ class PadView(context: Context) : View(context) {
         }
     }
 
+    fun isControlAt(x: Float, y: Float) = hit(x,y) != null
+
     private fun hit(x: Float, y: Float) =
         controls.asReversed().firstOrNull { rect(it).contains(x, y) }
 

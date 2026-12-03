@@ -1,7 +1,8 @@
 # Stereoscopic output
 
 Virtual Boy, Master System and NES sessions have a discrete output-mode slider
-immediately below their game screen. Every session starts at **Flat**. The six
+below their game screen, revealed by tapping the rendered image. Every session
+starts at **Flat**, with the slider hidden. The six
 stops are Flat, Anaglyph (red/cyan), Parallel, Cross-eye, Cardboard and Tilt.
 Tilt uses the phone gravity/accelerometer sensor through libinfinifx's filtered
 viewpoint controller. Headset optical calibration and real-game visual acceptance
@@ -17,7 +18,7 @@ state-load operations clear pending eye pairs and cached source images.
 
 Virtual Boy requests gap-free side-by-side white eye images from Beetle VB,
 allowing full eye separation before output conversion. Flat shows its left eye.
-Virtual Boy Parallel and Cross-eye output presents both views in red on black.
+Virtual Boy Flat, Parallel and Cross-eye output uses red on black.
 This console-specific output palette preserves red intensity and alpha after
 packing, without modifying the original eye images or anaglyph conversion.
 Master System reads the core's existing 3D-cartridge flag and glasses register.
@@ -52,3 +53,20 @@ existing dual-screen/touch presentation is preserved.
 Version 0.4.3 reserves the measured control-row height before fitting the screen,
 so height-limited landscape layouts cannot place the slider offscreen. Its
 version code is 16, distinguishing it from the older 0.4.2 APKs.
+
+## Presentation and idle controls (0.4.5)
+
+Parallel and Cross-eye use a double-width render texture and a matching display
+aspect (twice the single-eye aspect), fitted to the full available width/height
+without stretching. A two-source-pixel opaque black line separates the eye views.
+The slider reserves space below the image only while visible. Tapping the rendered
+image reveals it; taps on overlaid buttons and the slider itself do not count as
+image taps. The slider is hidden when a session resumes.
+
+Touch controls, the pause button, media controls and the slider auto-hide after
+ten seconds without screen touch interaction. Touch anywhere wakes the controls;
+the waking gesture does not press an invisible game button. A waking image tap
+also reveals the slider. Held fingers, menus and control editing keep controls
+available. Releasing the final finger starts a fresh ten-second countdown.
+Gamepad input does not restart the screen-touch clock. Timers stop while paused
+and are removed at destruction.
