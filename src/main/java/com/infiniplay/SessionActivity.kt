@@ -158,10 +158,10 @@ class SessionActivity : Activity(), LifecycleOwner {
         area.addView(pad, FrameLayout.LayoutParams(-1, -1))
         if(game.system in setOf(Console.VIRTUALBOY,Console.MASTERSYSTEM,Console.NES)) {
             val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(0xdd0b1017.toInt()) }
-            val label=TextView(this).apply { text="3D output · Flat";setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER }
+            val label=TextView(this).apply { text="3D output · Flat";maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER }
             row.addView(label)
             if(game.system==Console.NES) row.addView(Button(this).apply {
-                text="3D source…"
+                text="3D source…";maxLines=1
                 setOnClickListener {
                     AlertDialog.Builder(this@SessionActivity).setTitle("NES video source").setItems(arrayOf("Ordinary 2D game","Red/blue 3D game","Red/cyan 3D game","Famicom shutter glasses","Famicom shutter glasses · swap eyes")) { _,index ->
                         stereoPreferences.edit().putInt(game.id,index).apply()
@@ -315,13 +315,19 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (!::pad.isInitialized || pad.width <= 0 || pad.height <= 0) return
         pad.release()
         pad.controls = store.layouts(game.system, portrait())
+        val footerHeight = stereoRow?.let { row ->
+            row.measure(View.MeasureSpec.makeMeasureSpec((pad.width*.96f).toInt().coerceAtLeast(1), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            row.measuredHeight.toDouble().coerceAtMost((pad.height-1).toDouble())
+        } ?: 0.0
         pad.screens =
-            ScreenLayout.fit(
+            ScreenLayout.fitWithFooter(
                 game.system,
                 pad.width.toDouble(),
                 pad.height.toDouble(),
                 portrait(),
                 store.gap(game.system),
+                footerHeight,
             )
         pad.invalidate()
         if (!ready) return

@@ -38,6 +38,13 @@ public final class ScreenLayout {
     return List.of(new Screen(new Rect(0, 0, 1, .5), upper),
         new Screen(new Rect(sourceLeft, .5, 1 - sourceLeft, 1), lower));
   }
+  /** Reserve measured controls below the display, including in height-limited landscape windows. */
+  public static List<Screen> fitWithFooter(Console system, double width, double height,
+      boolean portrait, double gap, double footerHeight) {
+    if (!Double.isFinite(footerHeight) || footerHeight < 0 || footerHeight >= height)
+      throw new IllegalArgumentException("Invalid screen footer height");
+    return fit(system, width, height - footerHeight, portrait, gap);
+  }
   /** The host fits a core's dynamic aspect/rotation inside the near-full-view area. */
   public static Rect availableArea(double width, double height, boolean portrait) {
     if (!Double.isFinite(width + height) || width <= 0 || height <= 0)

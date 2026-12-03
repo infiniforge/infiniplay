@@ -45,3 +45,7 @@ stale callbacks across GL-thread/context recreation. Source media is never edite
 
 3DS is excluded from this change following the final requested system list. Its
 existing dual-screen/touch presentation is preserved.
+
+Version 0.4.3 reserves the measured control-row height before fitting the screen,
+so height-limited landscape layouts cannot place the slider offscreen. Its
+version code is 16, distinguishing it from the older 0.4.2 APKs.
