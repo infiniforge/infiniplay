@@ -9,6 +9,7 @@ import java.io.File
 
 /** Debug-only, generated-media probe run with ART; no UI, commercial media or installed app required. */
 object MediaImportSmoke {
+ @JvmStatic external fun probeData(path:String):ByteArray?
  @JvmStatic external fun probeVfs(path:String,cue:String,corePath:String,raw:Boolean):String?
  @JvmStatic fun main(args:Array<String>) {
   val work=File(args[0])
@@ -56,7 +57,7 @@ object MediaImportSmoke {
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
    for(cue in File(work,"audio").listFiles()!!.filter {it.extension=="cue"}.sortedBy {it.name}) {
-    // Archive-contained cues use the same app conversion path while keeping relative resolution in Vault.
+    // Archive-contained cues use the same app loading path while keeping relative resolution in Vault.
     val archive=File(work,"audio-archives/${cue.name}.zip")
     val game=importer.game(item(archive),Console.PSX)
     val imported=File(context.filesDir,"games/${game.file}")
@@ -65,14 +66,13 @@ object MediaImportSmoke {
      val runtime=session.entry.readText()
      val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,runtime).single()
      val track=File(session.entry.parentFile,ref)
-     val native=cue.name.startsWith("native-")
+     val native=cue.name.startsWith("native-") && CdLoading.load(context,imported)==null
      val caches=session.entry.parentFile!!.listFiles()!!.filter {it.extension=="cache"}
      if(native) {
       check(caches.isEmpty()) {"Native audio allocated a PCM cache"}
       if(cue.name.contains("ogg"))check(runtime.contains(" OGG"))
      } else {
-      check(caches.size==1)
-      check(caches.single().length()<100000) {"Complete PCM prepared before reads: ${cue.name}"}
+      check(caches.all {it.length()<100000}) {"Complete PCM prepared before reads: ${cue.name}"}
      }
      if(!native || (raw && cue.name.contains("native-wav"))) {
       check(!track.exists()) {"PCM file was eagerly materialized"}
@@ -80,12 +80,39 @@ object MediaImportSmoke {
       session.registerNativeFiles()
       val failure=probeVfs(track.absolutePath,session.entry.absolutePath,args[2],raw)
       check(failure==null) {"Native VFS probe failed for ${cue.name}, raw=$raw: $failure"}
-      if(!native)check(caches.single().length()>=44) {"No on-demand read reached the Sound cache"}
+      if(!native)check(session.entry.parentFile!!.listFiles()!!.any {it.extension=="cache" && it.length()>=44}) {"No on-demand read reached the Sound cache"}
      }
      evidence.appendText("PASS CD audio ${cue.name} raw=$raw\n")
     }
    }
+   // Cached pre-queue imports use the same nonblocking PCM reader after their aliases are prepared.
+   val legacyItem=File(work,"audio-archives/mp3.cue.zip")
+   val legacyGame=importer.game(item(legacyItem),Console.PSX)
+   val legacyRoot=File(context.filesDir,"games/${legacyGame.id}")
+   check(File(legacyRoot,CdLoading.NAME).delete())
+   val legacyEntry=com.infiniplay.core.CdBootMedia.prepare(legacyRoot,File(context.filesDir,"games/${legacyGame.file}").relativeTo(legacyRoot).path,0)
+   CdAudioSession.prepare(context,File(legacyRoot,legacyEntry.entry()),rawPcm=true).use {session ->
+    session.registerNativeFiles()
+    val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
+    check(probeVfs(File(session.entry.parentFile,ref).absolutePath,session.entry.absolutePath,args[2],true)==null)
+   }
+   evidence.appendText("PASS cached encoded audio uses the shared nonblocking reader without reimport\n")
+   for(label in listOf("native-wav","native-ogg")) {
+    val nativeGame=importer.game(item(File(work,"audio-archives/$label.cue.zip")),Console.PSX)
+    val root=File(context.filesDir,"games/${nativeGame.id}")
+    check(File(root,CdLoading.NAME).delete())
+    val entry=File(context.filesDir,"games/${nativeGame.file}")
+    CdAudioSession.prepare(context,entry,allowVorbis=true).use {session ->
+     session.registerNativeFiles()
+     val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
+     val original=com.infiniplay.core.MediaManifest.references(entry.name,entry.readText()).single()
+     check(probeData(File(session.entry.parentFile,ref).absolutePath)!!.contentEquals(File(entry.parentFile,original).readBytes().copyOf(32)))
+     check(CdTrackReads.session==null && session.entry.parentFile!!.listFiles()!!.none {it.extension=="cache"})
+    }
+   }
+   evidence.appendText("PASS ready native WAVE/Vorbis remain byte-exact without PCM caches and use tracked disc reads\n")
    MediaHandleSmoke.verify(context,work,evidence)
+   CdRelocationSmoke.verify(context,evidence)
    PlayDiagnostics.nativeCapture(context)
    PlayDiagnostics.snapshot("launch",mapOf("directory" to nrgGame.id,"entry" to nrgGame.file,"core" to "segacd_us","system" to "SEGACD"))
    PlayDiagnostics.event("privacy.probe","sftp://privateuser:VERY_PRIVATE_VALUE@example.com/game?access_token=VERY_PRIVATE_VALUE")

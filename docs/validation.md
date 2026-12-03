@@ -306,3 +306,36 @@ track 80 removes the partial import and releases all handles. A copy byte-limit
 failure releases its source before the containing MediaSources scope closes.
 Original fixture contents remain unchanged. The provider runs locally under ART;
 real Folder/SFTP throughput and retail-disc playback still need device retesting.
+
+
+## Shared asynchronous CD sessions and relocation repair (0.5.5)
+
+The build wrapper passed 95 Play tests, 122 Sound tests, Vault/InfiniSelect suites,
+all 25 bundled-core synthetic probes and the APK native/storage/packaging checks.
+The host's new reader bridge was rebuilt from source; unchanged cores use the
+existing previously verified native cache. No third-party source changes are
+part of this integration.
+
+The actual APK passed the generated-content Android ART suite. Added coverage
+checks virtual data bytes and drive activity; a gated 99-track provider publishes
+data before audio, returns pending silence without blocking, identifies Track 2,
+and replaces it with byte-identical samples at the current requested offset.
+All tracks complete with one peak provider handle and zero retained handles.
+Data-first plans cover Sega CD, PCE CD, Saturn, PlayStation and 3DO. Cancellation
+and restart preserve completed files and serialize writers. Provider and copy
+limit failures release their handles. Cached encoded tracks use the same
+nonblocking reader; already-ready native WAVE/Vorbis remain byte exact without
+PCM caches.
+
+A relocated-cache fixture reproduces broken old absolute aliases, then verifies
+automatic repair by the session preparer while its source URI is unavailable.
+Game/source identity and sentinel saves remain unchanged. Portable regressions
+also cover relative aliases surviving moves, idempotent repair and rejected
+escaping targets. The report fixture still checks credential redaction and
+bounded exports. Original archive/audio/NRG fixture hashes stay unchanged.
+
+These probes do not navigate the installed UI or distribute/use proprietary
+BIOS/game fixtures. Visible lamp placement, firmware startup, retail CD playback,
+provider throughput and physical touch/gamepad/lifecycle acceptance remain
+on-device checks. Empty-drive BIOS boot before data/layout readiness is not
+uniformly supported by the bundled core interfaces; see [startup requirements](cd-loading.md).

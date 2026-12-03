@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-struct Backing {int fd;int64_t length;Backing(int f,int64_t n):fd(f),length(n){} ~Backing(){if(fd>=0)::close(fd);}};
+struct Backing {bool callback=false;int fd;int64_t length;Backing(int f,int64_t n):fd(f),length(n){} ~Backing(){if(fd>=0)::close(fd);}};
 struct View {std::shared_ptr<Backing> backing;std::string path;int64_t position=0;std::mutex lock;};
 struct Directory {DIR* dir;std::string path,name;};
 std::mutex mutex;
@@ -23,6 +23,19 @@ std::unordered_map<std::string,std::shared_ptr<Backing>> files;
 std::unordered_map<retro_vfs_file_handle*,std::shared_ptr<View>> views;
 retro_vfs_interface* base=nullptr;
 retro_vfs_interface api{};
+JavaVM* jvm=nullptr;jclass readerClass=nullptr,eventClass=nullptr;
+jmethodID readerMethod=nullptr,eventMethod=nullptr;std::mutex callbacks;
+struct JavaScope {
+ JNIEnv* env=nullptr;bool attached=false;
+ JavaScope(){if(jvm && jvm->GetEnv((void**)&env,JNI_VERSION_1_6)!=JNI_OK){attached=jvm->AttachCurrentThread(&env,nullptr)==JNI_OK;}}
+ ~JavaScope(){if(attached)jvm->DetachCurrentThread();}
+};
+void activity(const std::string& path) {
+ std::lock_guard<std::mutex> lock(callbacks);if(!eventClass)return;
+ JavaScope java;if(!java.env)return;auto name=java.env->NewStringUTF(path.c_str());
+ java.env->CallStaticVoidMethod(eventClass,eventMethod,name,JNI_FALSE);java.env->DeleteLocalRef(name);
+ if(java.env->ExceptionCheck())java.env->ExceptionClear();
+}
 std::string normalized(const char* p) {
     std::string path=p?p:"";if(path.find("://")!=std::string::npos)return path;
     std::vector<std::string> parts;size_t start=0;
@@ -58,6 +71,17 @@ int64_t readFile(retro_vfs_file_handle* h,void* bytes,uint64_t length) {
     std::lock_guard<std::mutex> guard(v->lock);
     if(v->position>=v->backing->length)return 0;
     size_t n=(size_t)std::min<uint64_t>({length,(uint64_t)(v->backing->length-v->position),(uint64_t)std::numeric_limits<ssize_t>::max()});
+    if(v->backing->callback) {
+        std::lock_guard<std::mutex> lock(callbacks);JavaScope java;
+        if(!readerClass || !java.env)return -1;
+        n=std::min<size_t>(n,64*1024);auto data=java.env->NewByteArray(n);auto path=java.env->NewStringUTF(v->path.c_str());
+        jint got=java.env->CallStaticIntMethod(readerClass,readerMethod,path,(jlong)v->position,data,(jint)n);
+        if(java.env->ExceptionCheck()){java.env->ExceptionDescribe();java.env->ExceptionClear();got=-1;}
+        if(got>0 && got<=(jint)n){java.env->GetByteArrayRegion(data,0,got,(jbyte*)bytes);v->position+=got;}
+        else if(got>(jint)n)got=-1;
+        java.env->DeleteLocalRef(data);java.env->DeleteLocalRef(path);return got;
+    }
+    activity(v->path);
     ssize_t got;do {got=pread(v->backing->fd,bytes,n,(off_t)v->position);}while(got<0 && errno==EINTR);
     if(got>0)v->position+=got;
     if(got<0)playDiagnosticCoreLog(3,("PCM VFS read failed: "+v->path+" errno="+std::to_string(errno)).c_str());
@@ -106,4 +130,25 @@ extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_privateFiles
     for(auto& text:strings)paths.push_back(text.c_str());
     if(!playSetPrivateFiles(paths.data(),descriptors.data(),lengths.data(),n))
         env->ThrowNew(env->FindClass("java/io/IOException"),"Cannot retain CD PCM descriptors");
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_privateReaders(JNIEnv* env,jclass,jclass type,jobjectArray names,jlongArray sizes) {
+ std::lock_guard<std::mutex> callbackLock(callbacks);env->GetJavaVM(&jvm);
+ if(readerClass)env->DeleteGlobalRef(readerClass);readerClass=type?(jclass)env->NewGlobalRef(type):nullptr;
+ readerMethod=type?env->GetStaticMethodID(type,"read","(Ljava/lang/String;J[BI)I"):nullptr;
+ if(!type || !names || !sizes)return;
+ jsize n=env->GetArrayLength(names);if(n!=env->GetArrayLength(sizes)||n>512)return;
+ std::lock_guard<std::mutex> lock(mutex);
+ auto lengths=env->GetLongArrayElements(sizes,nullptr);
+ for(int i=0;i<n;i++){
+  auto name=(jstring)env->GetObjectArrayElement(names,i);auto value=env->GetStringUTFChars(name,nullptr);
+  auto b=std::make_shared<Backing>(-1,lengths[i]);b->callback=true;files[normalized(value)]=b;
+  env->ReleaseStringUTFChars(name,value);env->DeleteLocalRef(name);
+ }
+ env->ReleaseLongArrayElements(sizes,lengths,JNI_ABORT);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_discEvents(JNIEnv* env,jclass,jclass type) {
+ std::lock_guard<std::mutex> lock(callbacks);env->GetJavaVM(&jvm);
+ if(eventClass)env->DeleteGlobalRef(eventClass);eventClass=type?(jclass)env->NewGlobalRef(type):nullptr;
+ eventMethod=type?env->GetStaticMethodID(type,"read","(Ljava/lang/String;Z)V"):nullptr;
 }

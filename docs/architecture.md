@@ -14,7 +14,7 @@ Removable media uses standard Libretro callbacks on the emulation thread. The sm
 
 N64 Bob deinterlacing is stored per game. The host replaces its final GLES pass with a direct core-framebuffer bob filter, uses the VI field marker passed by Mupen64Plus-Next to select the active field, and interpolates omitted scanlines. It leaves emulation cadence unchanged; progressive titles can retain full vertical detail by leaving it off.
 
-Fresh atomic JSON reads keep launcher and emulator-process settings consistent. Content import uses a single worker and staged copies; it cannot execute a half-imported game. UI errors retain a recoverable launch path. Additional cores must be compatible Android ARM64 ELF shared libraries; ELF screening checks architecture, not trust or core ABI correctness.
+Fresh atomic JSON reads keep launcher and emulator-process settings consistent. Content import uses a single worker and staged copies; data and the accurate disc layout publish before execution. Independent CD audio uses an explicit resumable background plan and pending-read policy; see [shared CD loading](cd-loading.md). UI errors retain a recoverable launch path. Additional cores must be compatible Android ARM64 ELF shared libraries; ELF screening checks architecture, not trust or core ABI correctness.
 
 Source locks cover all direct checkouts, with upstream nested pins recorded by their parent gitlinks. Standard Android tooling resolves third-party Maven dependencies. Termux builds remove local runtime RPATHs and package their C++ runtime; NDK builds use static libc++. Both link 16 KiB-aligned native libraries. `scripts/check-pins.py` refuses mismatched direct dependencies.
 

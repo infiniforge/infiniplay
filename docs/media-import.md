@@ -12,7 +12,8 @@ CPIO, AR/DEB, ARJ and CAB use Vault's installed readers. Play sorts candidate
 filenames case-insensitively, with exact-name ordering as a tie breaker, and
 imports the first supported ROM or disc image. CUE/M3U referenced members are
 companions rather than independent candidates. The selected descriptor and only
-its recursively referenced files are copied, retaining relative paths. The
+its recursively referenced files retain relative paths. Data files copy first;
+independent audio can continue through the shared session queue. The
 original archive URI stays the game/recents/favorites identity; the title comes
 from the selected member. Already imported games launch from their private copy.
 
@@ -84,7 +85,9 @@ remain active, rather than one decoder per track. Frame-seekable decoders seek
 into the original encoded source; other streaming decoders fill a prefix cache.
 The cache may grow to the complete track if all of it is played, and is removed
 when the session closes. Abandoned session caches are cleaned on the next
-emulator-process start. No fabricated silence replaces a decode failure.
+emulator-process start. Sound decoding failures remain explicit. The frontend intentionally emits
+temporary silence for pending audio, with a visible track-loading/error notice;
+see [shared CD loading](cd-loading.md).
 
 Some codecs do not report an exact decoded length. Sound counts their output
 once with bounded buffers and no PCM file, caches the exact frame count against
@@ -93,7 +96,7 @@ can still take time; the loader shows duration-check progress and the report log
 it. Ordinary legacy decoders that buffer the complete encoded input/PCM are
 excluded from the CD streaming path. Unsupported codecs report a real error.
 
-Private boot descriptors use short flat filenames and filesystem links to the
+Private boot descriptors use short flat filenames and relative filesystem links to the
 imported tracks; the original descriptors and encoded tracks are retained.
 This avoids legacy core filename limits without duplicating payloads. Existing
 v2 cached audio conversions reuse their retained encoded originals when present.
@@ -132,3 +135,7 @@ encoded audio tracks (requires FFmpeg for fixture generation). It checks actual
 imports and unchanged source hashes, rather than only parser methods. These checks
 do not establish Android provider behavior, every codec, cross-app URI-provider
 behavior or retail CD/BIOS compatibility. Installed-app acceptance remains necessary.
+
+Version 0.5.5 also repairs previously relocated absolute aliases in place,
+preserving cached payloads and saves. Queue state and remaining/failed track
+numbers appear in debug reports. See [shared CD loading](cd-loading.md).

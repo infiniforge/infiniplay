@@ -18,6 +18,44 @@ public class CdDebugTest {
   assertFalse(ref.contains("/"));assertTrue(ref.length()<30);assertTrue(Files.isSameFile(data.toPath(),new File(prepared.getParentFile(),ref).toPath()));
   assertEquals(text,Files.readString(cue.toPath()));
  }
+ @Test public void preparedMediaSurvivesMovingIntoAnExistingGame()throws Exception {
+  File games=temp.newFolder();String id=java.util.UUID.randomUUID().toString();
+  File staged=new File(games,id);staged.mkdir();
+  Files.write(new File(staged,"track.bin").toPath(),new byte[2352]);
+  Files.writeString(new File(staged,"disc.cue").toPath(),"FILE track.bin BINARY\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n");
+  var boot=CdBootMedia.prepare(staged,"disc.cue",0);
+  File game=new File(games,java.util.UUID.randomUUID().toString());game.mkdir();
+  Path moved=Files.move(staged.toPath(),new File(game,"media-import-"+id).toPath());
+  Path cue=moved.resolve(boot.entry());String ref=MediaManifest.references(cue.getFileName().toString(),Files.readString(cue)).get(0);
+  Path link=cue.getParent().resolve(ref);
+  assertFalse(Files.readSymbolicLink(link).isAbsolute());assertEquals(2352,Files.size(link));
+  assertTrue(Files.isSameFile(moved.resolve("track.bin"),link));assertEquals(0,CdBootMedia.repairRelocatedLinks(game));
+ }
+ @Test public void oldAbsoluteAliasesAreRepairedWithoutCopyingOrChangingPayloads()throws Exception {
+  File games=temp.newFolder();String id=java.util.UUID.randomUUID().toString();
+  Path staged=Files.createDirectory(games.toPath().resolve(id));byte[] data={1,2,3,4};
+  Path source=Files.write(staged.resolve("original.bin"),data);
+  Path boot=Files.createDirectory(staged.resolve(".play-cd-test"));
+  Files.createSymbolicLink(boot.resolve("track0002.bin"),source);
+  File game=new File(games,java.util.UUID.randomUUID().toString());game.mkdir();
+  Path moved=Files.move(staged,new File(game,"media-import-"+id).toPath());
+  Path link=moved.resolve(".play-cd-test/track0002.bin");assertFalse(Files.exists(link));
+  assertEquals(1,CdBootMedia.repairRelocatedLinks(game));assertEquals(0,CdBootMedia.repairRelocatedLinks(game));
+  assertFalse(Files.readSymbolicLink(link).isAbsolute());assertArrayEquals(data,Files.readAllBytes(link));
+  assertTrue(Files.isSameFile(link,moved.resolve("original.bin")));assertFalse(Files.exists(staged));
+ }
+ @Test public void relocationRepairDoesNotFollowEscapingOrUnrelatedAliases()throws Exception {
+  File games=temp.newFolder(),game=new File(games,"game");game.mkdir();String id=java.util.UUID.randomUUID().toString();
+  Path media=Files.createDirectory(new File(game,"media-import-"+id).toPath());
+  Path boot=Files.createDirectory(media.resolve(".play-cd-test"));
+  Path outside=Files.write(games.toPath().resolve("outside.bin"),new byte[]{1});
+  Files.createSymbolicLink(boot.resolve("unrelated.bin"),outside);
+  assertEquals(0,CdBootMedia.repairRelocatedLinks(game));assertEquals(outside,Files.readSymbolicLink(boot.resolve("unrelated.bin")));
+  Files.createSymbolicLink(media.resolve("escape.bin"),outside);
+  Path old=games.toPath().resolve(id).resolve("escape.bin");Files.createSymbolicLink(boot.resolve("track0002.bin"),old);
+  try {CdBootMedia.repairRelocatedLinks(game);fail();}catch(IOException expected){}
+  assertEquals(old,Files.readSymbolicLink(boot.resolve("track0002.bin")));assertArrayEquals(new byte[]{1},Files.readAllBytes(outside));
+ }
  @Test public void failedPreparationLeavesOriginalFilesAndNoBootDirectory()throws Exception {
   File root=temp.newFolder();Files.writeString(new File(root,"game.cue").toPath(),"FILE missing.bin BINARY\n TRACK 01 MODE1/2048\n INDEX 01 00:00:00\n");
   try {CdBootMedia.prepare(root,"game.cue",0);fail();}catch(IOException expected){}

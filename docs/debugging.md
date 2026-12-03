@@ -52,3 +52,19 @@ Folder's 32 concurrent source slots. Version 0.5.4 closes each copied track and
 releases normalization-only handles in a per-file finalizer. Folder's limit and
 InfiniSelect source routing are unchanged. `source.closed` messages include the
 remaining retained-handle count for future reports.
+
+
+## Relocation and asynchronous readiness (0.5.5)
+
+The next device report confirmed successful track copying and a valid data boot
+signature, then failed before core launch with `Missing or unsafe CD track`.
+Refreshing an old cached game had moved its prepared directory while its
+absolute generated links still referenced the removed staging UUID. New links
+are relative; the session safely repairs affected old aliases against the exact
+relocated UUID without reimporting payloads. Saved game identity and save files
+remain unchanged.
+
+Reports now distinguish `data-ready`, pending/materialized/failed track counts,
+source transfer failures and asynchronous audio failures. Missing independent
+audio can be expected while the queue runs; the disc layout is already known.
+See [shared loading and its startup requirements](cd-loading.md).

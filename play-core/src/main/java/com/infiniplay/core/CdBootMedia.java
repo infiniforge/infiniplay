@@ -11,13 +11,47 @@ public final class CdBootMedia {
  private CdBootMedia() {}
  public record Prepared(String entry,long copiedBytes,int links,int files) {}
  private static final Pattern FILE=Pattern.compile("(?i)^FILE\\s+(?:\"([^\"]+)\"|(\\S+))\\s+(\\S+)\\s*$");
+ /** Repair only app-generated aliases whose old staging UUID matches their relocated media directory. */
+ public static int repairRelocatedLinks(File gameDirectory)throws IOException {
+  if(!gameDirectory.isDirectory())return 0;
+  Path game=gameDirectory.toPath().toRealPath();int fixed=0;
+  try(var children=Files.list(game)) {
+   for(Path media:children.collect(java.util.stream.Collectors.toList())) {
+    String name=media.getFileName().toString();
+    if(!name.startsWith("media-import-") || !Files.isDirectory(media,LinkOption.NOFOLLOW_LINKS))continue;
+    String id=name.substring("media-import-".length());
+    try {if(!UUID.fromString(id).toString().equals(id))continue;}catch(IllegalArgumentException invalid){continue;}
+    Path previous=game.getParent().resolve(id),current=media.toRealPath();
+    try(var bootDirectories=Files.list(current)) {
+     for(Path boot:bootDirectories.filter(p->p.getFileName().toString().startsWith(".play-cd-") && Files.isDirectory(p,LinkOption.NOFOLLOW_LINKS)).collect(java.util.stream.Collectors.toList())) {
+      try(var aliases=Files.list(boot)) {
+       for(Path alias:aliases.collect(java.util.stream.Collectors.toList())) {
+        if(!Files.isSymbolicLink(alias))continue;
+        Path stored=Files.readSymbolicLink(alias);if(!stored.isAbsolute())continue;
+        stored=stored.toFile().getCanonicalFile().toPath();
+        if(!stored.startsWith(previous))continue;
+        Path candidate=current.resolve(previous.relativize(stored)).toRealPath();
+        if(!candidate.startsWith(current) || !Files.isRegularFile(candidate))throw new IOException("Missing or unsafe relocated CD track: "+alias.getFileName());
+        Path temp=boot.resolve(".link-"+UUID.randomUUID());
+        try {
+         Files.createSymbolicLink(temp,boot.relativize(candidate));
+         Files.move(temp,alias,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);fixed++;
+        } finally {Files.deleteIfExists(temp);}
+       }
+      }
+     }
+    }
+   }
+  }
+  return fixed;
+ }
  public static Prepared prepare(File directory,String entry,long copyBudget)throws IOException {
   return prepare(directory,entry,copyBudget,false);
  }
  public static Prepared prepare(File directory,String entry,long copyBudget,boolean restoreLegacyAudio)throws IOException {
   entry=MediaManifest.path(entry);
   if(!entry.toLowerCase(Locale.ROOT).endsWith(".cue") && !entry.toLowerCase(Locale.ROOT).endsWith(".m3u"))return new Prepared(entry,0,0,0);
-  Path root=directory.toPath().toAbsolutePath().normalize();
+  Path root=directory.toPath().toRealPath();
   Path output=Files.createDirectory(root.resolve(".play-cd-"+UUID.randomUUID().toString().substring(0,8)));
   class Builder {
    final Map<Path,String> names=new HashMap<>();long copied;int links,count;
@@ -35,7 +69,7 @@ public final class CdBootMedia {
     String name=String.format(Locale.ROOT,manifest?"disc%04d.%s":"track%04d.%s",count,ext.matches("[a-z0-9]{1,8}")?ext:"bin");
     names.put(input,name);Path target=output.resolve(name);
     if(!manifest) {
-     try {Files.createSymbolicLink(target,input);links++;}
+     try {Files.createSymbolicLink(target,output.relativize(input));links++;}
      catch(IOException | UnsupportedOperationException unsupported) {
       long size=Files.size(input);
       if(size>copyBudget-copied || directory.getUsableSpace()<size+16*1024*1024L)throw new IOException("Not enough space to prepare short CD filenames",unsupported);

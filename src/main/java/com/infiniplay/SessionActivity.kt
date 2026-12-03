@@ -126,6 +126,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         return handled
     }
     private var stereoRow: LinearLayout? = null
+    private var cdIndicator:CdDriveIndicator?=null
     private var stereoPath = ""
     private val tilt = org.infiniforge.fx.api.FxStereoTiltController()
     private val sensorListener = object : android.hardware.SensorEventListener {
@@ -149,6 +150,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         super.onCreate(saved)
         PlayDiagnostics.initialize(this)
         PlayDiagnostics.nativeCapture(this)
+        CdActivity.reset()
         store = PlayStore(this)
         game =
             store.games().firstOrNull { it.id == intent.getStringExtra("game") }
@@ -178,7 +180,7 @@ class SessionActivity : Activity(), LifecycleOwner {
             val prepared=runCatching {
                 CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
                     allowVorbis=core.id()=="beetle_saturn" || core.id()=="pcecd" || core.id().startsWith("segacd_"),
-                    rawPcm=!core.id().startsWith("segacd_"),
+                    rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems,
                     onProgress={message->runOnUiThread {if(active && starting && !isFinishing && !isDestroyed)loadingOverlay.show(message)}})
             }
             runOnUiThread {
@@ -234,6 +236,8 @@ class SessionActivity : Activity(), LifecycleOwner {
                         }
                         .getOrNull()
                 val options = CoreSettings.defaults(core.id()).toMutableMap()
+                // Let the actual PlayStation firmware run while background CD audio materializes.
+                if(game.system==Console.PSX && CdActivity.backgroundRemaining>0)options["pcsx_rearmed_show_bios_bootlogo"]="enabled_no_pcsx"
                 if(core.id()=="sms") options[MasterSystemFm.OPTION]=masterSystemFm().value
                 if (game.system == Console.VIRTUALBOY)
                     options.putAll(mapOf("vb_3dmode" to "side-by-side", "vb_sidebyside_separation" to "0", "vb_color_mode" to "black & white"))
@@ -286,6 +290,10 @@ class SessionActivity : Activity(), LifecycleOwner {
                 onChanged = { store.saveLayout(game.system, portrait(), controls) }
             }
         area.addView(pad, FrameLayout.LayoutParams(-1, -1))
+        if(game.system in CdLoading.systems) {
+            cdIndicator=CdDriveIndicator(this)
+            area.addView(cdIndicator,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.END))
+        }
         if(game.system in setOf(Console.VIRTUALBOY,Console.MASTERSYSTEM,Console.NES)) {
             val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(0xdd0b1017.toInt()) }
             val label=TextView(this).apply { text="3D output · Flat";maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER }
@@ -482,6 +490,15 @@ class SessionActivity : Activity(), LifecycleOwner {
         pad.invalidate()
         if (!ready) return
         val screens = pad.screens
+        cdIndicator?.let {indicator ->
+            indicator.measure(View.MeasureSpec.makeMeasureSpec(pad.width,View.MeasureSpec.AT_MOST),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+            val d=screens.first().destination();val gap=(4*resources.displayMetrics.density).toInt()
+            val below=d.bottom().toInt()+gap
+            indicator.layoutParams=(indicator.layoutParams as FrameLayout.LayoutParams).apply {
+                marginEnd=(pad.width-d.right().toInt()).coerceAtLeast(0)
+                topMargin=if(below+indicator.measuredHeight<=pad.height)below else (d.bottom().toInt()-indicator.measuredHeight-gap).coerceAtLeast(0)
+            }
+        }
         stereoRow?.let { row ->
             val d=screens.first().destination()
             row.layoutParams=(row.layoutParams as FrameLayout.LayoutParams).apply {

@@ -7,6 +7,8 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdarg>
+#include <thread>
+#include <chrono>
 #include <vector>
 static void coreLog(enum retro_log_level,const char* fmt,...) {va_list args;va_start(args,fmt);vfprintf(stderr,fmt,args);va_end(args);fflush(stderr);}
 static retro_vfs_interface api;
@@ -44,7 +46,12 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_infiniplay_MediaImportSmoke_probeV
         char tail[4096];if(vfs->read(a,tail,sizeof(tail))!=sizeof(tail) || vfs->read(a,tail,1)!=0){error="Late positional read or EOF failed";break;}
         std::vector<char> samples((size_t)std::min<int64_t>(4096,size-44));
         if(vfs->seek(b,raw?0:44,RETRO_VFS_SEEK_POSITION_START)!=(raw?0:44) || vfs->read(b,samples.data(),samples.size())!=(int64_t)samples.size()){error="Independent early read failed";break;}
-        bool nonzero=false;for(auto sample:samples)nonzero|=sample!=0;if(!nonzero){error="Decoded tone is silent";break;}
+        bool nonzero=false;for(int attempt=0;attempt<500;attempt++) {
+            vfs->seek(b,raw?0:44,RETRO_VFS_SEEK_POSITION_START);vfs->read(b,samples.data(),samples.size());
+            for(auto sample:samples)nonzero|=sample!=0;if(nonzero)break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if(!nonzero){error="Queued decoded tone did not become ready";break;}
         int32_t bytes=0;
         if(!(vfs->stat(path,&bytes)&RETRO_VFS_STAT_IS_VALID) || bytes!=size || vfs->write(b,head,1)!=-1 || vfs->truncate(b,0)!=-1 || vfs->open(path,RETRO_VFS_FILE_ACCESS_WRITE,0)){error="Size/read-only contract failed";break;}
         auto core=dlopen(corePath,RTLD_NOW|RTLD_LOCAL);
@@ -85,4 +92,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_infiniplay_MediaImportSmoke_probeV
     if(a)vfs->close(a);if(b)vfs->close(b);
     env->ReleaseStringUTFChars(input,path);env->ReleaseStringUTFChars(cue,manifest);env->ReleaseStringUTFChars(engine,corePath);
     return error.empty()?nullptr:env->NewStringUTF(error.c_str());
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_infiniplay_MediaImportSmoke_probeData(JNIEnv* env,jclass,jstring input) {
+ const char* path=env->GetStringUTFChars(input,nullptr);auto api=playPrivateVfsInterface(nullptr);
+ auto stream=api->open(path,RETRO_VFS_FILE_ACCESS_READ,0);env->ReleaseStringUTFChars(input,path);
+ if(!stream)return nullptr;
+ char data[32]{};auto n=api->read(stream,data,sizeof(data));api->close(stream);
+ if(n!=sizeof(data))return nullptr;
+ auto result=env->NewByteArray(sizeof(data));env->SetByteArrayRegion(result,0,sizeof(data),(jbyte*)data);return result;
 }

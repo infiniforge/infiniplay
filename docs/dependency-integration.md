@@ -81,3 +81,10 @@ cursor over a duplicated Sound proxy descriptor; ordinary files delegate to the
 host. Newer unsupported VFS requests are rejected rather than exposing missing
 callbacks. This bridges Android's restriction on reopening proxy FDs by pathname
 without changing any pinned core or upstream LibretroDroid source.
+
+Pending PCM also uses app-owned Java positional readers through the same VFS.
+Returning temporary silence through Android proxy FDs would allow kernel page
+caches to retain those zeros; direct reader callbacks observe readiness on every
+read. JNI bounds each buffer, preserves independent cursors and attaches native
+worker threads when necessary. All decoding stays in Sound, and all remote
+source access still uses InfiniSelect/Vault. Vendor sources remain unmodified.

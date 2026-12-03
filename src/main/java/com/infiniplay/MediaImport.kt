@@ -67,6 +67,7 @@ class MediaImport(private val context: Context) {
     fun needsPreparation(previous: PlayStore.Game): Boolean {
         val file=File(context.filesDir,"games/${previous.file}")
         val root=File(context.filesDir,"games/${previous.id}")
+        if(CdLoading.load(context,file)!=null)return false
         return file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
             (file.extension.lowercase() in setOf("cue","m3u") && (!File(root,".media-import-v4").isFile || !previous.file.contains("/.play-cd-")))
     }
@@ -93,6 +94,7 @@ class MediaImport(private val context: Context) {
             val updated=previous.copy(file="${previous.id}/${destination.name}/${replacement.file.substringAfter('/')}")
             File(root,".media-import-v4").writeText("4\n")
             store.addGame(updated)
+            PlayDiagnostics.snapshot("import",mapOf("directory" to previous.id,"entry" to updated.file,"stage" to "cached","system" to previous.system.name))
             return updated
         } catch(error:Exception) {
             staged.deleteRecursively();destination.deleteRecursively();throw error
@@ -109,11 +111,12 @@ class MediaImport(private val context: Context) {
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
+        val pendingTracks=mutableListOf<CdLoading.Track>()
         fun claim(n: Int=1) {count+=n;require(count<=MediaManifest.MAX_FILES) {"Too many media files"}}
         try {
             return MediaSources(context,item).use { media ->
                 val first=media.entry()
-                fun visit(relative: String, src: MediaSources.Node, depth: Int): String {
+                fun visit(relative: String, src: MediaSources.Node, depth: Int, audio:Triple<Int,Boolean,Boolean>?=null): String {
                     try {
                         require(depth<=3) {"Media references are nested too deeply"}
                         val safe=MediaManifest.path(relative)
@@ -122,6 +125,15 @@ class MediaImport(private val context: Context) {
                         replacements[safe]=safe
                         PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
                         val target=File(directory,safe)
+                        if(audio!=null && system in CdLoading.systems) {
+                            target.parentFile!!.mkdirs()
+                            PlayDiagnostics.event("cd.layout.inspect","track=${audio.first} file=$safe")
+                            val plan=CdLoading.inspect(context,src,target,audio.first,audio.second,audio.third).copy(path=safe)
+                            bytes+=plan.encodedBytes
+                            require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
+                            pendingTracks.add(plan)
+                            return safe
+                        }
                         if(safe.endsWith(".nrg",true)) {
                             require(system in setOf(Console.PSX,Console.SATURN,Console.SEGACD,Console.PCECD,Console.THREEDO)) {"NRG requires a supported CD system"}
                             val device=src.device()
@@ -147,10 +159,12 @@ class MediaImport(private val context: Context) {
                         if(target.extension.lowercase() in setOf("cue","m3u")) {
                             require(target.length()<=1024*1024) {"Manifest is too large"}
                             var text=target.readText()
-                            for(ref in MediaManifest.references(target.name,text)) {
+                            val audioFiles=if(target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
+                            // Materialize data before inspecting/defering independent audio tracks.
+                            for(ref in MediaManifest.references(target.name,text).sortedBy {if(it in audioFiles)1 else 0}) {
                                 val prefix=safe.substringBeforeLast('/',"")
                                 val child=if(prefix.isEmpty())ref else "$prefix/$ref"
-                                val prepared=visit(child,src.relative(ref),depth+1)
+                                val prepared=visit(child,src.relative(ref),depth+1,audioFiles[ref])
                                 if(target.extension.equals("m3u",true) && prepared!=child) {
                                     val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
                                     text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
@@ -165,10 +179,17 @@ class MediaImport(private val context: Context) {
                     } finally {src.close()}
                 }
                 val imported=visit(MediaManifest.path(first.name),first,0)
-                val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
-                val entry=boot.entry()
-                PlayDiagnostics.event("import.cd.paths","entry=$entry links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
+                val entry=if(pendingTracks.isEmpty()) {
+                    val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
+                    PlayDiagnostics.event("import.cd.paths","entry=${boot.entry()} links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
+                    boot.entry()
+                } else {
+                    CdLoading.save(directory,item,first.name,pendingTracks)
+                    PlayDiagnostics.event("cd.data.ready","entry=$imported queued=${pendingTracks.size}; exact disc layout available")
+                    imported
+                }
                 File(directory,".media-import-v4").writeText("4\n")
+                PlayDiagnostics.snapshot("import",mapOf("directory" to id,"entry" to entry,"stage" to if(pendingTracks.isEmpty())"ready" else "data-ready","system" to system.name,"queued_tracks" to pendingTracks.size))
                 PlayStore.Game(id,first.name.substringAfterLast('/').substringBeforeLast('.'),MediaSystem.fromFilename(first.name,system),"$id/$entry",media.source.authoritativeUri.toString())
             }
         } catch(error:Exception) {

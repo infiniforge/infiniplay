@@ -138,6 +138,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                     val n=input.read(buffer)
                     if(n<0)break
                     if(n==0)throw IOException("Source read made no progress")
+                    CdActivity.touch()
                     val before=total
                     total+=n
                     if(total/(16*1024*1024)!=before/(16*1024*1024)) {

@@ -15,13 +15,19 @@ public final class CueAudio {
   return rewriteFiles(text,(ref,be)->new FileRef(converter.convert(ref,be),"WAVE"));
  }
  public static String rewriteFiles(String text,FileConverter converter)throws IOException {
+  return rewriteFiles(text,converter,null);
+ }
+ public static String rewriteFiles(String text,FileConverter converter,FileConverter binaryConverter)throws IOException {
   MediaManifest.references("disc.cue",text);
   String[] lines=text.replace("\ufeff","").split("\\R",-1);
   for(int i=0;i<lines.length;i++) {
    Matcher file=FILE.matcher(lines[i]);if(!file.matches())continue;
    String ref=MediaManifest.path(file.group(1)!=null?file.group(1):file.group(2));
    String type=file.group(3).toUpperCase(Locale.ROOT);
-   if(type.equals("BINARY"))continue; // Interleaved raw data/audio tracks stay byte exact.
+   if(type.equals("BINARY")) {
+    if(binaryConverter!=null) {FileRef mapped=binaryConverter.convert(ref,false);lines[i]="FILE \""+MediaManifest.path(mapped.path())+"\" "+mapped.type();}
+    continue;
+   } // Interleaved raw data/audio tracks stay byte exact.
    int tracks=0;
    for(int j=i+1;j<lines.length && !FILE.matcher(lines[j]).matches();j++) {
     Matcher track=TRACK.matcher(lines[j]);
