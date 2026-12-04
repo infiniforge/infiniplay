@@ -116,3 +116,18 @@ on-device confirmation. Earlier remote reads additionally failed with
 from disc parsing; no report proves that the server was reachable during failure.
 Logs now include companion-resolution and TOC-normalization stages, plus gateway
 connection/visibility events to distinguish these paths in the next report.
+
+## Ecco CloneCD archive
+
+The supplied archive contains IMG (668071488 bytes), CCD and SUB (27268224
+bytes). The CCD declares 17 tracks and lead-out sector 284044, matching both
+companion sizes. The previous selector chose IMG and lost the table. Offline
+inspection confirmed a raw Mode 1 Sega CD first-sector signature and European
+security marker; the user report selected the USA profile. Preparation must
+preserve the table and the chosen BIOS must match the disc's region.
+
+The supplied SUB also contains irregular Q records and nonzero R-W data.
+`CloneCd.prepare` surfaces these counts for the explicit Sega CD conversion mode;
+source files remain unchanged. Manual metadata inspection used the supplied
+CCD/SUB plus a generated sparse header-only image, without executing a retail
+game or adding game payloads to fixtures. Tests use generated sectors and Q data.

@@ -28,6 +28,10 @@ public final class MediaManifest {
     if (text.length() > 1024 * 1024)
       throw new IllegalArgumentException("Media manifest is too large");
     String ext = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    if (ext.equals("ccd")) {
+      try {return org.infiniforge.vault.disc.CloneCd.parse(filename,text).references().stream().map(MediaManifest::path).toList();}
+      catch(java.io.IOException error){throw new IllegalArgumentException(error.getMessage(),error);}
+    }
     if ((ext.equals("cue") || ext.equals("toc")) && org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)) {
       try { return org.infiniforge.vault.disc.CdrdaoToc.parse(text).references().stream().map(MediaManifest::path).toList(); }
       catch (java.io.IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }

@@ -102,3 +102,8 @@ through InfiniSelect, and supplies only private working copies to normalization.
 The resulting standard CUE uses the existing boot and per-core loading pipeline.
 The selector's embedded lifecycle now follows host visibility so stopped clients
 do not retain Folder's remote accessibility hierarchy.
+
+CloneCD candidate/reference selection stays in Play; parsing and CUE preparation
+use the pinned Vault disc-core API. Original IMG/SUB working copies are retained,
+and the established boot aliases/VFS provide the core paths. Nonrepresentable
+subchannel behavior is explicit in the preparation result and diagnostics.

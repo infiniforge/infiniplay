@@ -48,3 +48,6 @@ handles come through InfiniSelect and remain read-only.
 Archive navigation uses InfiniSelect listings and opaque resolved entry handles
 throughout. Production Play does not open/decompress outer archives; Folder's
 storage backend owns them. See [compatibility and limits](media-import.md#gateway-compatibility-056).
+
+CloneCD CCD/IMG/SUB companions follow the same InfiniSelect reads and private
+staging rules; Vault supplies the metadata adapter described in [media import](media-import.md#clonecd-ccdimgsub-sets-0510).

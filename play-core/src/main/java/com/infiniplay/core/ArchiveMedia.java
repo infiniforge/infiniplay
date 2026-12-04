@@ -7,16 +7,22 @@ public final class ArchiveMedia {
  public static boolean playable(String path) {
   if(MediaSystem.fromFilename(path,null)!=null)return true;
   String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
-  return Set.of("bin","rom","iso","cue","toc","m3u","chd","pbp","nrg","exe","elf","img","dsk","atr","adf","3do","opera").contains(ext);
+  return Set.of("bin","rom","iso","cue","toc","ccd","m3u","chd","pbp","nrg","exe","elf","img","dsk","atr","adf","3do","opera").contains(ext);
  }
- public static String resolve(Collection<String> paths,String parent,String reference) {
+ public static String find(Collection<String> paths,String parent,String reference) {
   String prefix=parent.contains("/")?parent.substring(0,parent.lastIndexOf('/')+1):"";
   String wanted=MediaManifest.path(prefix+MediaManifest.path(reference));
   if(paths.contains(wanted))return wanted;
   List<String> matches=new ArrayList<>();
   for(String path:paths)if(path.equalsIgnoreCase(wanted))matches.add(path);
-  if(matches.size()!=1)throw new IllegalArgumentException((matches.isEmpty()?"Missing":"Ambiguous")+" archive member: "+wanted);
+  if(matches.isEmpty())return null;
+  if(matches.size()!=1)throw new IllegalArgumentException("Ambiguous archive member: "+wanted);
   return matches.get(0);
+ }
+ public static String resolve(Collection<String> paths,String parent,String reference) {
+  String result=find(paths,parent,reference);
+  if(result==null)throw new IllegalArgumentException("Missing archive member: "+reference);
+  return result;
  }
  public static String first(Collection<String> paths,Map<String,String> descriptors) {
   Set<String> companions=new HashSet<>();

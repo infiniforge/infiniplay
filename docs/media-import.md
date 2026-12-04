@@ -193,3 +193,30 @@ percent signs, query/fragment characters and Unicode remain filename characters,
 with no app-owned backend URI construction. Source resolution and all public
 reads stay in InfiniSelect. Format semantics are documented in the
 [cdrdao manual](https://github.com/cdrdao/cdrdao/blob/master/dao/cdrdao.man).
+
+## CloneCD CCD/IMG/SUB sets (0.5.10)
+
+CloneCD descriptors are now media candidates, including inside solid archives.
+Play reads CCD metadata through InfiniSelect, suppresses its IMG/SUB companions
+as independent candidates, and stages all three through the same selector APIs.
+Vault's portable `CloneCd` API validates single-session v2/v3 tables, the matching
+2352-byte/96-byte sector counts, data modes and ordinary Q positions. It recovers
+stored pregaps and extra indices even when the CCD omits `[TRACK n]` sections,
+then returns CUE metadata referencing the unchanged private IMG. The existing
+short boot-alias and playback VFS paths consume that CUE. No second image copy,
+audio transcoding, application archive reader or provider-URI constructor is added.
+
+The complete IMG/SUB pair is required. Multisession, scrambled data, CD-TEXT,
+four-channel audio, contradictory indices and invalid extents fail explicitly.
+Strict conversion also rejects nonstandard Q/R-W records. Sega CD/3DO cores
+have no raw-subchannel input in this frontend, so their explicit conversion mode
+counts skipped irregular Q and unmapped R-W sectors in `import.ccd.ready` while
+retaining the original SUB. This does not add CD+G, LibCrypt or raw-subchannel
+protection playback. Other cores retain strict conversion behavior.
+
+Container diagnostics include a bounded member inventory. Optional same-basename
+CUE/TOC/CCD lookup distinguishes a missing companion from an ambiguous match;
+ambiguous/unsafe names remain errors. Cached Sega CD IMG imports re-enter the
+same preparation path while preserving game IDs, saves and authoritative sources.
+Region profiles remain explicit: use the matching regional core and BIOS. The
+supplied Ecco image has a European security header; its report forced USA mode.

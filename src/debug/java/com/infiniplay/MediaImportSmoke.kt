@@ -62,6 +62,19 @@ object MediaImportSmoke {
    check(!File(context.filesDir,"games/${nrgGame.id}/${nrg.name}").exists()) {"Seekable NRG was unnecessarily staged"}
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
+   val cloneArchive=File(work,"clonecd.7z")
+   val cloneGame=importer.game(item(cloneArchive),Console.SEGACD)
+   val cloneEntry=File(context.filesDir,"games/"+cloneGame.file)
+   check(cloneEntry.extension=="cue" && cloneEntry.readText().contains("TRACK 02 AUDIO"))
+   check(cloneEntry.readText().contains("INDEX 00 00:04:00"))
+   CdAudioSession.prepare(context,cloneEntry,allowVorbis=true,rawPcm=true).use {session ->
+    val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
+    val image=File(session.entry.parentFile,ref)
+    session.registerNativeFiles()
+    val failure=probeVfs(image.absolutePath,session.entry.absolutePath,args[2],true)
+    check(failure==null) {"CloneCD through runtime VFS failed: $failure"}
+   }
+   evidence.appendText("PASS solid CloneCD archive: descriptor-first IMG/SUB import, stored pregap, boot header through actual CD reader/VFS\n")
    for(cue in File(work,"audio").listFiles()!!.filter {it.extension=="cue"}.sortedBy {it.name}) {
     // Archive-contained cues use the same app loading path while keeping relative reads through InfiniSelect.
     val archive=File(work,"audio-archives/${cue.name}.zip")

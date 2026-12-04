@@ -33,7 +33,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
         if(system==null || !MediaSystem.needsDiscManifest(system,selected.name))return selected
         val stem=selected.name.substringAfterLast('/').substringBeforeLast('.')
         var missing:FileNotFoundException?=null
-        for(extension in listOf("cue","CUE","toc","TOC")) {
+        for(extension in listOf("cue","CUE","toc","TOC","ccd","CCD")) {
             var descriptor:Node?=null
             try {
                 descriptor=selected.relative("$stem.$extension")
@@ -55,7 +55,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             } catch(error:FileNotFoundException) {missing=error}
               finally {descriptor?.close()}
         }
-        throw IOException("Select the CUE/TOC descriptor for " + selected.name + "; a raw track does not describe its CD layout. " + missing?.message.orEmpty(),missing)
+        throw IOException("Select the CUE/TOC/CCD descriptor for " + selected.name + "; a raw track does not describe its CD layout. " + missing?.message.orEmpty(),missing)
     }
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
     private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
@@ -143,7 +143,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             visit(source.authoritativeUri, "", 0)
         }
         fun entry(): Node {
-            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
+            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
             var descriptorBytes = 0L
             val texts = descriptors.associateWith { path ->
@@ -167,6 +167,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
                 require(descriptorBytes <= 8*1024*1024) { "Container descriptors exceed 8 MiB" }
                 String(bytes, Charsets.UTF_8)
             }
+            PlayDiagnostics.event("container.inventory",entries.keys.take(64).joinToString(" | ").take(4096))
             val selected = ArchiveMedia.first(entries.keys, texts)
             PlayDiagnostics.event("container.selected", "selected=$selected members=${entries.size}")
             return member(selected)
@@ -176,7 +177,10 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             require(info.readError == null) { info.readError ?: "Unreadable container entry" }
             PlayDiagnostics.event("container.entry.resolve", "file=$path")
             val resolved = InfiniSelect.requireSource(context, (info.fileUri ?: info.uri).toString(), info.name, info.mime.takeUnless { info.fileUri != null }, info.size)
-            return Direct(resolved, path) { reference -> member(ArchiveMedia.resolve(entries.keys, path, reference)) }
+            return Direct(resolved, path) { reference ->
+                val selected=ArchiveMedia.find(entries.keys,path,reference) ?: throw FileNotFoundException("Missing container companion: $reference")
+                member(selected)
+            }
         }
     }
     override fun close() {

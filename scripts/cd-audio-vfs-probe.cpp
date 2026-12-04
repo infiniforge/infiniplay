@@ -59,7 +59,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_infiniplay_MediaImportSmoke_probeV
         auto setEnvironment=reinterpret_cast<void(*)(retro_environment_t)>(dlsym(core,"retro_set_environment"));
         auto load=reinterpret_cast<int(*)(const char*,char*)>(dlsym(core,"cdd_load"));
         auto unload=reinterpret_cast<void(*)()>(dlsym(core,"cdd_unload"));
-        target=path;virtualOpens=0;setEnvironment(environment);char header[0x210]{};load(manifest,header);unload();
+        target=path;virtualOpens=0;setEnvironment(environment);char header[0x210]{};int loaded=load(manifest,header);unload();
+        if(raw && !memcmp(head+16,"SEGADISCSYSTEM",14) && (loaded!=1 || memcmp(header,"SEGADISCSYSTEM",14)))
+            error="Actual Sega CD reader lost the raw data boot header through VFS";
         if(virtualOpens==0)error="Actual Genesis CD reader did not open the PCM through VFS";
         dlclose(core);
         if(raw && error.empty())for(auto name:{"libpce.so","libsaturn.so"}) {

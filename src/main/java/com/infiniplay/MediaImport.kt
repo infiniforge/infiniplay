@@ -52,7 +52,7 @@ class MediaImport(private val context: Context) {
         val entry=media.entry()
         // Generic disc formats require the existing system chooser. Never decode a huge
         // compressed disc just to read its first few bytes during the opening probe.
-        val generic=entry.name.substringAfterLast('.').lowercase() in setOf("iso","cue","toc","m3u","nrg","chd","img","3do","opera")
+        val generic=entry.name.substringAfterLast('.').lowercase() in setOf("iso","cue","toc","ccd","m3u","nrg","chd","img","3do","opera")
         val extensionSystem=MediaSystem.fromFilename(entry.name,null)
         val needsHeader=extensionSystem==Console.NGP || (extensionSystem==null && !generic &&
             (!MediaSources.isArchive(item.name) || (entry.size ?: Long.MAX_VALUE)<=1024*1024))
@@ -68,7 +68,7 @@ class MediaImport(private val context: Context) {
         val file=File(context.filesDir,"games/${previous.file}")
         val root=File(context.filesDir,"games/${previous.id}")
         if(CdLoading.load(context,file)!=null)return false
-        return MediaSystem.needsDiscManifest(previous.system,file.name) || file.extension.equals("toc",true) || file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
+        return MediaSystem.needsDiscManifest(previous.system,file.name) || file.extension.equals("toc",true) || file.extension.equals("ccd",true) || file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
             (file.extension.lowercase() in setOf("cue","m3u") && (!File(root,".media-import-v4").isFile || !previous.file.contains("/.play-cd-")))
     }
 
@@ -156,11 +156,12 @@ class MediaImport(private val context: Context) {
                             return replacements.getValue(safe)
                         }
                         bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
-                        if(target.extension.lowercase() in setOf("cue","toc","m3u")) {
+                        if(target.extension.lowercase() in setOf("cue","toc","ccd","m3u")) {
                             require(target.length()<=1024*1024) {"Manifest is too large"}
                             var text=target.readText()
-                            val toc=org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)
-                            val audioFiles=if(!toc && target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
+                            val ccd=target.extension.equals("ccd",true)
+                            val toc=!ccd && org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)
+                            val audioFiles=if(!ccd && !toc && target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
                             // Materialize data before inspecting/defering independent audio tracks.
                             for(ref in MediaManifest.references(target.name,text).sortedBy {if(it in audioFiles)1 else 0}) {
                                 val prefix=safe.substringBeforeLast('/',"")
@@ -170,6 +171,21 @@ class MediaImport(private val context: Context) {
                                     val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
                                     text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
                                 }
+                            }
+                            if(ccd) {
+                                val layout=org.infiniforge.vault.disc.CloneCd.parse(target.name,text)
+                                val parent=target.parentFile!!
+                                val prepared=org.infiniforge.vault.disc.CloneCd.prepare(layout,File(parent,layout.imageName()),
+                                    File(parent,layout.subName()),system in setOf(Console.SEGACD,Console.THREEDO))
+                                val cue=File.createTempFile(".play-ccd-",".cue",parent)
+                                val metadata=prepared.cueText().toByteArray(Charsets.UTF_8)
+                                claim();bytes+=metadata.size
+                                require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
+                                cue.writeBytes(metadata)
+                                replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
+                                PlayDiagnostics.event("import.ccd.ready","file=$safe tracks=" + layout.tracks().size +
+                                    " sectors=" + layout.sectors() + " retained_unmapped_rw_sectors=" + prepared.unmappedRwSectors() + " retained_skipped_q_records=" + prepared.skippedQRecords())
+                                return replacements.getValue(safe)
                             }
                             if(toc) {
                                 val output=File(directory,"$safe.toc-tracks")

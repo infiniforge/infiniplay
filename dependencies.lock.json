@@ -20,7 +20,7 @@
     },
     "libinfinivault": {
       "url": "https://github.com/infiniforge/libinfinivault.git",
-      "commit": "89616df6ef46987c9441f9ecfda424d9e177bfc0"
+      "commit": "201a518182ec0cc2a1cd012f95e1076513d051d0"
     },
     "libinfinistore": {
       "url": "https://github.com/infiniforge/libinfinistore.git",

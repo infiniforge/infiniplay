@@ -455,3 +455,33 @@ Ys playback, private reimport of an old bare-BIN entry, browser recovery and
 background Binder traffic still require device acceptance. Historical SFTP
 hostname-resolution failures are a separate reported condition; these tests do
 not establish that the user's server was reachable. User reports remain untracked.
+
+
+## CloneCD descriptor and subchannel layout (0.5.10)
+
+On 2026-12-03 the complete normal build wrapper above passed with no task
+exclusions. The APK is 0.5.10/code 31. Focused results: 99 Play-core, 35 selector and
+23 Vault disc-core tests passed. Generated native core checks and APK packaging
+verification passed, including all 25 cores, ARM64/16 KiB pages and the exact
+selector `d75ec79` / Vault `201a518` revisions in notices.
+
+```sh
+python3 scripts/test-media-import-runtime.py
+```
+
+The Android ART probe passed using the built APK's DEX/native libraries and
+original generated media only. A solid 7z fixture contains IMG/CCD/SUB, uses brackets and long filenames,
+and omits optional TRACK sections. A separate selection test places IMG before CCD. The actual
+InfiniSelect/import path selected its CCD, retained unchanged IMG/SUB sources,
+recovered the stored audio pregap, and passed the raw Sega CD boot header through
+the native CD reader and frontend VFS. Existing archive, audio, 99-track,
+data-first launch, cancellation/resume, provider-failure and source-preservation
+checks also passed. Evidence is in ignored `build/media-import-runtime/evidence.txt`.
+
+Read-only inspection of the supplied Ecco archive established a 17-track European
+CloneCD layout; metadata inspection used a generated sparse header-only IMG,
+not the supplied game payload as an automated fixture. Its nonstandard SUB
+records are retained and counted by the explicit Sega CD preparation policy.
+Retail Ecco playback and device interaction remain unverified. Retest using the
+CD Europe profile and matching European BIOS: the supplied report selected USA.
+No archive, game, BIOS or user diagnostic report is included in the commit.

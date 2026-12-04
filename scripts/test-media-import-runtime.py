@@ -36,6 +36,38 @@ for ext in ['wav','mp3','flac','aiff','ogg','opus','m4a','aac','wma','wv','nativ
  cue=audio/(ext+'.cue');cue.write_text(f'FILE "{target.name}" WAVE\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n')
  with zipfile.ZipFile(audio_archives/(cue.name+'.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
   z.write(cue,cue.name);z.write(target,target.name)
+# Generated CloneCD set: a raw data track and audio track with a stored pregap.
+clone=work/'clonecd';clone.mkdir()
+stem='Disc [EU] '+('long-name-'*12)
+starts=[0,450];controls=[4,0];sectors=750
+image=bytearray(sectors*2352);image[:12]=bytes([0]+[255]*10+[0]);image[15]=1
+image[16:30]=b'SEGADISCSYSTEM'
+(clone/(stem+'.img')).write_bytes(image)
+ccd='[CloneCD]\nVersion=3\n[Disc]\nTocEntries=5\nSessions=1\nDataTracksScrambled=0\nCDTextLength=0\n'
+for i,point,pmin,start,control in [(0,0xa0,1,0,0),(1,0xa1,2,0,0),(2,0xa2,0,sectors,0),(3,1,0,0,4),(4,2,0,450,0)]:
+ ccd+=f'[Entry {i}]\nSession=1\nADR=1\nControl={control}\nPoint=0x{point:x}\nPMin={pmin}\nPLBA={start}\n'
+(clone/(stem+'.ccd')).write_text(ccd)
+def bcd(n):return (n//10)*16+n%10
+def msf(q,at,n):q[at:at+3]=bytes([bcd(n//4500),bcd(n//75%60),bcd(n%75)])
+with (clone/(stem+'.sub')).open('wb')as output:
+ for lba in range(sectors):
+  track=1 if lba>=300 else 0;gap=track==1 and lba<450
+  q=bytearray(12);q[0]=(controls[track]<<4)|1;q[1]=bcd(track+1);q[2]=0 if gap else 1
+  msf(q,3,starts[track]-lba-1 if gap else lba-starts[track]);msf(q,7,lba+150)
+  crc=0
+  for byte in q[:10]:
+   crc^=byte<<8
+   for bit in range(8):crc=((crc<<1)^(0x1021 if crc&0x8000 else 0))&65535
+  crc^=65535;q[10]=crc>>8;q[11]=crc&255
+  record=bytearray(96);record[12:24]=q
+  if gap:record[:12]=bytes([255])*12
+  output.write(record)
+# Share one solid LZMA block, like the reported archive.
+clone_archive=work/'clonecd.7z'
+subprocess.run(['7zz','a','-t7z','-m0=lzma','-ms=on','-mqs=off',str(clone_archive),
+                *[stem+'.'+extension for extension in ['img','ccd','sub']]],cwd=clone,check=True,capture_output=True)
+listing=subprocess.run(['7zz','l','-slt',str(clone_archive)],check=True,capture_output=True,text=True).stdout
+assert 'Solid = +' in listing and 'Blocks = 1' in listing,'CloneCD fixture must be solid'
 apk=work/'runtime.apk'
 shutil.copyfile(Path(os.environ.get('INFINIPLAY_APK',ROOT/'InfiniPlay-debug.apk')),apk);apk.chmod(0o444)
 native=work/'native';native.mkdir()
@@ -49,7 +81,7 @@ subprocess.run(['clang++','-shared','-fPIC','-std=c++17',str(ROOT/'scripts/cd-au
  '-I'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretro/libretro-common/include'),
  '-I'+str(Path(os.environ['PREFIX'])/'include'),'-L'+str(native),'-llibretrodroid','-ldl','-o',str(probe)],check=True)
 subprocess.run(['patchelf','--remove-rpath',str(probe)],check=True);probe.chmod(0o444)
-sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in [*archives.iterdir(),*audio.iterdir(),*audio_archives.iterdir(),work/'original.nrg']}
+sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in [*archives.iterdir(),*audio.iterdir(),*audio_archives.iterdir(),*clone.iterdir(),clone_archive,work/'original.nrg']}
 env=os.environ.copy();env['CLASSPATH']=str(apk)
 # Termux's preload alters ART startup; the native paths come only from the checked APK.
 env.pop('LD_PRELOAD',None);env.pop('LD_LIBRARY_PATH',None)
