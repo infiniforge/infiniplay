@@ -162,3 +162,34 @@ extracted media through the library's fallback picker. Play does not duplicate
 archive parsing as a fallback. Vault Android is a debug-only fixture-provider
 dependency; production Play uses only Core's format metadata and Vault's portable
 NRG disc-core.
+
+## cdrdao TOC descriptors (0.5.9)
+
+Play delegates cdrdao metadata to Vault's portable `disc-core`, detecting its
+`CD_ROM`/`CD_DA`/`CD_ROM_XA` header even when the file is named `.cue`. It obtains
+all referenced files through InfiniSelect, then asks `CdrdaoToc.normalize` to
+prepare per-track BIN files and standard CUE metadata from those private copies.
+Raw audio byte order is corrected; data sectors, byte offsets, track lengths,
+synthetic/stored pregaps and supported flags/indices retain their meaning.
+The normal shared CD boot/alias workflow consumes the resulting CUE on every
+supported CD system. Original descriptors and track files remain untouched.
+
+The supported raw subset has up to 99 tracks and one raw segment per track,
+including explicit `ZERO MODE1_RAW` gaps. Unsupported concatenation, WAVE TOC
+segments, subchannel modes and unknown directives fail explicitly. Interleaved
+shared BIN sources must materialize before normalization; independent audio in
+ordinary CUE sets continues to use the existing background queue. Normalized
+copies count toward the complete 8 GiB import budget.
+
+For PC Engine CD and Sega CD, a selected raw BIN/IMG (and PC Engine CD ISO) first
+looks for a same-basename CUE/TOC, including uppercase suffixes. Those cores can
+otherwise interpret a raw track as a cartridge. Missing descriptors produce a
+specific error rather than launching it as a ROM. Legacy cached raw-track entries
+are prepared again through the same path, retaining their game IDs and saves.
+Native bare-image behavior for other cores is unchanged.
+
+Companion names use InfiniSelect's literal-filename resolver. Brackets, spaces,
+percent signs, query/fragment characters and Unicode remain filename characters,
+with no app-owned backend URI construction. Source resolution and all public
+reads stay in InfiniSelect. Format semantics are documented in the
+[cdrdao manual](https://github.com/cdrdao/cdrdao/blob/master/dao/cdrdao.man).

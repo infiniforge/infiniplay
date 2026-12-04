@@ -65,3 +65,11 @@ on returning to the foreground after a game. If the Folder Binder died while
 the emulator was in front, the gateway leaves its fallback available and
 reconnects on refresh. A failed refresh gets one reconnect attempt before Play
 shows an error.
+
+Version 0.5.9 pins gateway visibility handling: hiding/stopping the host closes
+its remote session and removes the embedded accessibility hierarchy. Becoming
+visible reconnects and restores Folder's opaque navigation snapshot. Renderer
+death can also trigger foreground reconnection. This addresses a report showing
+Android terminating cached Play for excessive Binder traffic. Connection and
+visibility events are recorded in own-UID diagnostics; device acceptance remains
+required. Folder remains the complete renderer; Play adds no replacement browser.

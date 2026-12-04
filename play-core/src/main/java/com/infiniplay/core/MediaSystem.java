@@ -21,6 +21,13 @@ public final class MediaSystem {
     return null;
   }
 
+  /** A raw track is not a complete disc layout and some cores mistake it for a cartridge. */
+  public static boolean needsDiscManifest(Console system, String filename) {
+    String ext=filename.substring(filename.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+    return java.util.Set.of(Console.PCECD,Console.SEGACD).contains(system)
+        && (java.util.Set.of("bin","img").contains(ext) || (system==Console.PCECD && ext.equals("iso")));
+  }
+
   public static Console fromFilename(String filename, Console selected) {
     String name = filename.replace('\\', '/');
     name = name.substring(name.lastIndexOf('/') + 1);

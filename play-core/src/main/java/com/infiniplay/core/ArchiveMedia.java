@@ -7,7 +7,7 @@ public final class ArchiveMedia {
  public static boolean playable(String path) {
   if(MediaSystem.fromFilename(path,null)!=null)return true;
   String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
-  return Set.of("bin","rom","iso","cue","m3u","chd","pbp","nrg","exe","elf","img","dsk","atr","adf","3do","opera").contains(ext);
+  return Set.of("bin","rom","iso","cue","toc","m3u","chd","pbp","nrg","exe","elf","img","dsk","atr","adf","3do","opera").contains(ext);
  }
  public static String resolve(Collection<String> paths,String parent,String reference) {
   String prefix=parent.contains("/")?parent.substring(0,parent.lastIndexOf('/')+1):"";

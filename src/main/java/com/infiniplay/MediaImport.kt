@@ -52,7 +52,7 @@ class MediaImport(private val context: Context) {
         val entry=media.entry()
         // Generic disc formats require the existing system chooser. Never decode a huge
         // compressed disc just to read its first few bytes during the opening probe.
-        val generic=entry.name.substringAfterLast('.').lowercase() in setOf("iso","cue","m3u","nrg","chd","img","3do","opera")
+        val generic=entry.name.substringAfterLast('.').lowercase() in setOf("iso","cue","toc","m3u","nrg","chd","img","3do","opera")
         val extensionSystem=MediaSystem.fromFilename(entry.name,null)
         val needsHeader=extensionSystem==Console.NGP || (extensionSystem==null && !generic &&
             (!MediaSources.isArchive(item.name) || (entry.size ?: Long.MAX_VALUE)<=1024*1024))
@@ -68,7 +68,7 @@ class MediaImport(private val context: Context) {
         val file=File(context.filesDir,"games/${previous.file}")
         val root=File(context.filesDir,"games/${previous.id}")
         if(CdLoading.load(context,file)!=null)return false
-        return file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
+        return MediaSystem.needsDiscManifest(previous.system,file.name) || file.extension.equals("toc",true) || file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
             (file.extension.lowercase() in setOf("cue","m3u") && (!File(root,".media-import-v4").isFile || !previous.file.contains("/.play-cd-")))
     }
 
@@ -115,7 +115,7 @@ class MediaImport(private val context: Context) {
         fun claim(n: Int=1) {count+=n;require(count<=MediaManifest.MAX_FILES) {"Too many media files"}}
         try {
             return MediaSources(context,item).use { media ->
-                val first=media.entry()
+                val first=media.entry(system)
                 fun visit(relative: String, src: MediaSources.Node, depth: Int, audio:Triple<Int,Boolean,Boolean>?=null): String {
                     try {
                         require(depth<=3) {"Media references are nested too deeply"}
@@ -156,10 +156,11 @@ class MediaImport(private val context: Context) {
                             return replacements.getValue(safe)
                         }
                         bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
-                        if(target.extension.lowercase() in setOf("cue","m3u")) {
+                        if(target.extension.lowercase() in setOf("cue","toc","m3u")) {
                             require(target.length()<=1024*1024) {"Manifest is too large"}
                             var text=target.readText()
-                            val audioFiles=if(target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
+                            val toc=org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)
+                            val audioFiles=if(!toc && target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
                             // Materialize data before inspecting/defering independent audio tracks.
                             for(ref in MediaManifest.references(target.name,text).sortedBy {if(it in audioFiles)1 else 0}) {
                                 val prefix=safe.substringBeforeLast('/',"")
@@ -169,6 +170,16 @@ class MediaImport(private val context: Context) {
                                     val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
                                     text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
                                 }
+                            }
+                            if(toc) {
+                                val output=File(directory,"$safe.toc-tracks")
+                                PlayDiagnostics.event("import.toc.begin","file=$safe tracks=" + org.infiniforge.vault.disc.CdrdaoToc.parse(text).tracks().size)
+                                val cue=org.infiniforge.vault.disc.CdrdaoToc.normalize(text,target.parentFile!!,output,maxBytes-bytes)
+                                val generated=output.listFiles()!!.filter {it.isFile}
+                                claim(generated.size);bytes+=generated.sumOf {it.length()}
+                                replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
+                                PlayDiagnostics.event("import.toc.done","file=$safe entry=" + replacements.getValue(safe) + " bytes=$bytes")
+                                return replacements.getValue(safe)
                             }
                             val old=target.length()
                             target.writeText(text)

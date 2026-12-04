@@ -8,6 +8,7 @@ import com.infinifolder.archive.ContentUriBlockDevice
 import android.net.Uri
 import android.os.SystemClock
 import com.infiniplay.core.*
+import com.infiniplay.core.Console
 import io.github.gretchycat.infiniselect.*
 import java.io.*
 
@@ -27,7 +28,35 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
     init { PlayDiagnostics.event("source.resolve.done", "name=${item.name}") }
     private val root = Direct(source)
     private var container: Container? = null
-    fun entry(): Node = if(isArchive(root.name)) (container ?: Container().also { container=it }).entry() else root
+    fun entry(system:Console?=null): Node {
+        val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry() else root
+        if(system==null || !MediaSystem.needsDiscManifest(system,selected.name))return selected
+        val stem=selected.name.substringAfterLast('/').substringBeforeLast('.')
+        var missing:FileNotFoundException?=null
+        for(extension in listOf("cue","CUE","toc","TOC")) {
+            var descriptor:Node?=null
+            try {
+                descriptor=selected.relative("$stem.$extension")
+                require(descriptor.size==null || descriptor.size!!<=1024*1024) {"Disc descriptor exceeds 1 MiB"}
+                val text=descriptor.open().use {input ->
+                    val out=ByteArrayOutputStream();val buffer=ByteArray(8192)
+                    while(out.size()<=1024*1024) {
+                        val n=input.read(buffer,0,minOf(buffer.size,1024*1024+1-out.size()))
+                        if(n<0)break
+                        if(n==0)throw IOException("Disc descriptor read made no progress")
+                        out.write(buffer,0,n)
+                    }
+                    require(out.size()<=1024*1024) {"Disc descriptor exceeds 1 MiB"}
+                    out.toString("UTF-8")
+                }
+                MediaManifest.references(descriptor.name,text)
+                PlayDiagnostics.event("disc.companion","selected=" + selected.name + " descriptor=" + descriptor.name)
+                return descriptor
+            } catch(error:FileNotFoundException) {missing=error}
+              finally {descriptor?.close()}
+        }
+        throw IOException("Select the CUE/TOC descriptor for " + selected.name + "; a raw track does not describe its CD layout. " + missing?.message.orEmpty(),missing)
+    }
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
     private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
         override val name = path ?: MediaManifest.path((source.displayName ?: "game.rom").substringAfterLast('/').substringAfterLast('\\'))
@@ -64,9 +93,12 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
         }
         override fun relative(reference: String): Node {
             siblings?.let { return it(reference) }
-            val uri=InfiniSelect.resolveRelativeLocation(context,source.authoritativeUri,MediaManifest.path(reference))
-                ?: error("Cannot resolve $reference; select this set from a directory accessible through InfiniFolder")
-            return Direct(InfiniSelect.requireSource(context,uri.toString(),reference))
+            PlayDiagnostics.event("companion.resolve.begin","base=$name file=$reference scheme=" + source.authoritativeUri.scheme)
+            val uri=InfiniSelect.resolveRelativeFile(context,source.authoritativeUri,MediaManifest.path(reference))
+                ?: error("Cannot resolve companion $reference through InfiniSelect")
+            val resolved=InfiniSelect.requireSource(context,uri.toString(),reference)
+            PlayDiagnostics.event("companion.resolve.done","file=$reference")
+            return Direct(resolved)
         }
     }
     /** Lists and reads exclusively through InfiniSelect; no archive bytes or URI syntax here. */
@@ -111,7 +143,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             visit(source.authoritativeUri, "", 0)
         }
         fun entry(): Node {
-            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".m3u",true) }
+            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
             var descriptorBytes = 0L
             val texts = descriptors.associateWith { path ->

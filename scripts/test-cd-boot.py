@@ -18,3 +18,6 @@ with tempfile.TemporaryDirectory(prefix='cd-path-',dir=ROOT/'build') as director
  assert results[0]==(0,False),('Fixture no longer reproduces the legacy filename failure',results)
  assert results[1]==(1,True),('Private short CUE aliases did not preserve a bootable Sega CD data header',results)
  print('Sega CD: actual CUE reader rejects long original name; accepts the same bytes with short private aliases')
+
+ assert results[2]==(1,True),('Normalized cdrdao TOC did not preserve a bootable Sega CD data header',results)
+ print('cdrdao TOC: normalized raw data/audio and gaps accepted by actual Sega CD CUE reader')

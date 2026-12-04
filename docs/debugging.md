@@ -97,3 +97,22 @@ YsBookI&II.bin, stale session snapshots and frozen/dead embedded accessibility
 Binder replies. It has no current terminal import error. This evidence does not
 establish whether an SFTP disconnect, cancellation or process termination ended
 the copy; collect a new report with this exporter before attributing a cause.
+
+## Exported 0.5.8 reports and fixes in 0.5.9
+
+The report triples supplied in the project checkout confirm successful JSON,
+log and PNG export. They identify three application/gateway issues: literal
+brackets rejected during companion URI resolution, a cdrdao TOC named `.cue`
+rejected as CUE syntax, and a raw PCE CD BIN launched through the core's
+cartridge loader (with roughly 797 MB native allocation). The supplied 43-track
+metadata ends exactly at byte 767377632. The updated selector and Vault parser
+handle those cases; see [media import](media-import.md#cdrdao-toc-descriptors-059).
+
+The latest report also records a cached main-process exit for excessive Binder
+traffic, plus a browser screenshot with no embedded frames. The gateway now
+closes hidden sessions and reconnects on visibility restoration; this requires
+on-device confirmation. Earlier remote reads additionally failed with
+`UnknownHostException` for an SFTP hostname. A missing network hostname is distinct
+from disc parsing; no report proves that the server was reachable during failure.
+Logs now include companion-resolution and TOC-normalization stages, plus gateway
+connection/visibility events to distinguish these paths in the next report.

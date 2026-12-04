@@ -27,8 +27,12 @@ public final class MediaManifest {
   public static List<String> references(String filename, String text) {
     if (text.length() > 1024 * 1024)
       throw new IllegalArgumentException("Media manifest is too large");
-    List<String> result = new ArrayList<>();
     String ext = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    if ((ext.equals("cue") || ext.equals("toc")) && org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)) {
+      try { return org.infiniforge.vault.disc.CdrdaoToc.parse(text).references().stream().map(MediaManifest::path).toList(); }
+      catch (java.io.IOException error) { throw new IllegalArgumentException(error.getMessage(), error); }
+    }
+    List<String> result = new ArrayList<>();
     for (String raw : text.replace("\ufeff", "").split("\\R")) {
       String line = raw.trim();
       if (line.isEmpty() || line.startsWith("#"))
@@ -46,7 +50,7 @@ public final class MediaManifest {
       if (result.size() > MAX_FILES)
         throw new IllegalArgumentException("Too many media files");
     }
-    if ((ext.equals("m3u") || ext.equals("cue")) && result.isEmpty())
+    if ((ext.equals("m3u") || ext.equals("cue") || ext.equals("toc")) && result.isEmpty())
       throw new IllegalArgumentException("No media in " + filename);
     if (ext.equals("m3u")
         && result.stream().anyMatch(p -> p.toLowerCase(Locale.ROOT).endsWith(".m3u")))

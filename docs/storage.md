@@ -1,6 +1,6 @@
 # Storage and media
 
-All browsing uses `libinfiniselect` with a stable `infiniplay` client ID. Selection preserves the authoritative source reference and reads through the current content URI. Sibling media resolves through InfiniSelect's relative-location API. There is no application-owned network/archive/filesystem implementation and no required companion application.
+All browsing uses `libinfiniselect` with a stable `infiniplay` client ID. Selection preserves the authoritative source reference and reads through the current content URI. Sibling media resolves through InfiniSelect's literal-filename API (`resolveRelativeFile`), preserving bracketed names and URI punctuation. There is no application-owned network/archive/filesystem implementation and no required companion application.
 
 Import and existing library reads share cartridge-extension detection. Unambiguous extensions override the selected/stored system; `.md`, `.gen` and `.smd` select Mega Drive/Genesis. Existing entries retain their IDs and files when their system is corrected, so reimport is unnecessary. Generic `.bin` and disc formats keep the selected system.
 

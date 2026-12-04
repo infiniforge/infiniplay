@@ -95,3 +95,10 @@ contract. Play maps names to returned opaque entry URIs for its media-selection
 policy, then prepares private emulator files. No archive parser, decompressor,
 backend URI constructor or outer-archive temporary copy lives in production Play.
 The complete remote UI stays Folder-owned.
+
+Cdrdao TOC parsing and raw track normalization are public Vault disc-core APIs.
+Play recognizes the descriptor through that API, obtains referenced source bytes
+through InfiniSelect, and supplies only private working copies to normalization.
+The resulting standard CUE uses the existing boot and per-core loading pipeline.
+The selector's embedded lifecycle now follows host visibility so stopped clients
+do not retain Folder's remote accessibility hierarchy.

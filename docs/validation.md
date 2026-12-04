@@ -424,3 +424,34 @@ Folder remains preferred, with the library-owned fallback only when it is absent
 Version 0.5.8/code 29 was built by the complete wrapper above. Shared reporter
 sample debug/release builds and package checks passed. Device directory selection,
 persistent export and screenshot acceptance remain outstanding.
+
+## TOC, companion filenames and hidden browser sessions (0.5.9)
+
+The 0.5.8 JSON/log/PNG reports were supplied in the project checkout. Their
+43-track `CD_ROM` descriptor uses cdrdao syntax under a `.cue` suffix, including
+`ZERO MODE1_RAW`, raw byte offsets and MSF lengths. Vault's new portable parser
+normalizes that supported layout from private working copies, preserving source
+bytes, data sectors, track offsets and both gap forms; raw audio is byte-swapped
+for CUE BINARY CDDA. The supplied geometry ends at byte 767377632.
+
+On 2026-12-03 the complete normal wrapper passed with no task exclusions:
+
+```sh
+./build.sh --max-workers=1 --console=plain --no-daemon -Pkotlin.compiler.execution.strategy=in-process
+```
+
+Focused results: 97 Play-core, 35 selector and 16 disc-core tests passed. The
+standalone selector JVM and Vault disc-core suites also passed. Generated native
+checks passed, including the actual Sega CD reader accepting normalized TOC
+tracks through the existing short boot-alias workflow, plus PSP/Citra GLES and
+state/source-preservation probes. APK verification confirmed 25 cores, ARM64/16
+KiB packaging, no broad storage permissions and the exact updated selector/Vault
+pins in notices. The built APK is 0.5.9/code 30.
+
+All nine app selector pins and storage boundaries were checked. Their other APKs
+were not rebuilt for this selector-only pin update. The browser visibility/reconnect
+instrumentation test compiled but was not run: no device was connected. Actual
+Ys playback, private reimport of an old bare-BIN entry, browser recovery and
+background Binder traffic still require device acceptance. Historical SFTP
+hostname-resolution failures are a separate reported condition; these tests do
+not establish that the user's server was reachable. User reports remain untracked.
