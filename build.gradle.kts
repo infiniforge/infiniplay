@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "0.5.7"
+        versionCode = 29
+        versionName = "0.5.8"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -127,6 +127,7 @@ val buildStandaloneCores by
     tasks.registering(Exec::class) {
         inputs.files(
             "scripts/build-standalone-cores.py",
+            "scripts/source-view.py",
             "third-party.lock.json",
             "src/main/cpp/standalone-overrides.cmake",
             "src/main/cpp/termux-compat/syslog.h",

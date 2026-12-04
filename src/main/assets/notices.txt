@@ -1,4 +1,4 @@
-InfiniPlay 0.5.7
+InfiniPlay 0.5.8
 Copyright 2026 InfiniForge contributors
 App code: GPL-3.0-or-later. Emulator plugins retain their respective licenses.
 Source: https://github.com/infiniforge/infiniplay
@@ -60,7 +60,7 @@ dependencies.lock.json
   "repositories": {
     "libinfiniselect": {
       "url": "https://github.com/infiniforge/libinfiniselect.git",
-      "commit": "0418addd1fc5a8dcb39071ba9697ac989a8b010e"
+      "commit": "44b2ac9e9e12628615e37c78f9c7c34aa3c9b8ca"
     },
     "libinfinistream": {
       "url": "https://github.com/infiniforge/libinfinistream.git",
@@ -88,7 +88,7 @@ dependencies.lock.json
     },
     "libinfinibug": {
       "url": "https://github.com/infiniforge/libinfinibug.git",
-      "commit": "fddca6b5cb31ed4456d05efecfa5643724f8b770"
+      "commit": "b2c0b238eed5792951f4f59ba794ba94d16612ff"
     }
   }
 }

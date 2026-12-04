@@ -96,3 +96,27 @@ Vault Android remains debug-only to serve generated archive fixtures through a
 test provider. This fixture storage owner is not an application fallback. No
 vendor changes are needed. Folder 0.1.15+ accepts ordinary selected archive file
 URIs in the directory relay.
+
+## Missing tracked Citra build inputs
+
+Some working trees are missing tracked `dist/` files or nested dependencies’
+`build/` directories. These names also contain upstream source inputs, including
+Citra’s compatibility-list resource, installer CMake file and Zstandard CMake
+project. They must not be treated as disposable app output.
+
+`scripts/source-view.py` creates an app-owned complete source view at
+`build/native-source/citra-complete`. Present files remain live links to their
+checkout. Missing tracked files are read from the owning initialized repository’s
+HEAD blobs, including nested submodules, without restoring or editing the vendor
+working tree or changing its index/revision. The existing Citra hook/Bionic
+adaptations then use that view. Changed pins/missing-file sets refresh the view;
+unchanged views retain timestamps. Staged additions with no pinned blob fail
+explicitly instead of inventing replacement content. The manifest alongside the
+view records the source revision and restored blob IDs.
+
+Run `python3 scripts/test-source-view.py` for nested recovery, executable/symlink
+modes, live edits, stable reuse, corrupt generated metadata and source-path guards.
+Run `python3 scripts/build-standalone-cores.py --configure-only` to validate both
+upstream CMake configurations without a lengthy native compile. The regular
+`./build.sh` still compiles and checks native outputs normally; no task exclusions
+or changes to third-party source are required for this recovery.

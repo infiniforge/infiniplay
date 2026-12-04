@@ -2,6 +2,10 @@
 """Build large upstream CMake projects in isolated caches, without editing their sources."""
 from pathlib import Path
 import argparse, os, shutil, subprocess
+from importlib import util
+view_spec = util.spec_from_file_location("source_view", Path(__file__).with_name("source-view.py"))
+view_module = util.module_from_spec(view_spec)
+view_spec.loader.exec_module(view_module)
 try:
     import fcntl
 except ImportError:
@@ -61,13 +65,15 @@ for name, options in configs.items():
     if name == 'citra':
         # This upstream CMake assumes .git is a directory and installs a developer hook.
         # Use a source view with only that hook block removed; never modify the gitlink.
+        complete = view_module.source_view(source, ROOT/'build/native-source/citra-complete')
         view = ROOT/'build/native-source/citra'
         view.mkdir(parents=True, exist_ok=True)
-        for child in source.iterdir():
+        for child in complete.iterdir():
             if child.name in ('.git', 'CMakeLists.txt'): continue
             target = view/child.name
+            if target.is_symlink() and os.readlink(target) != str(child): target.unlink()
             if not target.exists(): target.symlink_to(child, target_is_directory=child.is_dir())
-        cmake = (source/'CMakeLists.txt').read_text()
+        cmake = (complete/'CMakeLists.txt').read_text()
         start = cmake.index('if(NOT EXISTS ${PROJECT_SOURCE_DIR}/.git/hooks/pre-commit)')
         end = cmake.index('endif()', start)+len('endif()')
         patched = cmake[:start]+cmake[end:]
@@ -78,7 +84,7 @@ for name, options in configs.items():
         reference = 'gitdir: '+gitdir+'\n'
         if not git_file.exists() or git_file.read_text()!=reference: git_file.write_text(reference)
         # Bionic also exposes GNU strerror_r when _GNU_SOURCE is enabled.
-        error_source = (source/'src/common/error.cpp').read_text()
+        error_source = (complete/'src/common/error.cpp').read_text()
         needle = '#if defined(__GLIBC__) &&'
         assert error_source.count(needle)==1, 'Pinned Citra error adapter changed'
         error_source = error_source.replace(needle, '#if (defined(__GLIBC__) || defined(__BIONIC__)) &&')

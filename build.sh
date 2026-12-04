@@ -3,6 +3,7 @@ set -eu
 cd -- "$(dirname -- "$0")"
 python3 scripts/update-submodules.py
 python3 scripts/check-pins.py
+python3 scripts/test-source-view.py
 python3 scripts/build-notices.py
 PLAY_SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 if [ -z "$PLAY_SDK" ]; then

@@ -54,7 +54,7 @@ PPSSPP and Citra are built with their own supported CMake projects in separate
 caches to avoid their target names/options colliding with each other or the
 native host. Both Termux and desktop NDK builds stage the two resulting libraries
 through the app's generated JNI source set. Optional desktop frontends, web
-services, tests and LTO are disabled for Citra. Its generated source view removes
+services, tests and LTO are disabled for Citra. Its complete source view supplies missing tracked build inputs from pinned Git blobs in app-owned output, including nested dependency CMake files; present source stays linked and vendor working trees remain untouched. The existing generated source view removes
 a developer-hook installer that assumes `.git` is a directory; pinned files are
 unchanged. A generated copy of its error formatter handles Bionic's GNU `strerror_r` signature correctly. Termux uses pinned AOSP NDK CPU-feature compatibility sources and a
 small include adapter so LibreSSL can supply its reentrant syslog implementation

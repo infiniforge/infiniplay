@@ -391,3 +391,37 @@ build commands remain unchanged.
 Interactive directory grants, first-selection return from the emulator process,
 screenshot contents, notes, attachment exclusion and actual exported files still
 need device acceptance. No real GitHub issue or report was submitted.
+
+## Standalone-core source completeness
+
+The 2026-12-03 configure failure was reproduced with missing Citra
+`dist/compatibility_list/compatibility_list.qrc`, `dist/installer` and nested
+Zstandard `build/cmake` inputs. The app-owned source view supplied 488 missing
+pinned files across initialized repositories, while leaving their deletions and
+local source edits untouched. Both PSP and Citra CMake configurations then passed.
+Three synthetic Git-repository regression checks passed, including nested source
+recovery, live edits, stable timestamps, file modes, staged-work preservation and
+symlink source-boundary protection. The repaired standalone native build completed.
+
+The regular wrapper then passed without any task exclusions:
+
+```sh
+./build.sh --max-workers=1 --console=plain --no-daemon -Pkotlin.compiler.execution.strategy=in-process
+```
+
+This ran the standalone-core task, JVM checks (including 95 Play-core and 30
+selector tests), all generated native probes, and APK verification. PSP and Citra
+each ran an original generated program for 120 GLES frames with state round-trip
+and source-preservation checks. Existing valid native outputs were reused where
+Gradle/CMake found them up to date. The final APK has 25 compiled-in cores and
+verified ARM64/16 KiB native packaging. Third-party working trees were not edited.
+
+## Writable debug destinations (0.5.8)
+
+The pinned selector now preserves writable requests across its gateway decoder;
+the reporter delegates result/grant validation to InfiniSelect on a worker.
+Folder remains preferred, with the library-owned fallback only when it is absent.
+Version 0.5.8/code 29 was built by the complete wrapper above. Shared reporter
+sample debug/release builds and package checks passed. Device directory selection,
+persistent export and screenshot acceptance remain outstanding.
+
