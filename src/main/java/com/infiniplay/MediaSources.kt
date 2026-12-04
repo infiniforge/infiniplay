@@ -13,7 +13,7 @@ import io.github.gretchycat.infiniselect.*
 import java.io.*
 
 /** Owns InfiniSelect access handles for one import/probe. Container storage stays in Folder. */
-internal class MediaSources(private val context: Context, item: SelectionItem) : Closeable {
+internal class MediaSources(private val context: Context, item: SelectionItem, private val allowEstimatedDisc:Boolean=false) : Closeable {
     interface Node : Closeable {
         override fun close() {}
         val name: String
@@ -28,9 +28,13 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
     init { PlayDiagnostics.event("source.resolve.done", "name=${item.name}") }
     private val root = Direct(source)
     private var container: Container? = null
+    var estimatedDisc=false;private set
+    class EstimatedDisc(val tracks:List<String>):IOException("Numbered ISO/MP3 set needs layout confirmation")
     fun entry(system:Console?=null): Node {
         val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry() else root
-        if(system==null || !MediaSystem.needsDiscManifest(system,selected.name))return selected
+        val loose=NumberedDisc.firstIso(selected.name) && (system in CdLoading.systems || allowEstimatedDisc)
+        val required=system!=null && MediaSystem.needsDiscManifest(system,selected.name)
+        if(!required && !loose)return selected
         val stem=selected.name.substringAfterLast('/').substringBeforeLast('.')
         var missing:FileNotFoundException?=null
         for(extension in listOf("cue","CUE","toc","TOC","ccd","CCD")) {
@@ -55,7 +59,51 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             } catch(error:FileNotFoundException) {missing=error}
               finally {descriptor?.close()}
         }
+        if(loose) {
+            val names=container?.siblings(selected.name) ?: siblingNames(selected)
+            val existing=names.firstOrNull {candidate ->
+                listOf("cue","toc","ccd").any {candidate.substringAfterLast('/').equals("$stem.$it",true)}
+            }
+            if(existing!=null)return selected.relative(existing.substringAfterLast('/'))
+            val plan=NumberedDisc.propose(names,selected.name)
+            if(plan!=null) {
+                if(!allowEstimatedDisc)throw EstimatedDisc(plan.files())
+                estimatedDisc=true
+                PlayDiagnostics.event("disc.estimated","tracks=${plan.files().size} pregap_frames=150; original indices unavailable")
+                val bytes=plan.cue().toByteArray(Charsets.UTF_8)
+                return object:Node {
+                    override val name=selected.name+ESTIMATED_SUFFIX
+                    override val size=bytes.size.toLong()
+                    override fun device():BlockDevice?=null
+                    override fun open():InputStream=ByteArrayInputStream(bytes)
+                    override fun relative(reference:String)=selected.relative(reference)
+                }
+            }
+        }
+        if(!required)return selected
         throw IOException("Select the CUE/TOC/CCD descriptor for " + selected.name + "; a raw track does not describe its CD layout. " + missing?.message.orEmpty(),missing)
+    }
+    private fun siblingNames(selected:Node):List<String> {
+        if(!FolderStorage.available(context))return emptyList()
+        val parent=InfiniSelect.resolveRelativeLocationText(context,source.authoritativeUri.toString(),".")
+            ?: throw IOException("Cannot resolve disc directory through InfiniSelect")
+        val deadline=SystemClock.elapsedRealtime()+120000
+        var listing:FolderStorage.Listing
+        do {
+            if(Thread.currentThread().isInterrupted)throw InterruptedIOException("Import cancelled")
+            listing=FolderStorage.list(context,Uri.parse(parent))
+            if(listing.loading) {
+                require(SystemClock.elapsedRealtime()<deadline) {listing.notice ?: "Disc directory listing timed out"}
+                Thread.sleep(100)
+            }
+        }while(listing.loading)
+        require(listing.entries.any {it.name.equals(selected.name.substringAfterLast('/'),true)}) {
+            listing.notice ?: "Selected ISO is not present in the directory returned by InfiniSelect"
+        }
+        return listing.entries.filter {!it.symbolicLink && (!it.directory || it.fileUri!=null)}.map {
+            require('/' !in it.name && '\\' !in it.name) {"Unsafe disc companion name"}
+            MediaManifest.path(it.name)
+        }
     }
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
     private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
@@ -142,6 +190,10 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
             }
             visit(source.authoritativeUri, "", 0)
         }
+        fun siblings(path:String):List<String> {
+            val prefix=path.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}
+            return entries.keys.filter {it.startsWith(prefix) && '/' !in it.removePrefix(prefix)}
+        }
         fun entry(): Node {
             val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
@@ -187,6 +239,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem) :
         handles.asReversed().forEach { runCatching { it.close() } }
     }
     companion object {
+        const val ESTIMATED_SUFFIX=".play-iso-mp3.cue"
         fun isArchive(name: String)=ArchiveFormats.isArchive(name) && !ArchiveFormats.isDiscImage(name) && !ArchiveFormats.isPlaylist(name)
         fun copyBounded(source: Node,target: File,limit: Long): Long {
             require(source.size==null || source.size!!<=limit) {"File exceeds the import limit"}

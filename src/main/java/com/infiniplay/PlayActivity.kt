@@ -316,6 +316,7 @@ class PlayActivity : Activity() {
         selected: com.infiniplay.core.Console,
         favorite: Boolean?,
         play: Boolean,
+        allowEstimatedDisc:Boolean=false,
     ) {
         work(
             {
@@ -325,9 +326,9 @@ class PlayActivity : Activity() {
                 }
                 val importer=MediaImport(this)
                 val game=when {
-                    known==null -> importer.game(item,selected).also {store.addGame(it)}
+                    known==null -> importer.game(item,selected,allowEstimatedDisc).also {store.addGame(it)}
                     importer.needsPreparation(known) ->
-                        importer.refresh(item,known,store)
+                        importer.refresh(item,known,store,allowEstimatedDisc)
                     else -> known
                 }
                 collections.directory("favorites", game.system)
@@ -337,6 +338,17 @@ class PlayActivity : Activity() {
                 game
             },
             label = "Preparing ${item.name}…",
+            onFailure = { error ->
+                if(error is MediaSources.EstimatedDisc) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Numbered ISO/MP3 disc")
+                        .setMessage("Found ${error.tracks.size} numbered tracks without a disc descriptor. Create an estimated layout with two-second gaps before audio tracks? Original track indices and gaps are unavailable, so timing may differ.\n\n"+error.tracks.take(8).joinToString("\n")+if(error.tracks.size>8)"\n…" else "")
+                        .setPositiveButton("Use estimated layout") { _, _ -> finishOpening(item,selected,favorite,play,true) }
+                        .setNegativeButton("Cancel") { _, _ -> cancelOpening() }
+                        .setOnCancelListener { cancelOpening() }.show()
+                    true
+                } else false
+            },
         ) { game ->
             system = game.system
             coreId = store.preferredCore(system)
@@ -846,7 +858,7 @@ class PlayActivity : Activity() {
         }
     }
 
-    private fun <T> work(action: () -> T, label: String = "Loading…", done: (T) -> Unit) {
+    private fun <T> work(action: () -> T, label: String = "Loading…", onFailure:((Exception)->Boolean)?=null, done: (T) -> Unit) {
         PlayDiagnostics.event("operation.begin",label)
         progress.beginWork()
         loadingLabel = label
@@ -858,11 +870,13 @@ class PlayActivity : Activity() {
                     try {
                         result.getOrThrow().let(done)
                     } catch (error: Exception) {
+                        if(onFailure?.invoke(error)!=true) {
                         pendingGame = null
                         restorePendingLaunch = false
                         progress.release()
                         PlayDiagnostics.failure("operation.failed",error)
                         message("Unable to import", error.message ?: error.javaClass.simpleName)
+                        }
                     } finally {
                         PlayDiagnostics.event("operation.end",label)
                         progress.finishWork()

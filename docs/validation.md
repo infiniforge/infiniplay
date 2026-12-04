@@ -514,3 +514,26 @@ Region prompt presentation, firmware picking/resuming/canceling across activity
 recreation, and retail games still need device acceptance. CHD/PBP and unreadable
 or conflicting headers use the documented per-game manual region fallback;
 these tests do not establish automatic region detection for those formats.
+
+## Numbered ISO/MP3 proposals (0.5.12)
+
+On 2026-12-04 the full normal build wrapper passed with no exclusions, followed
+by `python3 scripts/test-media-import-runtime.py`. Focused results: 113 Play-core,
+35 selector and 23 Vault disc-core tests passed. Numbered-disc tests cover numeric
+ordering, matching prefixes with different descriptive suffixes, same-directory
+scope, gap/duplicate/second-data rejection and explicit estimated-CUE metadata.
+
+The built APK's Android ART probe imported a generated descriptor-free ISO/MP3
+ZIP through InfiniSelect. Without consent the importer returned its typed
+proposal; with consent it produced a three-track estimated CUE. After removing
+only the generated private audio copies, the actual background loader reopened
+the synthetic source entry and materialized both tracks with byte-exact MP3
+preservation. CD audio session preparation passed. Existing region, archive,
+99-track, pending-audio, cancellation/resume and source-hash checks also passed.
+Native core probes and 25-core ARM64/16 KiB APK verification passed. The APK is
+0.5.12/code 33.
+
+No retail media was used in fixtures. Actual games, direct remote-directory
+listing, prompt presentation/cancel/recreation and the guessed two-second gaps
+still need device acceptance. The implementation cannot reconstruct missing
+original index/gap information; the app explicitly labels and confirms estimates.

@@ -113,3 +113,10 @@ result drives per-launch Sega CD core selection, Saturn's public region option
 and regional firmware requirements in both the launcher and emulator process.
 Unknown regions use a per-game choice in PlayStore, without changing global core
 preferences. See [media regions](media-regions.md).
+
+`NumberedDisc` is a portable media-selection proposal for ISO track 01 and
+consecutive matching MP3s. MediaSources exposes its confirmed synthetic CUE
+through the existing Node contract. A typed proposal interrupts import before
+payload copying; the launcher requests explicit consent and retries through the
+same import/refresh path. CdLoading reopens that synthetic entry through
+InfiniSelect when background tracks need materialization.

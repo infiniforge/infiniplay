@@ -62,6 +62,27 @@ object MediaImportSmoke {
    check(!File(context.filesDir,"games/${nrgGame.id}/${nrg.name}").exists()) {"Seekable NRG was unnecessarily staged"}
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
+   val numberedArchive=File(work,"numbered.zip")
+   check(runCatching {importer.game(item(numberedArchive),Console.SEGACD)}.exceptionOrNull() is MediaSources.EstimatedDisc)
+   val numberedGame=importer.game(item(numberedArchive),Console.SEGACD,true)
+   val numberedEntry=File(context.filesDir,"games/${numberedGame.file}")
+   check(numberedEntry.readText().contains("TRACK 03 AUDIO") && numberedEntry.readText().contains("PREGAP 00:02:00"))
+   val numberedLoading=CdLoading.load(context,numberedEntry)!!
+   check(numberedLoading.tracks.size==2)
+   check(File(numberedEntry.parentFile,"Track 01.iso").isFile)
+   // The stream-only fixture stages audio during metadata probing. Remove only
+   // these private copies to exercise actual background rematerialization too.
+   numberedLoading.tracks.forEach { check(numberedLoading.file(it).delete()) }
+   numberedLoading.attach(context).start()
+   val until=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
+   while(numberedLoading.tracks.any {!numberedLoading.file(it).isFile} && System.nanoTime()<until)Thread.sleep(20)
+   check(numberedLoading.tracks.all {numberedLoading.file(it).isFile})
+   numberedLoading.close()
+   for(track in numberedLoading.tracks)check(numberedLoading.file(track).readBytes().contentEquals(File(work,"numbered/${track.path}").readBytes()))
+   CdAudioSession.prepare(context,numberedEntry,allowVorbis=true,rawPcm=false).use {session ->
+    check(session.entry.readText().contains("TRACK 03 AUDIO"))
+   }
+   evidence.appendText("PASS numbered ISO/MP3: explicit consent, estimated CUE, data-first launch, background audio and byte-exact MP3 originals\n")
    val cloneArchive=File(work,"clonecd.7z")
    val cloneGame=importer.game(item(cloneArchive),Console.SEGACD)
    val cloneEntry=File(context.filesDir,"games/"+cloneGame.file)

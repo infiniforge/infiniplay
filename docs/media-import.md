@@ -221,3 +221,35 @@ same preparation path while preserving game IDs, saves and authoritative sources
 Since 0.5.11, [media-region detection](media-regions.md) selects the matching
 regional profile and missing-BIOS prompt. The supplied Ecco image has a European
 security header, so it selects CD Europe even if the preferred profile is USA.
+
+## Numbered ISO/MP3 sets without descriptors (0.5.12)
+
+For CD systems, a selected ISO numbered track 01 can propose a private CUE when
+its directory contains matching consecutively numbered MP3s (02–99). The same
+filename prefix identifies the set; descriptive suffixes may differ. Files stay
+in their own directory; missing/duplicate tracks or a second ISO track are errors.
+An existing CUE/TOC/CCD takes precedence, including case-insensitive descriptor
+names returned by the storage owner. No ordering is inferred from unnumbered
+music or arbitrary directory order.
+
+Before payload import, Play asks whether to use an **estimated layout**. It
+explicitly assumes two-second pregaps before audio tracks and INDEX 01 at each
+file's start. Audio durations come from the existing Sound inspection path.
+Filenames cannot recover original INDEX 00/01 boundaries, extra indices, gap
+lengths or MP3 encoder loss; the result is not a lossless reconstruction. Select
+the original CUE when available. Cancel preserves sources and the previous import.
+
+Only private CUE metadata is generated; nothing is written beside the selected
+media. Track 01 must be a cooked 2048-byte-sector ISO. Original MP3s use the
+existing shared CD-audio/native-or-positional-PCM path, not a new transcoder.
+Data starts first; independent audio follows the existing background plan and
+track-loading notice. Later launches reuse the confirmed import. Legacy cached
+numbered ISO entries get one preparation pass while retaining game IDs/saves.
+
+Archive members are listed and resolved through InfiniSelect. Direct ISO
+companions are discovered by asking InfiniSelect for the containing location,
+then using its Folder directory-listing API; Play constructs no provider/archive
+URIs and implements no public-file backend. Folder absence or a provider without
+directory browsing cannot discover an implicit set; use a real CUE with granted
+sibling access in that case. Installed-Folder listing failures remain visible.
+Region detection and firmware prompts then inspect the resulting private CUE.

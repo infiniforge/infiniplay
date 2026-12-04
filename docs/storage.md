@@ -55,3 +55,7 @@ staging rules; Vault supplies the metadata adapter described in [media import](m
 [Media-region detection](media-regions.md) selects the matching Sega CD profile,
 Saturn area and regional PlayStation BIOS requirement before launch. Unknown
 headers use a remembered per-game choice; source access stays in InfiniSelect.
+
+Confirmed [numbered ISO/MP3 sets](media-import.md#numbered-isomp3-sets-without-descriptors-0512)
+write estimated CUE metadata only inside private imports. Directory discovery
+uses InfiniSelect's relative-location and Folder listing APIs.

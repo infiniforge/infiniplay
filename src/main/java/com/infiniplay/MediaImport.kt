@@ -68,12 +68,12 @@ class MediaImport(private val context: Context) {
         val file=File(context.filesDir,"games/${previous.file}")
         val root=File(context.filesDir,"games/${previous.id}")
         if(CdLoading.load(context,file)!=null)return false
-        return MediaSystem.needsDiscManifest(previous.system,file.name) || file.extension.equals("toc",true) || file.extension.equals("ccd",true) || file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
+        return (previous.system in CdLoading.systems && NumberedDisc.firstIso(file.name) && !File(root,".numbered-disc-v1").isFile) || MediaSystem.needsDiscManifest(previous.system,file.name) || file.extension.equals("toc",true) || file.extension.equals("ccd",true) || file.extension.equals("nrg",true) || MediaSources.isArchive(file.name) ||
             (file.extension.lowercase() in setOf("cue","m3u") && (!File(root,".media-import-v4").isFile || !previous.file.contains("/.play-cd-")))
     }
 
     /** Replace cached imports without changing IDs, settings, URI identity or saves. */
-    fun refresh(item: SelectionItem, previous: PlayStore.Game, store: PlayStore): PlayStore.Game {
+    fun refresh(item: SelectionItem, previous: PlayStore.Game, store: PlayStore,allowEstimatedDisc:Boolean=false): PlayStore.Game {
         val existingRoot=File(context.filesDir,"games/${previous.id}")
         val existing=File(context.filesDir,"games/${previous.file}")
         val oldMarkers=existingRoot.walkTopDown().maxDepth(2).any {it.name==".media-import-v2"}
@@ -85,7 +85,7 @@ class MediaImport(private val context: Context) {
             PlayDiagnostics.event("import.cached.cd.prepare","entry=${boot.entry()} links=${boot.links()}; encoded originals reused")
             return updated
         }
-        val replacement=game(item,previous.system)
+        val replacement=game(item,previous.system,allowEstimatedDisc)
         val staged=File(context.filesDir,"games/${replacement.id}")
         val root=File(context.filesDir,"games/${previous.id}")
         val destination=File(root,"media-import-${replacement.id}")
@@ -93,6 +93,7 @@ class MediaImport(private val context: Context) {
             java.nio.file.Files.move(staged.toPath(),destination.toPath())
             val updated=previous.copy(file="${previous.id}/${destination.name}/${replacement.file.substringAfter('/')}")
             File(root,".media-import-v4").writeText("4\n")
+            File(root,".numbered-disc-v1").writeText("1\n")
             store.addGame(updated)
             PlayDiagnostics.snapshot("import",mapOf("directory" to previous.id,"entry" to updated.file,"stage" to "cached","system" to previous.system.name))
             return updated
@@ -101,7 +102,7 @@ class MediaImport(private val context: Context) {
         }
     }
 
-    fun game(item: SelectionItem, system: Console): PlayStore.Game {
+    fun game(item: SelectionItem, system: Console,allowEstimatedDisc:Boolean=false): PlayStore.Game {
         val id=UUID.randomUUID().toString()
         val directory=File(context.filesDir,"games/$id").apply {mkdirs()}
         PlayDiagnostics.snapshot("import",mapOf("directory" to id,"name" to item.name,"system" to system.name,"source" to PlayDiagnostics.source(item.authoritativeUri),"stage" to "starting"))
@@ -114,7 +115,7 @@ class MediaImport(private val context: Context) {
         val pendingTracks=mutableListOf<CdLoading.Track>()
         fun claim(n: Int=1) {count+=n;require(count<=MediaManifest.MAX_FILES) {"Too many media files"}}
         try {
-            return MediaSources(context,item).use { media ->
+            return MediaSources(context,item,allowEstimatedDisc).use { media ->
                 val first=media.entry(system)
                 fun visit(relative: String, src: MediaSources.Node, depth: Int, audio:Triple<Int,Boolean,Boolean>?=null): String {
                     try {
@@ -156,6 +157,7 @@ class MediaImport(private val context: Context) {
                             return replacements.getValue(safe)
                         }
                         bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes))
+                        if(media.estimatedDisc && target.extension.equals("iso",true))require(target.length()%2048==0L) {"Estimated ISO track must use 2048-byte sectors"}
                         if(target.extension.lowercase() in setOf("cue","toc","ccd","m3u")) {
                             require(target.length()<=1024*1024) {"Manifest is too large"}
                             var text=target.readText()
@@ -216,8 +218,9 @@ class MediaImport(private val context: Context) {
                     imported
                 }
                 File(directory,".media-import-v4").writeText("4\n")
+                File(directory,".numbered-disc-v1").writeText("1\n")
                 PlayDiagnostics.snapshot("import",mapOf("directory" to id,"entry" to entry,"stage" to if(pendingTracks.isEmpty())"ready" else "data-ready","system" to system.name,"queued_tracks" to pendingTracks.size))
-                PlayStore.Game(id,first.name.substringAfterLast('/').substringBeforeLast('.'),MediaSystem.fromFilename(first.name,system),"$id/$entry",media.source.authoritativeUri.toString())
+                PlayStore.Game(id,first.name.removeSuffix(MediaSources.ESTIMATED_SUFFIX).substringAfterLast('/').substringBeforeLast('.'),MediaSystem.fromFilename(first.name,system),"$id/$entry",media.source.authoritativeUri.toString())
             }
         } catch(error:Exception) {
             PlayDiagnostics.failure("import.failed",error)

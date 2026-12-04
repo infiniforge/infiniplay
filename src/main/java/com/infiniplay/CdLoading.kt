@@ -39,7 +39,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
     lock.lockInterruptibly();held=true
     if(cancelled.get())return@Thread
     if(tracks.all {file(it).isFile && file(it).length()==it.encodedBytes}) {tracks.forEach(onReady);return@Thread}
-    MediaSources(context!!,item).use {source ->
+    MediaSources(context!!,item,selected.endsWith(MediaSources.ESTIMATED_SUFFIX)).use {source ->
      val first=source.entry()
      require(first.name==selected) {"The archive's selected disc changed since import"}
      val prefix=selected.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}

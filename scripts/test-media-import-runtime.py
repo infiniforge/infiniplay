@@ -36,6 +36,13 @@ for ext in ['wav','mp3','flac','aiff','ogg','opus','m4a','aac','wma','wv','nativ
  cue=audio/(ext+'.cue');cue.write_text(f'FILE "{target.name}" WAVE\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n')
  with zipfile.ZipFile(audio_archives/(cue.name+'.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
   z.write(cue,cue.name);z.write(target,target.name)
+# Descriptor-free, numbered ISO/MP3 set, delivered by the same storage owner.
+loose=work/'numbered';loose.mkdir()
+iso=bytearray(2048*300);iso[:14]=b'SEGADISCSYSTEM';iso[0x20b]=0x64
+(loose/'Track 01.iso').write_bytes(iso)
+for n in [2,3]:shutil.copyfile(audio/'track-mp3.mp3',loose/f'Track {n:02d}.mp3')
+with zipfile.ZipFile(work/'numbered.zip','w',compression=zipfile.ZIP_DEFLATED)as z:
+ for f in sorted(loose.iterdir()):z.write(f,f.name)
 # Generated CloneCD set: a raw data track and audio track with a stored pregap.
 clone=work/'clonecd';clone.mkdir()
 stem='Disc [EU] '+('long-name-'*12)
@@ -82,7 +89,7 @@ subprocess.run(['clang++','-shared','-fPIC','-std=c++17',str(ROOT/'scripts/cd-au
  '-I'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretro/libretro-common/include'),
  '-I'+str(Path(os.environ['PREFIX'])/'include'),'-L'+str(native),'-llibretrodroid','-ldl','-o',str(probe)],check=True)
 subprocess.run(['patchelf','--remove-rpath',str(probe)],check=True);probe.chmod(0o444)
-sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in [*archives.iterdir(),*audio.iterdir(),*audio_archives.iterdir(),*clone.iterdir(),clone_archive,work/'original.nrg']}
+sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in [*archives.iterdir(),*audio.iterdir(),*audio_archives.iterdir(),*clone.iterdir(),clone_archive,*loose.iterdir(),work/'numbered.zip',work/'original.nrg']}
 env=os.environ.copy();env['CLASSPATH']=str(apk)
 # Termux's preload alters ART startup; the native paths come only from the checked APK.
 env.pop('LD_PRELOAD',None);env.pop('LD_LIBRARY_PATH',None)
