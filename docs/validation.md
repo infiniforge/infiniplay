@@ -424,4 +424,3 @@ Folder remains preferred, with the library-owned fallback only when it is absent
 Version 0.5.8/code 29 was built by the complete wrapper above. Shared reporter
 sample debug/release builds and package checks passed. Device directory selection,
 persistent export and screenshot acceptance remain outstanding.
-
