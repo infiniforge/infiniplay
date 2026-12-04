@@ -165,7 +165,7 @@ internal object PlayDiagnostics {
         for(coreId in coreIds.take(3))runCatching {
             val core=CoreCatalog.get(coreId);line("\n=== Firmware ${core.id()} ===")
             val root=File(context.filesDir,"firmware/$coreId")
-            for(required in Firmware.requirements(coreId)) {
+            for(required in Firmware.available(coreId)) {
                 val file=File(root,required.name())
                 line("${required.name()} present=${file.isFile} bytes=${file.length()} expected=${required.sizes()}")
                 runCatching {Firmware.validateFile(required,file);line("Validation=pass")}.onFailure {line("Validation=${it.message}")}

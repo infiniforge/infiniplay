@@ -218,5 +218,6 @@ Container diagnostics include a bounded member inventory. Optional same-basename
 CUE/TOC/CCD lookup distinguishes a missing companion from an ambiguous match;
 ambiguous/unsafe names remain errors. Cached Sega CD IMG imports re-enter the
 same preparation path while preserving game IDs, saves and authoritative sources.
-Region profiles remain explicit: use the matching regional core and BIOS. The
-supplied Ecco image has a European security header; its report forced USA mode.
+Since 0.5.11, [media-region detection](media-regions.md) selects the matching
+regional profile and missing-BIOS prompt. The supplied Ecco image has a European
+security header, so it selects CD Europe even if the preferred profile is USA.

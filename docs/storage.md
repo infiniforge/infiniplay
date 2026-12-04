@@ -8,7 +8,7 @@ InfiniSelect hosts the complete Folder browser and delegates collection writes t
 
 Games are staged under `files/games/<UUID>/`, with their source identity stored in `games.json`. A manifest imports every referenced sibling recursively (M3U → CUE → BIN/WAV); order and relative subdirectories are retained. Absolute/network paths, parent traversal, nested M3U files and malformed/empty manifests are rejected. Limits: 512 referenced files, three nesting levels, 1 MiB manifest, 4 GiB individual media and 8 GiB complete set. Import failure removes its staged game directory. `.part` files never become catalog entries. Files needing siblings must be selected from a provider/directory granting access to those files; use InfiniFolder when SAF only grants one file. Import never writes back to selected sources.
 
-FDS content selects FCEUmm/FDS and requires `firmware/fceumm_fds/disksys.rom` (8,192 bytes). gpSP requires `gba_bios.bin` (16,384). Legacy melonDS requires `bios7.bin` (16,384), `bios9.bin` (4,096), `firmware.bin` (131,072/262,144/524,288). PCSX-ReARMed uses a required selected 512 KiB BIOS stored as `scph5501.bin` rather than relying on HLE fallback. The first bundle also declares the [Lynx/CD/Neo Geo firmware requirements](systems.md). Neo Geo BIOS archives must contain the required files for the chosen USA AES/MVS profile. Other profiles declare no mandatory firmware; additional core/game requirements remain core-specific. Byte-size checks catch empty/truncated files; they do not authenticate firmware. The user supplies these files; no console BIOS is included.
+FDS content selects FCEUmm/FDS and requires `firmware/fceumm_fds/disksys.rom` (8,192 bytes). gpSP requires `gba_bios.bin` (16,384). Legacy melonDS requires `bios7.bin` (16,384), `bios9.bin` (4,096), `firmware.bin` (131,072/262,144/524,288). PCSX-ReARMed requires a selected 512 KiB regional BIOS (`scph5500.bin`, `scph5501.bin` or `scph5502.bin`) rather than relying on HLE fallback. The first bundle also declares the [Lynx/CD/Neo Geo firmware requirements](systems.md). Neo Geo BIOS archives must contain the required files for the chosen USA AES/MVS profile. Other profiles declare no mandatory firmware; additional core/game requirements remain core-specific. Byte-size checks catch empty/truncated files; they do not authenticate firmware. The user supplies these files; no console BIOS is included.
 
 Every required missing/wrong-size file is prompted at launch, selected through InfiniSelect and validated as a candidate before replacing its canonical copy. The pending game is launched only after all requirements pass; cancelling aborts that launch.
 
@@ -51,3 +51,7 @@ storage backend owns them. See [compatibility and limits](media-import.md#gatewa
 
 CloneCD CCD/IMG/SUB companions follow the same InfiniSelect reads and private
 staging rules; Vault supplies the metadata adapter described in [media import](media-import.md#clonecd-ccdimgsub-sets-0510).
+
+[Media-region detection](media-regions.md) selects the matching Sega CD profile,
+Saturn area and regional PlayStation BIOS requirement before launch. Unknown
+headers use a remembered per-game choice; source access stays in InfiniSelect.

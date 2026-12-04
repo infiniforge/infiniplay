@@ -131,3 +131,8 @@ The supplied SUB also contains irregular Q records and nonzero R-W data.
 source files remain unchanged. Manual metadata inspection used the supplied
 CCD/SUB plus a generated sparse header-only image, without executing a retail
 game or adding game payloads to fixtures. Tests use generated sectors and Q data.
+
+Since 0.5.11, `media.region` records detected/selected regions and the detection
+source; the launch snapshot includes the region and detail. Reports enumerate
+all supported regional BIOS filenames. [Media-region detection](media-regions.md)
+now selects CD Europe for this header before requesting missing firmware.

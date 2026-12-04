@@ -49,6 +49,24 @@ public final class Firmware {
       default -> List.of();
     };
   }
+  /** Region-specific launch gate. Setup may still enumerate every supported BIOS. */
+  public static List<Required> requirements(String core, MediaRegion.Region region) {
+    if(region==null)return requirements(core);
+    if(core.equals("beetle_saturn")) {
+      String name=region==MediaRegion.Region.JAPAN || region==MediaRegion.Region.ASIA_NTSC?"sega_101.bin":"mpr-17933.bin";
+      return requirements(core).stream().filter(r->r.name().equals(name)).toList();
+    }
+    if(core.equals("pcsx_rearmed")) {
+      String name=switch(region){case JAPAN->"scph5500.bin";case EUROPE->"scph5502.bin";default->"scph5501.bin";};
+      return List.of(new Required(name,"PlayStation "+region.title+" BIOS",List.of(524288L)));
+    }
+    return requirements(core);
+  }
+  public static List<Required> available(String core) {
+    if(core.equals("pcsx_rearmed"))return List.of(MediaRegion.Region.JAPAN,MediaRegion.Region.USA,MediaRegion.Region.EUROPE).stream()
+        .flatMap(region->requirements(core,region).stream()).toList();
+    return requirements(core);
+  }
   public static void validateFile(Required required, File file) {
     required.validate(file.isFile() ? file.length() : 0);
     List<String> entries = switch (required.name()) {
@@ -70,8 +88,11 @@ public final class Firmware {
       }
   }
   public static List<Required> missing(String core, File directory) {
+    return missing(core,directory,null);
+  }
+  public static List<Required> missing(String core, File directory, MediaRegion.Region region) {
     List<Required> missing = new ArrayList<>();
-    for (Required r : requirements(core)) {
+    for (Required r : requirements(core,region)) {
       File f = new File(directory, r.name);
       try {
         validateFile(r, f);

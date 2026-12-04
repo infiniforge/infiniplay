@@ -67,6 +67,13 @@ object MediaImportSmoke {
    val cloneEntry=File(context.filesDir,"games/"+cloneGame.file)
    check(cloneEntry.extension=="cue" && cloneEntry.readText().contains("TRACK 02 AUDIO"))
    check(cloneEntry.readText().contains("INDEX 00 00:04:00"))
+   val region=com.infiniplay.core.MediaRegion.inspect(Console.SEGACD,File(context.filesDir,"games/${cloneGame.id}"),cloneEntry)
+   check(region.region()==com.infiniplay.core.MediaRegion.Region.EUROPE)
+   check(com.infiniplay.core.MediaRegion.core("segacd_us",region.region())=="segacd_eu")
+   val regionalStore=PlayStore(context)
+   regionalStore.mediaRegion(cloneGame.id,region.region()!!)
+   check(PlayStore(context).mediaRegion(cloneGame.id)==region.region())
+   evidence.appendText("PASS imported media region: European security header, CD Europe profile and per-game choice persistence\n")
    CdAudioSession.prepare(context,cloneEntry,allowVorbis=true,rawPcm=true).use {session ->
     val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
     val image=File(session.entry.parentFile,ref)

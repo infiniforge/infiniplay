@@ -102,6 +102,13 @@ class PlayStore(private val context: Context) {
         update("settings.json") { it.put("core.${system.name}", id) }
     }
 
+    fun mediaRegion(gameId: String): MediaRegion.Region? =
+        runCatching { MediaRegion.Region.valueOf(read("settings.json").optString("mediaRegion.$gameId")) }.getOrNull()
+
+    fun mediaRegion(gameId: String, region: MediaRegion.Region) {
+        update("settings.json") { it.put("mediaRegion.$gameId", region.name) }
+    }
+
     fun corePath(id: String): String? =
         read("cores.json")
             .optString(id)

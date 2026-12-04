@@ -18,7 +18,7 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | PC Engine / TurboGrafx-16 | Beetle PCE Fast | `.pce` | None |
 | PC Engine CD | Beetle PCE Fast | `.cue` + tracks, `.chd`, `.m3u` | `syscard3.pce`, 262,144 bytes (also accepts a 512-byte copier header) |
 | Mega Drive / Genesis | Genesis Plus GX | `.md`, `.gen`, `.smd`, `.bin` | None |
-| Mega-CD / Sega CD | Genesis Plus GX | `.cue` + tracks, `.chd`, `.iso`, `.m3u` | Choose USA/Europe/Japan core entry: `bios_CD_U.bin` / `bios_CD_E.bin` / `bios_CD_J.bin`, 131,072 bytes each; only the selected region is required |
+| Mega-CD / Sega CD | Genesis Plus GX | `.cue` + tracks, `.chd`, `.iso`, `.m3u` | Automatically selects USA/Europe/Japan from media; `bios_CD_U.bin` / `bios_CD_E.bin` / `bios_CD_J.bin`, 131,072 bytes each; only the selected region is required |
 | Sega 32X | PicoDrive | `.32x` | Core's replacement bootstrap; no external BIOS required for this profile |
 | Neo Geo AES / MVS | Geolith | `.neo` cartridges | AES: `aes.zip` containing `neo-epo.bin`, `000-lo.lo`. MVS: `neogeo.zip` containing `sp-u2.sp1`, `000-lo.lo`, `sfix.sfix`, `sm1.sm1`. Initial profiles use USA region |
 | Virtual Boy | Beetle VB | `.vb`, `.vboy` | None |
@@ -28,14 +28,14 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | WonderSwan | Beetle WonderSwan | `.ws` | None |
 | WonderSwan Color | Beetle WonderSwan | `.wsc` | None |
 | Nintendo 64 | Mupen64Plus-Next + GLideN64/HLE RSP | `.z64`, `.n64`, `.v64` | None for ordinary cartridges; 64DD is not exposed |
-| PlayStation | PCSX-ReARMed, ARM64 recompiler/NEON GPU | `.cue` + tracks, `.chd`, `.pbp`, `.m3u`, PS-X `.exe` | `scph5501.bin`, 524,288 bytes; selected via InfiniSelect |
+| PlayStation | PCSX-ReARMed, ARM64 recompiler/NEON GPU | `.cue` + tracks, `.chd`, `.pbp`, `.m3u`, PS-X `.exe` | `scph5500.bin` / `scph5501.bin` / `scph5502.bin`, 524,288 bytes; only the media region is requested via InfiniSelect |
 | PlayStation Portable | PPSSPP, GLES | `.iso`, `.cso`, `.pbp`, homebrew `.elf` | None; pinned replacement fonts and core data ship with Play |
 | Nintendo DS | DeSmuME, software renderer/ARM interpreter | `.nds` | None for the bundled HLE profile; melonDS remains a firmware-requiring manual alternative |
 | Nintendo 3DS | Citra, ARM64 Dynarmic/GLES | decrypted `.3ds`, `.cci`, `.cxi`, homebrew `.3dsx` | None for supported decrypted content; proprietary keys/system archives are not included |
 
 Neo Geo uses the TerraOnion `.neo` format; Geolith does not load MAME-style ZIP game sets. No game conversion or copyrighted game content is distributed. The core also contains Neo Geo CD functionality, but the app does not expose a Neo Geo CD profile in this batch.
 
-Unambiguous filename extensions select their system automatically. Generic `.bin`, `.rom`, `.iso`, `.cue`, `.chd` and `.m3u` files use the system selected before import. SG-1000/Master System/Game Gear force their machine type rather than relying solely on cartridge heuristics. Sega CD entries force the selected region. The 32X profile uses a six-button pad; Mega Drive/Genesis and Sega CD default to the original three-button arrangement. The 5200 profile includes the complete keypad and analog stick. Neo Geo uses the four colored arcade buttons, and Virtual Boy uses two distinct D-pads.
+Unambiguous filename extensions select their system automatically. Generic `.bin`, `.rom`, `.iso`, `.cue`, `.chd` and `.m3u` files use the system selected before import. SG-1000/Master System/Game Gear force their machine type rather than relying solely on cartridge heuristics. Sega CD selects its regional entry from imported media at launch; see [media regions](media-regions.md). The 32X profile uses a six-button pad; Mega Drive/Genesis and Sega CD default to the original three-button arrangement. The 5200 profile includes the complete keypad and analog stick. Neo Geo uses the four colored arcade buttons, and Virtual Boy uses two distinct D-pads.
 
 Virtual Boy defaults to flat red/black output. Tap the rendered game screen to reveal the stereo output slider; see [stereoscopic output](stereo.md) for anaglyph, parallel, cross-eye, Cardboard and tilt modes. The right hardware stick controls the second D-pad.
 
@@ -81,8 +81,8 @@ extensions remain ambiguous and ask for a system once. `.cso` selects PSP;
 | Super-CHIP | JAXE | `.sc8` | None |
 | XO-CHIP | JAXE | `.xo8` | None |
 
-Saturn uses automatic region detection; this first profile requests both BIOS
-files so either region can boot. Selection and staging use InfiniSelect. No
+Saturn uses automatic media-region detection and requests only the matching BIOS
+file; [manual fallback](media-regions.md) handles unreadable headers. Selection and staging use InfiniSelect. No
 proprietary BIOS is shipped. Opera uses its upstream included open-source
 [opera-boot](https://github.com/trapexit/opera-boot) replacement; compatibility
 with real games still needs device confirmation. Jaguar CD remains outside the

@@ -485,3 +485,32 @@ records are retained and counted by the explicit Sega CD preparation policy.
 Retail Ecco playback and device interaction remain unverified. Retest using the
 CD Europe profile and matching European BIOS: the supplied report selected USA.
 No archive, game, BIOS or user diagnostic report is included in the commit.
+
+## Media regions and matching firmware (0.5.11)
+
+The complete normal build wrapper passed on 2026-12-03 with no exclusions:
+
+```sh
+./build.sh --max-workers=1 --console=plain --no-daemon -Pkotlin.compiler.execution.strategy=in-process
+python3 scripts/test-media-import-runtime.py
+```
+
+Focused results: 109 Play-core, 35 selector and 23 Vault disc-core tests passed.
+Ten new region tests cover cooked/raw Sega CD security headers, all Saturn area
+codes and multi-region priority, PlayStation license sectors, audio-first CUEs,
+stored pregaps, Mode 2 subheaders, M3U agreement/conflicts, unreadable formats,
+path boundaries and region-specific firmware gates. A USA PlayStation BIOS file
+alone does not satisfy the Japan/Europe filename requirement. BIOS fixtures are
+generated size-only files, not proprietary firmware or boot-compatibility tests.
+
+The generated solid CloneCD archive passed the Android ART import/VFS probe using
+the APK's actual DEX and native libraries. Its European security header selected
+`segacd_eu` from a USA preference; the per-game fallback choice survived a fresh
+PlayStore read. Existing archive/CD-audio, 99-track, cancellation/resume and source
+hash checks passed. The build's generated native core checks and 25-core APK
+verification also passed. The final APK is 0.5.11/code 32.
+
+Region prompt presentation, firmware picking/resuming/canceling across activity
+recreation, and retail games still need device acceptance. CHD/PBP and unreadable
+or conflicting headers use the documented per-game manual region fallback;
+these tests do not establish automatic region detection for those formats.

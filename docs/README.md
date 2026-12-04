@@ -7,6 +7,7 @@
 - [Architecture, input and rendering](architecture.md)
 - [Browser, launch loading, recents, favorites and incoming files](browser.md)
 - [Storage, firmware and multi-disc imports](storage.md)
+- [Automatic media regions and matching BIOS prompts](media-regions.md)
 - [Validation and remaining device checks](validation.md)
 - [Acknowledgments](acknowledgments.md)
 - [Third-party source and license notices](third-party.md)

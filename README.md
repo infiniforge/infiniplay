@@ -1,6 +1,6 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.10 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.11 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
 - Twenty-five compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
@@ -8,7 +8,7 @@ Standalone Android emulator frontend that runs Libretro cores inside the app. Ve
 - USB/Bluetooth Android HID gamepads and joysticks, up to four player assignments, touch D-pads, sticks and buttons.
 - Portrait and landscape profiles with controller-specific colors and markings. Drag/pinch controls or edit size/position numerically; each console and orientation retains its own layout.
 - Game displays use nearly the full view width in either orientation, preserve aspect ratio and align near the top of the play area. DS/3DS keep their stacked screen proportions, scaled hinge gap and bottom-screen touch mapping; DS defaults to a 64-pixel gap. A compact translucent pause/settings button overlays the play area, while touch controls remain customizable. DS bundles DeSmuME; 3DS bundles Citra and requires OpenGL ES 3.2 and decrypted content.
-- Embedded InfiniSelect browsing, immediate file/View/Share launch, Recents and Favorites links. Missing required firmware interrupts launch and resumes the same game after selection.
+- Embedded InfiniSelect browsing, immediate file/View/Share launch, Recents and Favorites links. Media-region detection selects matching Sega CD, Saturn and PlayStation BIOS requirements. Missing required firmware interrupts launch and resumes the same game after selection; see [media regions](docs/media-regions.md).
 - FDS and multi-CD games share on-screen hardware-themed Eject/Open, Insert and previous/next media controls. No disk menu. Import M3U sets, including their CUE/BIN companions.
 - Per-game/core save memory and a manual save-state slot. N64 offers a per-game Bob deinterlacing toggle for interlaced titles. Source media remains unchanged.
 

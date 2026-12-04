@@ -42,6 +42,7 @@ stem='Disc [EU] '+('long-name-'*12)
 starts=[0,450];controls=[4,0];sectors=750
 image=bytearray(sectors*2352);image[:12]=bytes([0]+[255]*10+[0]);image[15]=1
 image[16:30]=b'SEGADISCSYSTEM'
+image[16+0x20b]=0x64
 (clone/(stem+'.img')).write_bytes(image)
 ccd='[CloneCD]\nVersion=3\n[Disc]\nTocEntries=5\nSessions=1\nDataTracksScrambled=0\nCDTextLength=0\n'
 for i,point,pmin,start,control in [(0,0xa0,1,0,0),(1,0xa1,2,0,0),(2,0xa2,0,sectors,0),(3,1,0,0,4),(4,2,0,450,0)]:

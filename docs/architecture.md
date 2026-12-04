@@ -107,3 +107,9 @@ CloneCD candidate/reference selection stays in Play; parsing and CUE preparation
 use the pinned Vault disc-core API. Original IMG/SUB working copies are retained,
 and the established boot aliases/VFS provide the core paths. Nonrepresentable
 subchannel behavior is explicit in the preparation result and diagnostics.
+
+`MediaRegion` inspects bounded private disc headers on the launch worker. Its
+result drives per-launch Sega CD core selection, Saturn's public region option
+and regional firmware requirements in both the launcher and emulator process.
+Unknown regions use a per-game choice in PlayStore, without changing global core
+preferences. See [media regions](media-regions.md).

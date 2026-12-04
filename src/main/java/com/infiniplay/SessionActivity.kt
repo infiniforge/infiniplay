@@ -137,6 +137,7 @@ class SessionActivity : Activity(), LifecycleOwner {
             StereoVideo.position=tilt.updateAcceleration(event.values[0],event.values[1],event.values[2],event.timestamp,rotation)
         }
     }
+    private var mediaRegion: MediaRegion.Region? = null
     private var frames = 0
     private var cdAudio:CdAudioSession?=null
     private val audioClosing=java.util.concurrent.atomic.AtomicBoolean()
@@ -164,9 +165,10 @@ class SessionActivity : Activity(), LifecycleOwner {
                     finish()
                     return
                 }
+        mediaRegion = runCatching { MediaRegion.Region.valueOf(intent.getStringExtra("region") ?: "") }.getOrNull()
         if (
             core.system() != game.system ||
-                Firmware.missing(core.id(), File(filesDir, "firmware/${core.id()}")).isNotEmpty()
+                Firmware.missing(core.id(), File(filesDir, "firmware/${core.id()}"),mediaRegion).isNotEmpty()
         ) {
             finish()
             return
@@ -236,6 +238,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                         }
                         .getOrNull()
                 val options = CoreSettings.defaults(core.id()).toMutableMap()
+                options.putAll(MediaRegion.options(core.id(),mediaRegion))
                 // Let the actual PlayStation firmware run while background CD audio materializes.
                 if(game.system==Console.PSX && CdActivity.backgroundRemaining>0)options["pcsx_rearmed_show_bios_bootlogo"]="enabled_no_pcsx"
                 if(core.id()=="sms") options[MasterSystemFm.OPTION]=masterSystemFm().value

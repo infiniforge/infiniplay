@@ -20,6 +20,9 @@ class PlayActivity : Activity() {
     private var pendingGame: String? = null
     private var picking = "game"
     private var firmwareName = ""
+    private var regionCheckedGame: String? = null
+    private var pendingRegion: MediaRegion.Region? = null
+    private var regionDetail = ""
     private val progress = LaunchProgress()
     private val busy
         get() = progress.blocked()
@@ -340,6 +343,8 @@ class PlayActivity : Activity() {
             incoming = null
             if (play) {
                 pendingGame = game.id
+                regionCheckedGame = null
+                pendingRegion = null
                 launchPending()
             } else {
                 progress.release()
@@ -456,7 +461,7 @@ class PlayActivity : Activity() {
                                     browse()
                                 }
                             2 -> {
-                                val req = Firmware.requirements(coreId)
+                                val req = Firmware.available(coreId)
                                 message(
                                     "Firmware",
                                     if (req.isEmpty())
@@ -687,7 +692,7 @@ class PlayActivity : Activity() {
                 }
                 else -> {
                     val req =
-                        Firmware.requirements(selectedCore).single { it.name() == expectedName }
+                        Firmware.available(selectedCore).single { it.name() == expectedName }
                     val source =
                         InfiniSelect.requireSelectedSource(
                             this,
@@ -745,6 +750,32 @@ class PlayActivity : Activity() {
                     cancelOpening()
                     return
                 }
+        if (MediaRegion.supported(game.system) && regionCheckedGame != game.id) {
+            work({
+                MediaRegion.inspect(game.system,File(filesDir,"games/${game.id}"),File(filesDir,"games/${game.file}"))
+            },label = "Checking media region…") { detected ->
+                regionCheckedGame = game.id
+                pendingRegion = detected.region() ?: store.mediaRegion(game.id)?.takeIf { it in MediaRegion.choices(game.system) }
+                regionDetail = detected.detail()
+                PlayDiagnostics.event("media.region","game=${game.id} detected=${detected.region()} selected=$pendingRegion detail=$regionDetail")
+                launchPending()
+            }
+            return
+        }
+        if (MediaRegion.supported(game.system) && pendingRegion == null) {
+            val regions = MediaRegion.choices(game.system)
+            AlertDialog.Builder(this)
+                .setTitle("Region not detected: ${game.name}")
+                .setItems(regions.map { it.title }.toTypedArray()) { _, n ->
+                    pendingRegion = regions[n]
+                    store.mediaRegion(game.id,regions[n])
+                    launchPending()
+                }
+                .setNegativeButton("Cancel") { _, _ -> cancelOpening() }
+                .setOnCancelListener { cancelOpening() }.show()
+            return
+        }
+        coreId = MediaRegion.core(coreId,pendingRegion)
         val core = CoreCatalog.get(coreId)
         if (core.system() != game.system) {
             cancelOpening()
@@ -779,9 +810,9 @@ class PlayActivity : Activity() {
             )
             return
         }
-        PlayDiagnostics.snapshot("launch",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to coreId,"entry" to game.file,"directory" to game.id))
+        PlayDiagnostics.snapshot("launch",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to coreId,"region" to (pendingRegion?.name ?: ""),"region_detail" to regionDetail,"entry" to game.file,"directory" to game.id))
         PlayDiagnostics.event("launch.request","game=${game.name} system=${game.system} core=$coreId entry=${game.file}")
-        val missing = Firmware.missing(coreId, File(filesDir, "firmware/$coreId"))
+        val missing = Firmware.missing(coreId, File(filesDir, "firmware/$coreId"),pendingRegion)
         if (missing.isNotEmpty()) {
             PlayDiagnostics.event("firmware.missing","core=$coreId missing=${missing.map {it.name()}}")
             val next = missing.first()
@@ -789,7 +820,8 @@ class PlayActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("${next.name()} required")
                 .setMessage(
-                    "${next.description()} is missing or has the wrong size. Select your firmware file to continue launching ${game.name}."
+                    (pendingRegion?.let { "Media region: ${it.title}.\n\n" } ?: "") +
+                    "${next.description()} is missing or has the wrong size. Select your matching firmware file to continue launching ${game.name}."
                 )
                 .setPositiveButton("Browse") { _, _ ->
                     picking = "firmware"
@@ -808,6 +840,7 @@ class PlayActivity : Activity() {
                 Intent(this, SessionActivity::class.java)
                     .putExtra("game", game.id)
                     .putExtra("core", coreId)
+                    .putExtra("region", pendingRegion?.name)
             )
             pendingGame = null
         }
@@ -845,6 +878,8 @@ class PlayActivity : Activity() {
     private fun cancelOpening() {
         restorePendingLaunch = false
         pendingGame = null
+        regionCheckedGame = null
+        pendingRegion = null
         progress.release()
         refreshLibrary()
         drainIncoming()
