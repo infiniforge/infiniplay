@@ -15,7 +15,7 @@ final class VintageLayouts {
     return c(label, label, PILL, key, 0xff59616c, x, y, .115);
   }
   static List<PadLayout.Control> create(Console s, boolean p) {
-    Set<Console> systems = EnumSet.of(Console.SG1000, Console.MASTERSYSTEM, Console.GAMEGEAR,
+    Set<Console> systems = EnumSet.of(Console.SG1000, Console.MASTERSYSTEM, Console.SC3000, Console.GAMEGEAR,
         Console.PCE, Console.PCECD, Console.SEGACD, Console.SEGA32X, Console.ATARI2600,
         Console.ATARI5200, Console.ATARI7800, Console.LYNX, Console.NEOGEO, Console.VIRTUALBOY,
         Console.NGP, Console.NGPC, Console.WONDERSWAN, Console.WONDERSWANCOLOR);
@@ -25,7 +25,7 @@ final class VintageLayouts {
     double y = p ? .81 : .65;
     out.add(c("dpad", "D-pad", DPAD, 0, 0xff303238, .15, y, .25));
     switch (s) {
-      case SG1000, MASTERSYSTEM, GAMEGEAR -> {
+      case SG1000, MASTERSYSTEM, SC3000, GAMEGEAR -> {
         int color = s == Console.GAMEGEAR ? 0xff414348 : 0xffbd3437;
         out.add(b("1", 97, color, .74, y));
         out.add(b("2", 96, color, .89, y));

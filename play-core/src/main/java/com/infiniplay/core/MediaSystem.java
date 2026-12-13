@@ -33,6 +33,7 @@ public final class MediaSystem {
     name = name.substring(name.lastIndexOf('/') + 1);
     String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     return switch (extension) {
+      case "vec" -> Console.VECTREX;
       case "j64", "jag", "abs", "cof" -> Console.JAGUAR;
       case "ch8", "c8", "hc8" -> Console.CHIP8;
       case "sc8" -> Console.SUPERCHIP;
@@ -52,6 +53,7 @@ public final class MediaSystem {
       case "gbc" -> Console.GBC;
       case "sg" -> Console.SG1000;
       case "sms" -> Console.MASTERSYSTEM;
+      case "sc" -> Console.SC3000;
       case "gg" -> Console.GAMEGEAR;
       case "md", "gen", "smd" -> Console.MEGADRIVE;
       case "32x" -> Console.SEGA32X;

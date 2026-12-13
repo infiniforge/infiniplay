@@ -67,55 +67,58 @@ internal object MediaHandleSmoke {
    val game=importer.game(selection,Console.SEGACD)
    released()
    val directory=File(context.filesDir,"games/${game.id}")
-   check(File(directory,"track01.bin").isFile && !File(directory,"track99.bin").exists()) {"Audio was copied before data-ready launch"}
+   for(track in source.listFiles()!!.filter {it.extension=="bin"}) {
+    val local=File(directory,track.name)
+    check(local.isFile && RemoteMedia.reference(local)!=null && android.system.Os.stat(local.absolutePath).st_blocks==0L) {"Track payload was copied before launch"}
+   }
    copyGate=java.util.concurrent.CountDownLatch(1)
    CdAudioSession.prepare(testContext,File(context.filesDir,"games/${game.file}"),rawPcm=true).use {session ->
     session.registerNativeFiles()
+    released() // Registering 99 virtual paths must open no backing payload handles.
     val refs=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText())
+    check(refs.size==99)
     val dataPath=File(session.entry.parentFile,refs[0]).absolutePath
-    check(MediaImportSmoke.probeData(dataPath)!!.contentEquals(File(source,"track01.bin").readBytes().copyOf(32))) {"Virtual data reads differ from materialized data"}
-    check(android.os.SystemClock.elapsedRealtime()-CdActivity.readAt<1000) {"Disc read did not drive the activity lamp state"}
-    val audio=File(session.entry.parentFile,refs[1]).absolutePath
-    val bytes=ByteArray(512);val start=android.os.SystemClock.elapsedRealtime()
-    check(CdTrackReads.session!!.read(audio,1024,bytes,bytes.size)==bytes.size && bytes.all {it==0.toByte()})
-    check(android.os.SystemClock.elapsedRealtime()-start<250 && CdActivity.waitingTrack==2) {"Pending audio blocked or lost its track notice"}
+    check(MediaImportSmoke.probeData(dataPath)!!.contentEquals(File(source,"track01.bin").readBytes().copyOf(32)))
+    check(android.os.SystemClock.elapsedRealtime()-CdActivity.readAt<1000)
+    val result=java.util.concurrent.atomic.AtomicReference<ByteArray?>()
+    val failure=java.util.concurrent.atomic.AtomicReference<Throwable?>()
+    val read=Thread {try {result.set(MediaImportSmoke.probeData(File(session.entry.parentFile,refs[1]).absolutePath))}catch(error:Throwable){failure.set(error)}}
+    read.start();Thread.sleep(50)
+    check(read.isAlive) {"Unrequested audio was eagerly downloaded"}
     copyGate!!.countDown();copyGate=null
-    val deadline=android.os.SystemClock.elapsedRealtime()+10000
-    while(!bytes.contentEquals(File(source,"track02.bin").readBytes().copyOfRange(1024,1536)) && android.os.SystemClock.elapsedRealtime()<deadline) {
-     CdTrackReads.session!!.read(audio,1024,bytes,bytes.size);Thread.sleep(10)
+    read.join(5000);check(!read.isAlive && failure.get()==null) {"On-demand audio read failed: ${failure.get()}"}
+    check(result.get()!!.contentEquals(File(source,"track02.bin").readBytes().copyOf(32)))
+    for((index,ref) in refs.withIndex()) {
+     val expected=File(source,"track%02d.bin".format(index+1)).readBytes().copyOf(32)
+     check(MediaImportSmoke.probeData(File(session.entry.parentFile,ref).absolutePath)!!.contentEquals(expected))
     }
-    check(bytes.contentEquals(File(source,"track02.bin").readBytes().copyOfRange(1024,1536))) {"Audio did not replace pending silence"}
-    while(directory.listFiles()!!.count {it.extension=="bin"}<99 && android.os.SystemClock.elapsedRealtime()<deadline)Thread.sleep(10)
-    check(directory.listFiles()!!.count {it.extension=="bin"}==99)
-    released()
+    val releaseDeadline=android.os.SystemClock.elapsedRealtime()+1000
+    while(active.get()>4 && android.os.SystemClock.elapsedRealtime()<releaseDeadline)Thread.sleep(5)
+    check(active.get()<=4) {"Range library retained too many source handles: ${active.get()}"}
    }
    released()
-   evidence.appendText("PASS data-ready launch while audio transfer is gated; Track 2 loading notice; nonblocking silence switches to real samples\n")
-   check(directory.listFiles()!!.count {it.extension=="bin"}==99)
-   for(track in source.listFiles()!!.filter {it.extension=="bin"})check(File(directory,track.name).readBytes().contentEquals(track.readBytes()))
+   evidence.appendText("PASS 99-track CUE: no backing handles at registration, requested data/audio read through VFS, library handle pool bounded to four\n")
+   for(track in source.listFiles()!!.filter {it.extension=="bin"})check(android.system.Os.stat(File(directory,track.name).absolutePath).st_blocks==0L)
    check(peak.get()<32) {"Track handles accumulate: peak=${peak.get()}"}
-   evidence.appendText("PASS 99-track direct CUE, 32-slot Android provider: peak=${peak.get()}, retained=${active.get()}, all payloads identical\n")
+   evidence.appendText("PASS 32-slot Android provider: peak=${peak.get()}, retained=${active.get()}, source payloads preserved without private copies\n")
    for(system in CdLoading.systems.filter {it!=Console.SEGACD}) {
     val candidate=importer.game(selection,system)
     val entry=File(context.filesDir,"games/${candidate.file}")
-    check(candidate.system==system && CdLoading.load(testContext,entry)?.tracks?.size==98)
-    check(!File(entry.parentFile,"track99.bin").exists())
+    check(candidate.system==system && CdLoading.load(testContext,entry)==null)
+    check(RemoteMedia.reference(File(context.filesDir,"games/${candidate.id}/track99.bin"))!=null)
     released()
    }
-   evidence.appendText("PASS shared data-first plans for Sega CD, PCE CD, Saturn, PlayStation and 3DO\n")
+   evidence.appendText("PASS shared positional source plans for Sega CD, PCE CD, Saturn, PlayStation and 3DO\n")
    val resumable=importer.game(selection,Console.SEGACD)
    val resumableEntry=File(context.filesDir,"games/${resumable.file}")
-   copyGate=java.util.concurrent.CountDownLatch(1)
    CdAudioSession.prepare(testContext,resumableEntry,rawPcm=true).close()
-   copyGate!!.countDown();copyGate=null
-   CdAudioSession.prepare(testContext,resumableEntry,rawPcm=true).use {
-    val resumed=File(context.filesDir,"games/${resumable.id}")
-    val deadline=android.os.SystemClock.elapsedRealtime()+10000
-    while(resumed.listFiles()!!.count {it.extension=="bin"}<99 && android.os.SystemClock.elapsedRealtime()<deadline)Thread.sleep(10)
-    check(resumed.listFiles()!!.count {it.extension=="bin"}==99)
+   CdAudioSession.prepare(testContext,resumableEntry,rawPcm=true).use {session ->
+    session.registerNativeFiles()
+    val refs=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText())
+    check(MediaImportSmoke.probeData(File(session.entry.parentFile,refs.last()).absolutePath)!!.contentEquals(File(source,"track99.bin").readBytes().copyOf(32)))
    }
    released()
-   evidence.appendText("PASS cancelled background transfer resumes without overlapping writers or lost track files\n")
+   evidence.appendText("PASS closed source windows reopen in a later session without retained handles or payload downloads\n")
    // A failure after many successful tracks must also release everything and remove its partial import.
    failName="track80.bin"
    val before=File(context.filesDir,"games").list()!!.toSet()

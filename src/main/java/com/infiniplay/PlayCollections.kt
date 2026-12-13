@@ -9,15 +9,25 @@ import java.io.File
 
 /** Shared links reference original sources; imported cores/saves remain private. */
 class PlayCollections(private val context: Context) {
+    private fun profile(system: Console): String = if (system == Console.THREEDO) "3DO" else system.name.lowercase(java.util.Locale.ROOT)
     private val storage = ShortcutCollections(context, "infiniplay")
+
+    private fun sourceName(game: PlayStore.Game): String = game.sourceName.ifBlank {
+        // Legacy imports stored the prepared member name, which is not the
+        // archive's filename. Ask the storage owner for the actual source name.
+        runCatching {
+            io.github.gretchycat.infiniselect.InfiniSelect.requireSource(context, game.source).displayName
+        }.getOrNull() ?: game.name
+    }
 
     fun directory(kind: String, system: Console? = null): Uri {
         require(kind in listOf("recents", "favorites"))
-        return storage.directory(kind, system?.name?.lowercase(java.util.Locale.ROOT))
+        return storage.directory(kind, system?.let(::profile))
     }
 
     /** Preserve the old private library as recent links during the first shared-library setup. */
     fun initialize(games: List<PlayStore.Game>) {
+        for (kind in listOf("recents", "favorites")) storage.migrateProfile(kind,"threedo","3DO")
         val marker =
             File(context.filesDir, "collections-v2-" + if (storage.relayed) "relay" else "private")
         if (marker.exists()) return
@@ -28,8 +38,8 @@ class PlayCollections(private val context: Context) {
             .forEach { game ->
                 storage.put(
                     "recents",
-                    game.system.name.lowercase(java.util.Locale.ROOT),
-                    FileShortcut(game.source, File(game.file).name, system = game.system.name),
+                    profile(game.system),
+                    FileShortcut(game.source, sourceName(game), system = (PlayStore(context).successfulSystem(game.source) ?: game.system).name),
                 )
                 directory("favorites", game.system)
             }
@@ -39,20 +49,28 @@ class PlayCollections(private val context: Context) {
     fun link(kind: String, game: PlayStore.Game): Uri =
         storage.put(
             kind,
-            game.system.name.lowercase(java.util.Locale.ROOT),
-            FileShortcut(game.source, File(game.file).name, system = game.system.name),
+            profile(game.system),
+            FileShortcut(game.source, sourceName(game), system = (PlayStore(context).successfulSystem(game.source) ?: game.system).name),
             touch = kind == "recents",
         )
 
     fun favorite(link: FileShortcut, system: Console, add: Boolean) {
-        val profile = system.name.lowercase(java.util.Locale.ROOT)
+        val profile = profile(system)
         if (add) storage.put("favorites", profile, link.copy(system = system.name))
         else storage.remove("favorites", profile, link)
     }
 
+    /** Refresh system metadata only after the core has rendered successfully. */
+    fun successful(game: PlayStore.Game) {
+        link("recents", game)
+        val offline = PlayStore(context).offlineFavorite(game.source) ?: return
+        storage.updateExisting("favorites", profile(offline.system),
+            FileShortcut(offline.source, offline.name, offline.mime, game.system.name))
+    }
+
     fun removeFavorite(game: PlayStore.Game) =
         favorite(
-            FileShortcut(game.source, File(game.file).name, system = game.system.name),
+            FileShortcut(game.source, sourceName(game), system = (PlayStore(context).successfulSystem(game.source) ?: game.system).name),
             game.system,
             false,
         )

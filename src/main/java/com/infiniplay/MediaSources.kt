@@ -13,25 +13,26 @@ import io.github.gretchycat.infiniselect.*
 import java.io.*
 
 /** Owns InfiniSelect access handles for one import/probe. Container storage stays in Folder. */
-internal class MediaSources(private val context: Context, item: SelectionItem, private val allowEstimatedDisc:Boolean=false) : Closeable {
+internal class MediaSources(private val context: Context, item: SelectionItem, private val allowEstimatedDisc:Boolean=false, private val progress:(String,Long?,Long?)->Unit={_,_,_->}) : Closeable {
     interface Node : Closeable {
         override fun close() {}
         val name: String
+        val reference: String? get() = null
         val size: Long?
         fun device(): BlockDevice?
         fun open(): InputStream
         fun relative(reference: String): Node
     }
     private val handles = mutableListOf<Closeable>()
-    init { PlayDiagnostics.event("source.resolve.begin", "name=${item.name}") }
+    init { progress("Resolving ${item.name}…",null,null); PlayDiagnostics.event("source.resolve.begin", "name=${item.name}") }
     val source = InfiniSelect.requireSelectedSource(context,item.contentUri,item.authoritativeUri.toString(),item.name,item.mimeType,item.sizeBytes)
     init { PlayDiagnostics.event("source.resolve.done", "name=${item.name}") }
     private val root = Direct(source)
     private var container: Container? = null
     var estimatedDisc=false;private set
     class EstimatedDisc(val tracks:List<String>):IOException("Numbered ISO/MP3 set needs layout confirmation")
-    fun entry(system:Console?=null): Node {
-        val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry() else root
+    fun entry(system:Console?=null, probe:Boolean=false): Node {
+        val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry(probe) else root
         val loose=NumberedDisc.firstIso(selected.name) && (system in CdLoading.systems || allowEstimatedDisc)
         val required=system!=null && MediaSystem.needsDiscManifest(system,selected.name)
         if(!required && !loose)return selected
@@ -108,13 +109,15 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
     private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
         override val name = path ?: MediaManifest.path((source.displayName ?: "game.rom").substringAfterLast('/').substringAfterLast('\\'))
+        override val reference get() = source.authoritativeUri.toString()
         override val size get() = source.sizeBytes
         private var attempted=false
         private var opened: BlockDevice?=null
         override fun device(): BlockDevice? {
             if(!attempted) {
                 attempted=true
-                val descriptor=runCatching { StorageAccess.openDescriptor(context,source.contentUri,false) }.getOrNull()
+                val descriptor=try { StorageAccess.openDescriptor(context,source.contentUri,false) }
+                    catch(error:Exception) {throw IOException("Cannot open selected source $name through InfiniSelect",error)}
                 if(descriptor!=null) {
                     try {
                         if(StorageAccess.seekable(descriptor)==StorageAccess.Support.SUPPORTED) {
@@ -141,6 +144,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         }
         override fun relative(reference: String): Node {
             siblings?.let { return it(reference) }
+            progress("Resolving companion $reference…",null,null)
             PlayDiagnostics.event("companion.resolve.begin","base=$name file=$reference scheme=" + source.authoritativeUri.scheme)
             val uri=InfiniSelect.resolveRelativeFile(context,source.authoritativeUri,MediaManifest.path(reference))
                 ?: error("Cannot resolve companion $reference through InfiniSelect")
@@ -152,7 +156,9 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
     /** Lists and reads exclusively through InfiniSelect; no archive bytes or URI syntax here. */
     private inner class Container {
         private val entries = linkedMapOf<String, FolderStorage.Entry>()
+        private val descriptorCache = mutableMapOf<String,ByteArray>()
         init {
+            progress("Reading archive contents…",null,null)
             PlayDiagnostics.event("container.list.begin", "name=${source.displayName}")
             val visited = mutableSetOf<String>()
             var count = 0
@@ -161,6 +167,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
                 require(visited.add(uri.toString())) { "Container directory cycle" }
                 val deadline = SystemClock.elapsedRealtime() + 120000
                 var listing: FolderStorage.Listing
+                progress("Reading archive directory ${prefix.ifEmpty { "/" }}…",null,null)
                 do {
                     if(Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
                     listing = FolderStorage.list(context, uri)
@@ -194,11 +201,16 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
             val prefix=path.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}
             return entries.keys.filter {it.startsWith(prefix) && '/' !in it.removePrefix(prefix)}
         }
-        fun entry(): Node {
+        fun entry(probe:Boolean=false): Node {
             val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
+            if(probe && descriptors.size==1 && entries.keys.all { path ->
+                path==descriptors.single() || !ArchiveMedia.playable(path) || path.substringAfterLast('.').lowercase() in
+                    setOf("bin","img","iso","wav","mp3","flac","ogg","aiff","sub")
+            }) return member(descriptors.single())
             var descriptorBytes = 0L
             val texts = descriptors.associateWith { path ->
+                progress("Reading archive descriptor $path…",null,null)
                 val bytes = member(path).use { node ->
                     require(node.size == null || node.size!! <= 1024*1024) { "Manifest is too large" }
                     node.open().use { input ->
@@ -217,6 +229,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
                 require(bytes.size <= 1024*1024) { "Manifest is too large" }
                 descriptorBytes += bytes.size
                 require(descriptorBytes <= 8*1024*1024) { "Container descriptors exceed 8 MiB" }
+                descriptorCache[path]=bytes
                 String(bytes, Charsets.UTF_8)
             }
             PlayDiagnostics.event("container.inventory",entries.keys.take(64).joinToString(" | ").take(4096))
@@ -227,6 +240,16 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         private fun member(path: String): Node {
             val info = entries[path] ?: error("Missing container member: $path")
             require(info.readError == null) { info.readError ?: "Unreadable container entry" }
+            descriptorCache[path]?.let { content ->
+                return object:Node {
+                    override val name=path
+                    override val size=content.size.toLong()
+                    override fun device():BlockDevice?=null
+                    override fun open():InputStream=ByteArrayInputStream(content)
+                    override fun relative(reference:String):Node = member(ArchiveMedia.find(entries.keys,path,reference)
+                        ?: throw FileNotFoundException("Missing container companion: $reference"))
+                }
+            }
             PlayDiagnostics.event("container.entry.resolve", "file=$path")
             val resolved = InfiniSelect.requireSource(context, (info.fileUri ?: info.uri).toString(), info.name, info.mime.takeUnless { info.fileUri != null }, info.size)
             return Direct(resolved, path) { reference ->
@@ -241,11 +264,13 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
     companion object {
         const val ESTIMATED_SUFFIX=".play-iso-mp3.cue"
         fun isArchive(name: String)=ArchiveFormats.isArchive(name) && !ArchiveFormats.isDiscImage(name) && !ArchiveFormats.isPlaylist(name)
-        fun copyBounded(source: Node,target: File,limit: Long): Long {
+        fun copyBounded(source: Node,target: File,limit: Long, progress:(Long,Long?)->Unit={_,_->}): Long {
             require(source.size==null || source.size!!<=limit) {"File exceeds the import limit"}
             target.parentFile!!.mkdirs()
             var total=0L
             val start=System.nanoTime()
+            var lastProgress=0L
+            progress(0L,source.size)
             PlayDiagnostics.event("copy.begin","file=${source.name} expected=${source.size} limit=$limit")
             source.open().use { input -> target.outputStream().use {output ->
                 val buffer=ByteArray(128*1024)
@@ -257,6 +282,8 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
                     CdActivity.touch()
                     val before=total
                     total+=n
+                    val now=SystemClock.elapsedRealtime()
+                    if(now-lastProgress>=150) {lastProgress=now;progress(total,source.size)}
                     if(total/(16*1024*1024)!=before/(16*1024*1024)) {
                         PlayDiagnostics.event("copy.progress","file=${source.name} bytes=$total expected=${source.size} elapsed_ms=${(System.nanoTime()-start)/1000000} free=${target.parentFile!!.usableSpace}")
                         PlayDiagnostics.snapshot("copy-progress",mapOf("file" to source.name,"bytes" to total,"expected" to source.size,"elapsed_ms" to (System.nanoTime()-start)/1000000))
@@ -266,6 +293,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
                     output.write(buffer,0,n)
                 }
             } }
+            progress(total,source.size)
             require(total>0) {"Selected file is empty"}
             PlayDiagnostics.event("copy.done","file=${source.name} bytes=$total elapsed_ms=${(System.nanoTime()-start)/1000000}")
             return total

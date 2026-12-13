@@ -156,6 +156,12 @@
       "path": "third_party/wswan",
       "url": "https://github.com/libretro/beetle-wswan-libretro.git",
       "commit": "4b01295838ea89e3f1355bbe4cb5cf98aa6108cd"
+    },
+    {
+      "name": "vecx",
+      "path": "third_party/vecx",
+      "url": "https://github.com/libretro/libretro-vecx.git",
+      "commit": "dccff5402a16d1ea7c112095a8e42632bf149506"
     }
   ],
   "vendored_files": [

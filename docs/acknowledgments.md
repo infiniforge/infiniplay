@@ -21,3 +21,7 @@ and JAXE authors. JAXE is MIT-licensed; the other cores retain the licenses in
 their pinned repositories. Opera embeds the GPL-2.0-only opera-boot project
 (https://github.com/trapexit/opera-boot); the upstream header records its exact
 source identity. The APK's generated notices include the checked-out licenses.
+
+VecX: Vectrex emulation by Valavan Manohararajah; Libretro port and improvements by Demeth, dave j, Rupert Carmichael and contributors. GPL-3.0. https://github.com/libretro/libretro-vecx
+
+Offline MP3 export uses Jump3r 1.0.5 (`de.sciss:jump3r:1.0.5`), the Java LAME port by the LAME project, Ken Händel, Vadym Vikulin and Hanns Holger Rutz, LGPL-2.1-or-later. Corresponding source and artifact: https://repo.maven.apache.org/maven2/de/sciss/jump3r/1.0.5/ . Notices/license ship in Sound’s audio-core resources. FLAC export is library-owned RFC 9639 constant/fixed-predictor/Rice/verbatim encoding.

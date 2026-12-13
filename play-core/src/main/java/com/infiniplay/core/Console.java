@@ -1,6 +1,7 @@
 package com.infiniplay.core;
 /** Controller/screen profiles are independent of core availability. */
 public enum Console {
+  VECTREX("Vectrex",33.0/41,0),
   JAGUAR("Atari Jaguar",4.0/3,0),
   THREEDO("3DO",4.0/3,0),
   SATURN("Sega Saturn",4.0/3,0),
@@ -13,6 +14,7 @@ public enum Console {
   LYNX("Atari Lynx", 160.0 / 102, 0),
   SG1000("Sega SG-1000", 4.0 / 3, 0),
   MASTERSYSTEM("Sega Master System", 4.0 / 3, 0),
+  SC3000("Sega SC-3000", 4.0 / 3, 0),
   GAMEGEAR("Sega Game Gear", 160.0 / 144, 0),
   NES("NES", 4.0 / 3, 0),
   FDS("Famicom Disk System", 4.0 / 3, 0),

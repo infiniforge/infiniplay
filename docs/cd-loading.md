@@ -64,3 +64,11 @@ staging UUID matches their original target. Targets must remain inside that
 private import. Repair changes only generated links, preserves game IDs/saves,
 and never downloads or copies source payloads again. Missing or escaping targets
 remain errors; filenames are not guessed from unrelated cached directories.
+
+CD import/preparation updates the modal indicator for source/companion resolution, archive-directory and descriptor reads, each data-file copy, audio-track inspection, NRG/TOC/CloneCD normalization and disc finalization. Known-length copies show a per-file byte total and percentage; stages without a measurable total use an indeterminate indicator. Updates are throttled during copying.
+
+Background encoded-track copies also publish the current track and measured byte percentage to the in-session drive indicator. Foreground stream-only audio preparation uses the same measured copy progress as data tracks.
+
+## Favorites being encoded
+
+A Favorites export can publish a full private CUE and exact pending-audio frame counts once its data tracks are complete. External plans watch for the encoder’s atomic track publication rather than starting duplicate source transfers. The existing VFS queue emits silence while a track is absent, then warms real PCM at its current playback position. The UI keeps a nonmodal transfer card and enables Launch at this data-ready point. This applies to split ISO + MP3/FLAC conversions; copying an intact archive requires that archive to finish first.

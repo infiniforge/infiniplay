@@ -21,3 +21,7 @@ on the library worker; actual grants and exported files still need device accept
 
 The pinned InfiniSelect also closes hidden embedded browser sessions and reconnects
 on visibility restoration, avoiding cached-client accessibility Binder traffic.
+
+Session preparation has an inline status/spinner, the supplied InfiniBug button and Return to library before emulator controls exist. Debug builds also keep a supplied bug button in the gameplay surface independently of controller auto-hide. Reports include bounded current-process thread stacks to diagnose stalled source/launch workers. Back during preparation cancels that launch.
+
+Debug APKs also expose an InfiniPlay Debug launcher entry. It opens the standard InfiniBug composer in a separate task in the library process, so an emulator startup stall cannot hide the report action. It is absent from release builds.

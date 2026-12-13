@@ -7,6 +7,8 @@ def write(path,text):
         path.write_text(text)
 ROOT=Path(__file__).resolve().parents[1]
 out=ROOT/'build/native-source';out.mkdir(parents=True,exist_ok=True)
+generated_input_header=out/'input.h'
+if generated_input_header.exists(): generated_input_header.unlink()
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/video.cpp'
 s=source.read_text()
 needle='        glDrawArrays(GL_TRIANGLES, 0, 6);'
@@ -61,9 +63,78 @@ subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/input.cpp'
 s=source.read_text().replace('#include "input.h"','#include "input.h"\n#include "play_keyboard.h"\n#include "play_lightgun.h"')
-needle='    switch (device) {'
+s=s.replace('#include "../../libretro-common/include/libretro.h"','#include "../../libretro-common/include/libretro.h"\n#include "play_mouse.h"')
+needle='namespace libretrodroid {'
 assert s.count(needle)==1
-s=s.replace(needle,needle+'\n        case RETRO_DEVICE_KEYBOARD: return id<512 ? playKeyboard[port][id] : 0;')
+s=s.replace(needle,needle+'\n\nstatic std::unordered_set<int> playKeyboardEvents;')
+needle='    if (port >= 4 || port < 0) return 0;'
+assert s.count(needle)==1
+s=s.replace(needle,'    if (device == RETRO_DEVICE_KEYBOARD)\n        return id < 512 && ((port < 4 && playKeyboard[port][id]) || playKeyboardEvents.count(id) > 0 || (id == RETROK_TILDE && playKeyboardEvents.count(RETROK_BACKQUOTE) > 0));\n    if (port >= 4) return 0;')
+s=s.replace('    if (port >= 4) return 0;','    if (port >= 4) return 0;\n    if (device == RETRO_DEVICE_MOUSE) return (int16_t)playMouseRead(port,id);',1)
+keyboard='''static int playConvertAndroidToLibretroKeyboardKey(int keyCode) {
+    if (keyCode >= AKEYCODE_A && keyCode <= AKEYCODE_Z)
+        return RETROK_a + keyCode - AKEYCODE_A;
+    if (keyCode >= AKEYCODE_0 && keyCode <= AKEYCODE_9)
+        return RETROK_0 + keyCode - AKEYCODE_0;
+    if (keyCode >= AKEYCODE_F1 && keyCode <= AKEYCODE_F12)
+        return RETROK_F1 + keyCode - AKEYCODE_F1;
+    switch (keyCode) {
+        case AKEYCODE_SPACE: return RETROK_SPACE;
+        case AKEYCODE_COMMA: return RETROK_COMMA;
+        case AKEYCODE_PERIOD: return RETROK_PERIOD;
+        case AKEYCODE_MINUS: return RETROK_MINUS;
+        case AKEYCODE_EQUALS: return RETROK_EQUALS;
+        case AKEYCODE_LEFT_BRACKET: return RETROK_LEFTBRACKET;
+        case AKEYCODE_RIGHT_BRACKET: return RETROK_RIGHTBRACKET;
+        case AKEYCODE_BACKSLASH: return RETROK_BACKSLASH;
+        case AKEYCODE_SEMICOLON: return RETROK_SEMICOLON;
+        case AKEYCODE_APOSTROPHE: return RETROK_QUOTE;
+        case AKEYCODE_GRAVE: return RETROK_BACKQUOTE;
+        case AKEYCODE_SLASH: return RETROK_SLASH;
+        case AKEYCODE_AT: return RETROK_AT;
+        case AKEYCODE_ENTER:
+        case AKEYCODE_NUMPAD_ENTER: return RETROK_RETURN;
+        case AKEYCODE_DEL: return RETROK_BACKSPACE;
+        case AKEYCODE_FORWARD_DEL: return RETROK_DELETE;
+        case AKEYCODE_ESCAPE: return RETROK_ESCAPE;
+        case AKEYCODE_TAB: return RETROK_TAB;
+        case AKEYCODE_HOME: return RETROK_HOME;
+        case AKEYCODE_MOVE_END: return RETROK_END;
+        case AKEYCODE_INSERT: return RETROK_INSERT;
+        case AKEYCODE_PAGE_UP: return RETROK_PAGEUP;
+        case AKEYCODE_PAGE_DOWN: return RETROK_PAGEDOWN;
+        case AKEYCODE_DPAD_UP: return RETROK_UP;
+        case AKEYCODE_DPAD_DOWN: return RETROK_DOWN;
+        case AKEYCODE_DPAD_LEFT: return RETROK_LEFT;
+        case AKEYCODE_DPAD_RIGHT: return RETROK_RIGHT;
+        case AKEYCODE_SHIFT_LEFT: return RETROK_LSHIFT;
+        case AKEYCODE_SHIFT_RIGHT: return RETROK_RSHIFT;
+        case AKEYCODE_CTRL_LEFT: return RETROK_LCTRL;
+        case AKEYCODE_CTRL_RIGHT: return RETROK_RCTRL;
+        case AKEYCODE_ALT_LEFT: return RETROK_LALT;
+        case AKEYCODE_ALT_RIGHT: return RETROK_RALT;
+        case AKEYCODE_CAPS_LOCK: return RETROK_CAPSLOCK;
+        default: return -1;
+    }
+}
+
+'''
+needle='void Input::onKeyEvent(unsigned int port, int action, int keyCode) {'
+assert s.count(needle)==1
+s=s.replace(needle,keyboard+needle)
+needle='void Input::onKeyEvent(unsigned int port, int action, int keyCode) {\n    int retroKeyCode = convertAndroidToLibretroKey(keyCode);'
+assert s.count(needle)==1
+s=s.replace(needle,'''void Input::onKeyEvent(unsigned int port, int action, int keyCode) {
+    if (port == 4) {
+        int retroKeyCode = playConvertAndroidToLibretroKeyboardKey(keyCode);
+        if (retroKeyCode < 0) return;
+        if (action == AKEY_EVENT_ACTION_DOWN) playKeyboardEvents.insert(retroKeyCode);
+        else if (action == AKEY_EVENT_ACTION_UP) playKeyboardEvents.erase(retroKeyCode);
+        return;
+    }
+    if (port >= 4) return;
+    int retroKeyCode = convertAndroidToLibretroKey(keyCode);''')
+# Retain app-owned light-gun translation and generated keyboard bridging.
 s=s.replace('    switch (device) {', 'if ((device & RETRO_DEVICE_MASK) == RETRO_DEVICE_LIGHTGUN) {\n        const auto& gun=playLightGuns[port];\n        const bool trigger=gun.pressed || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_A);\n        switch(id) {\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.x*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.y*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN: return gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_TRIGGER: return trigger;\n          case RETRO_DEVICE_ID_LIGHTGUN_RELOAD: return trigger && gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_A: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_B);\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_B: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_X) || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_Y);\n          case RETRO_DEVICE_ID_LIGHTGUN_START: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n          case RETRO_DEVICE_ID_LIGHTGUN_SELECT: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_SELECT);\n          case RETRO_DEVICE_ID_LIGHTGUN_PAUSE: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n                    default: return 0;\n        }\n    }\n    '+'switch (device) {',1)
 write(out/'input.cpp',s)
 
@@ -92,6 +163,11 @@ s=s.replace(needle,'''    if (playHasPrivateFiles()) {
 needle='    va_start(argptr, fmt);'
 assert s.count(needle)==1
 s=s.replace(needle,needle+"\n    va_list copy; va_copy(copy,argptr); char message[2048];\n    vsnprintf(message,sizeof(message),fmt,copy); va_end(copy);\n    playDiagnosticCoreLog((int)level,message);")
+# Each session owns its option overrides. Upstream retains the option map across
+# deinitialize(), which can carry regional machine settings into another game.
+needle='    callback_get_current_framebuffer = required_callback_get_current_framebuffer;'
+assert s.count(needle)==1
+s=s.replace(needle,'    variables.clear();\n    dirtyVariables = false;\n'+needle)
 needle='bool Environment::callback_set_rumble_state'
 before,after=s.split(needle,1)
 pos=before.rfind('\n}')

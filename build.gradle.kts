@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.5.12"
+        versionCode = 34
+        versionName = "0.5.13"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -50,6 +50,7 @@ val prepareHost by
             file("scripts/prepare-extra-cores.py"),
             file("third-party.lock.json"),
             file("src/main/cpp/play_screens.h"),
+            file("src/main/cpp/play_genesis_diagnostics.h"),
             file("src/main/cpp/play_diagnostics.h"),
             file("src/main/cpp/play_keyboard.h"),
             file("src/main/cpp/play_lightgun.h"),
@@ -78,6 +79,7 @@ val buildTermuxNative by
         inputs.files(
             file("src/main/cpp/CMakeLists.txt"),
             file("src/main/cpp/play_screens.h"),
+            file("src/main/cpp/play_genesis_diagnostics.h"),
             file("scripts/build-native.py"),
             file("scripts/mupen-asm-defines.py"),
             file("src/main/cpp/play_private_vfs.cpp"),

@@ -6,6 +6,7 @@ import com.infinifolder.audio.*
 import com.infinifolder.audio.stream.FileAudioInput
 import com.infiniplay.core.*
 import java.io.*
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Owns playback-only CD views. Encoded files are retained, PCM is pulled on demand. */
@@ -14,11 +15,14 @@ internal class CdAudioSession private constructor(private val context:Context,pr
     private val closed=AtomicBoolean()
     private val loading=CdLoading.load(context,original)
     private var queued:QueuedCdAudio?=null
+    val isPreparing get()=queued?.isPreparing==true
     private var dataCount=0
     private val directory=File(context.cacheDir,"cd-live-${java.util.UUID.randomUUID().toString().take(8)}")
     private val descriptors=mutableListOf<ParcelFileDescriptor>()
     private val nativeInputs=mutableListOf<RandomAccessFile>()
     private val virtualFiles=linkedMapOf<String,Pair<ParcelFileDescriptor,Long>>()
+    private val remoteFiles=ConcurrentHashMap<String,RemoteMedia.Reference>()
+    private val remoteReaders=RemoteMedia.RandomAccessReaders(context)
     private var registered=false
     private var audioCount=0
     private val prepared=mutableMapOf<String,File>()
@@ -40,17 +44,21 @@ internal class CdAudioSession private constructor(private val context:Context,pr
     private fun audio(source:File,bigEndian:Boolean,trackNumber:Int):CueAudio.FileRef {
         checkOpen()
         onProgress("Checking disc audio…")
-        val input=FileAudioInput(source,if(bigEndian)source.name+".cdda-be" else source.name)
+        val input=RemoteMedia.audioInput(context,source,bigEndian) ?: FileAudioInput(source,if(bigEndian)source.name+".cdda-be" else source.name)
         val native=(if(bigEndian)null else CdAudio.nativeFileType(input))?.takeIf {it!="OGG" || allowVorbis}
         if(native=="WAVE" && rawPcm) {
             val range=CdAudio.nativePcmRange(input) ?: throw IOException("WAVE PCM range changed")
             val length=((range.length+2351)/2352)*2352
-            val file=RandomAccessFile(source,"r");nativeInputs.add(file)
+            val remote=RemoteMedia.open(context,source)?.also {descriptors.add(it)}
+            val file=if(remote==null)RandomAccessFile(source,"r").also {nativeInputs.add(it)} else null
             val alias=File(directory,"native${++audioCount}.bin")
             val descriptor=AudioPcmDescriptor.openReadOnly(context,length,callbackHandler(),readAt={offset,data,size ->
                 checkOpen()
                 val n=minOf(size.toLong(),(range.length-offset).coerceAtLeast(0)).toInt()
-                synchronized(file) {if(n>0){file.seek(range.offset+offset);file.readFully(data,0,n)}}
+                if(remote!=null) {
+                    var at=0
+                    while(at<n) {val got=android.system.Os.pread(remote.fileDescriptor,data,at,n-at,range.offset+offset+at);if(got<=0)throw EOFException("Short native audio source");at+=got}
+                } else synchronized(file!!) {if(n>0){file.seek(range.offset+offset);file.readFully(data,0,n)}}
                 java.util.Arrays.fill(data,n,size,0.toByte());size
             },onError={error,offset,size->PlayDiagnostics.failure("audio.native.read.failed offset=$offset count=$size",error)})
             descriptors.add(descriptor);virtualFiles[alias.absolutePath]=descriptor to length
@@ -93,11 +101,18 @@ internal class CdAudioSession private constructor(private val context:Context,pr
         return CueAudio.FileRef(alias.name,if(rawPcm)"BINARY" else "WAVE")
     }
 
+    private fun registerData(alias:File,source:File) {
+        val reference=RemoteMedia.reference(source)
+        if(reference!=null) remoteFiles[alias.absolutePath]=reference
+        else {
+            val descriptor=ParcelFileDescriptor.open(source,ParcelFileDescriptor.MODE_READ_ONLY)
+            descriptors.add(descriptor);virtualFiles[alias.absolutePath]=descriptor to source.length()
+        }
+        CdActivity.register(alias.absolutePath,CdActivity.Track(0,{false}))
+    }
     private fun data(source:File):CueAudio.FileRef {
         val alias=File(directory,"data${++dataCount}.${source.extension.ifEmpty {"bin"}}")
-        val descriptor=ParcelFileDescriptor.open(source,ParcelFileDescriptor.MODE_READ_ONLY)
-        descriptors.add(descriptor);virtualFiles[alias.absolutePath]=descriptor to source.length()
-        CdActivity.register(alias.absolutePath,CdActivity.Track(0,{false}))
+        registerData(alias,source)
         return CueAudio.FileRef(alias.name,"BINARY")
     }
     private fun pending(file:File,reference:String):CueAudio.FileRef? {
@@ -136,33 +151,52 @@ internal class CdAudioSession private constructor(private val context:Context,pr
         return dest
     }
     /** Register before core creation, so even retro_set_environment can negotiate the VFS. */
-    fun registerNativeFiles() {
+    fun registerNativeFiles() = synchronized(registrationLock) {
         checkOpen()
         NativeScreens.privateFiles(virtualFiles.keys.toTypedArray(),virtualFiles.values.map {it.first.fd}.toIntArray(),virtualFiles.values.map {it.second}.toLongArray())
-        queued?.let {queue ->
-            CdTrackReads.session=queue
-            val readers=queue.readers()
-            NativeScreens.privateReaders(CdTrackReads::class.java,readers.map {it.path}.toTypedArray(),readers.map {it.spec.length+it.header.size}.toLongArray())
-        }
+        CdTrackReads.session=this
+        val lengths=linkedMapOf<String,Long>()
+        remoteFiles.forEach {(path,reference)->lengths[path]=reference.length}
+        queued?.readers().orEmpty().forEach {lengths[it.path]=it.spec.length+it.header.size}
+        if(lengths.isEmpty())NativeScreens.privateReaders(null,null,null)
+        else NativeScreens.privateReaders(CdTrackReads::class.java,lengths.keys.toTypedArray(),lengths.values.toLongArray())
         NativeScreens.discEvents(CdActivity::class.java)
+        registrationOwner=this
         registered=true
+    }
+
+    internal fun readPrivate(path:String,offset:Long,data:ByteArray,size:Int):Int {
+        if(closed.get())throw IOException("CD media session is closed")
+        val reference=remoteFiles[path]
+        if(reference!=null)try {return remoteReaders.read(path,reference,offset,data,size)}
+        catch(error:Throwable) {
+            PlayDiagnostics.failure("media.random-access.failed file=${File(path).name} offset=$offset count=$size",error)
+            throw error
+        }
+        return queued?.read(path,offset,data,size) ?: -1
     }
     override fun close() {
         if(!closed.compareAndSet(false,true))return
         loading?.close()
-        (virtualFiles.keys+queued?.readers().orEmpty().map {it.path}).forEach(CdActivity::unregister)
+        (virtualFiles.keys+remoteFiles.keys+queued?.readers().orEmpty().map {it.path}).forEach(CdActivity::unregister)
         queued?.close()
-        if(registered) {
-            NativeScreens.privateFiles(null,null,null)
-            NativeScreens.privateReaders(null,null,null);NativeScreens.discEvents(null)
-            CdTrackReads.session=null
+        synchronized(registrationLock) {
+            if(registered && registrationOwner===this) {
+                NativeScreens.privateFiles(null,null,null)
+                NativeScreens.privateReaders(null,null,null);NativeScreens.discEvents(null)
+                CdTrackReads.session=null
+                registrationOwner=null
+            }
         }
+        remoteReaders.close()
         descriptors.forEach {runCatching {it.close()}}
         nativeInputs.forEach {runCatching {it.close()}}
         handler?.quitSafely()
         directory.deleteRecursively()
     }
     companion object {
+        private val registrationLock=Any()
+        private var registrationOwner:CdAudioSession?=null
         private val cleaned=mutableSetOf<String>()
         fun prepare(context:Context,entry:File,cancelled:()->Boolean={false},allowVorbis:Boolean=false,rawPcm:Boolean=false,cdSystem:Boolean=false,onProgress:(String)->Unit={}):CdAudioSession {
             synchronized(cleaned) {
@@ -185,9 +219,7 @@ internal class CdAudioSession private constructor(private val context:Context,pr
                 } else if(cdSystem) {
                     session.directory.mkdirs()
                     session.entry=File(session.directory,"disc.${entry.extension.ifEmpty {"bin"}}")
-                    val descriptor=ParcelFileDescriptor.open(entry,ParcelFileDescriptor.MODE_READ_ONLY)
-                    session.descriptors.add(descriptor);session.virtualFiles[session.entry.absolutePath]=descriptor to entry.length()
-                    CdActivity.register(session.entry.absolutePath,CdActivity.Track(0,{false}))
+                    session.registerData(session.entry,entry)
                 } else session.entry=entry
                 session.loading?.let {plan ->
                     plan.onReady={session.queued?.materialized(it)}

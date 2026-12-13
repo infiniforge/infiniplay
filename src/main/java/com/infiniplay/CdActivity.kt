@@ -11,9 +11,11 @@ internal object CdActivity {
  @Volatile var waitingTrack=0
  @Volatile var waitingAt=0L
  @Volatile var failed=false
+ data class Loading(val owner:String,val track:Int,val bytes:Long,val total:Long?)
+ @Volatile var loading:Loading?=null
  @Volatile var backgroundRemaining=0
  fun touch() {readAt=SystemClock.elapsedRealtime()}
- fun reset() {tracks.clear();readAt=0;waitingTrack=0;waitingAt=0;failed=false;backgroundRemaining=0}
+ fun reset() {loading=null;tracks.clear();readAt=0;waitingTrack=0;waitingAt=0;failed=false;backgroundRemaining=0}
  fun unregister(path:String) {tracks.remove(path)}
  fun register(path:String,track:Track) {tracks[path]=track}
  @JvmStatic fun read(path:String,pending:Boolean) {

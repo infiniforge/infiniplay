@@ -31,12 +31,12 @@ internal object PlayDiagnostics {
     fun initialize(context:Context) {
         synchronized(lock) {
             if(app!=null)return
-            app=context.applicationContext
+            app=context.applicationContext ?: context
             InfiniBug.register("InfiniPlay media and core state") { ctx -> createReport(ctx).readText() }
             val name=if(Build.VERSION.SDK_INT>=28)Application.getProcessName().orEmpty() else runCatching {
                 File("/proc/self/cmdline").readText().substringBefore('\u0000')
             }.getOrDefault("")
-            process=if(name.endsWith(":emulator"))"emulator" else "app"
+            process=if(name.startsWith(context.packageName+":"))"emulator" else "app"
             event("process.start","pid=${Process.myPid()} process=$name")
             val previous=Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler {thread,error ->
@@ -116,6 +116,13 @@ internal object PlayDiagnostics {
         file.inputStream().use {input ->val buffer=ByteArray(65536);while(true) {val n=input.read(buffer);if(n<0)break;digest.update(buffer,0,n)}}
         return digest.digest().joinToString("") {"%02x".format(it.toInt() and 255)}
     }
+    private fun crc32(file:File):String {
+        val crc=java.util.zip.CRC32()
+        file.inputStream().use { input -> val buffer=ByteArray(65536)
+            while(true) { val n=input.read(buffer);if(n<0)break;crc.update(buffer,0,n) }
+        }
+        return "%08x".format(crc.value)
+    }
     internal fun createReport(context:Context):File {
         initialize(context)
         val text=StringBuilder("InfiniPlay debug report\n")
@@ -135,16 +142,24 @@ internal object PlayDiagnostics {
                 line("Process ${p.processName} pid=${p.pid} pss_kib=${stats?.totalPss}")
             }
         }.onFailure {line("Memory details unavailable: ${it.message}")}
+        line("\n=== Current process threads ===")
+        Thread.getAllStackTraces().entries.sortedWith(compareBy({it.key.name!="main"},{!(it.key.name.startsWith("Play") || it.key.name.startsWith("GLThread") || it.key.name.startsWith("InfiniSelect"))},{it.key.name})).take(32).forEach {(thread,stack) ->
+            line("Thread ${thread.name} state=${thread.state}")
+            stack.take(24).forEach {line("  at $it")}
+        }
         line("Report contains metadata, filenames, firmware hashes and bounded logs. No game data or BIOS files are attached.")
         for(name in listOf("app.previous.log","app.log","emulator.previous.log","emulator.log","core.log.previous","core.log")) {
             line("\n=== $name ===");line(tail(File(directory,name),128*1024))
         }
-        val snapshots=directory.listFiles().orEmpty().filter {it.extension=="json"}.sortedBy {it.name}
-        val roots=linkedSetOf<String>();val coreIds=linkedSetOf<String>()
+        val snapshots=directory.listFiles().orEmpty().filter {it.extension=="json"}.sortedByDescending {it.lastModified()}
+        val roots=linkedSetOf<String>();val coreIds=linkedSetOf<String>();val regions=mutableMapOf<String,MediaRegion.Region>()
         for(file in snapshots) {
             val body=tail(file,65536);line("\n=== ${file.name} ===");line(body)
             runCatching {val value=JSONObject(body);value.optString("directory").takeIf {it.isNotEmpty()}?.let {roots.add(it)}
-                value.optString("core").takeIf {it.isNotEmpty()}?.let {coreIds.add(it)}}
+                value.optString("core").takeIf {it.isNotEmpty()}?.let {id ->
+                    coreIds.add(id)
+                    runCatching {MediaRegion.Region.valueOf(value.optString("region"))}.getOrNull()?.let {regions.putIfAbsent(id,it)}
+                }}
         }
         for(relative in roots.take(3))runCatching {
             val base=File(context.filesDir,"games").canonicalFile
@@ -165,12 +180,14 @@ internal object PlayDiagnostics {
         for(coreId in coreIds.take(3))runCatching {
             val core=CoreCatalog.get(coreId);line("\n=== Firmware ${core.id()} ===")
             val root=File(context.filesDir,"firmware/$coreId")
-            for(required in Firmware.available(coreId)) {
+            val requiredFiles=Firmware.available(coreId).associateBy {it.name()}.toMutableMap()
+            Firmware.requirements(coreId,regions[coreId]).forEach {requiredFiles[it.name()]=it}
+            for(required in requiredFiles.values) {
                 val file=File(root,required.name())
                 line("${required.name()} present=${file.isFile} bytes=${file.length()} expected=${required.sizes()}")
-                runCatching {Firmware.validateFile(required,file);line("Validation=pass")}.onFailure {line("Validation=${it.message}")}
+                runCatching {Firmware.validateFile(required,file);line("Validation=pass (size/archive layout; BIOS identity and region-free capability unverified)")}.onFailure {line("Validation=${it.message}")}
                 if(file.isFile && file.length() in 1..32L*1024*1024)
-                    line("MD5=${hash(file,"MD5")} SHA256=${hash(file,"SHA-256")}")
+                    line("MD5=${hash(file,"MD5")} SHA1=${hash(file,"SHA-1")} SHA256=${hash(file,"SHA-256")} CRC32=${crc32(file)}")
             }
         }.onFailure {line("Firmware inspection failed: ${it.message}")}
         line("\n=== Recent Android messages (own UID only) ===")

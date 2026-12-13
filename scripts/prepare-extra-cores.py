@@ -2,14 +2,18 @@
 """Evaluate pinned upstream build manifests, then generate out-of-tree CMake sources/flags."""
 from pathlib import Path
 import subprocess,shlex
+from importlib import util
 def write(path,text):
     if not path.is_file() or path.read_text()!=text:
         path.write_text(text)
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-source';OUT.mkdir(parents=True,exist_ok=True)
-CORES={'jaguar':'Makefile','opera':'Makefile','saturn':'Makefile','jaxe':'Makefile.libretro','genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
+view_spec=util.spec_from_file_location("source_view",Path(__file__).with_name("source-view.py"))
+view_module=util.module_from_spec(view_spec);view_spec.loader.exec_module(view_module)
+CORES={'vecx':'Makefile.libretro','jaguar':'Makefile','opera':'Makefile','saturn':'Makefile','jaxe':'Makefile.libretro','genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
 cmake=[]
 for name,makefile in CORES.items():
  root=ROOT/'third_party'/name
+ if name=='snes9x':root=view_module.source_view(root,OUT/'snes9x-complete')
  makepath=root/makefile;root=makepath.parent;makefile=makepath.name
  capture=OUT/(name+'.variables')
  probe=OUT/(name+'.mk')
@@ -20,6 +24,7 @@ play-manifest:
 \t@:
 '''.replace('CAPTURE',str(capture)))
  args=['make','--no-print-directory','-s','-f',makefile,'-f',str(probe),'play-manifest','platform=unix','ARCH=arm64','CC=clang','CXX=clang++','NO_ARM_ASM=1','use_sh2drc=0','use_svpdrc=0','PLATFORM_TREMOR=1','PLATFORM_ZLIB=1']
+ if name=='vecx':args += ['HAS_GPU=0']
  if name=='pcsx':args += ['DYNAREC=ari64','BUILTIN_GPU=neon','HAVE_PHYSICAL_CDROM=0','USE_ASYNC_CDROM=0','USE_ASYNC_GPU=0','USE_ASYNC_SPU=0','NDRC_THREAD=0']
  if name=='desmume':args += ['DESMUME_OPENGL=0','DESMUME_OPENGL_CORE=0','DESMUME_JIT=0','DESMUME_JIT_ARM=0','HAVE_LIBFAT=1']
  if name=='mupen64plus':args += ['FORCE_GLES3=1','WITH_DYNAREC=aarch64','HAVE_PARALLEL_RDP=0','HAVE_PARALLEL_RSP=0','HAVE_THR_AL=0']
@@ -45,6 +50,10 @@ play-manifest:
     if 'GIT_VERSION' in token:continue
     if name=='desmume' and token=='-DHAVE_OPENGL':continue
     flags.append(token)
+ if name=='picodrive':
+    # The generated SC-3000 adapter lives outside PicoDrive’s libretro source
+    # directory, so preserve that directory as an include root for its headers.
+    flags.append('-I'+str((root / 'platform/libretro').resolve()))
  if name=='snes9x':
     patched=[]
     for source in sources:
@@ -70,13 +79,120 @@ play-manifest:
             generated=OUT/'lightgun-snes-libretro.c';write(generated,text);patched.append(generated.resolve())
         else:patched.append(source)
     sources=patched
+ if name=='picodrive':
+    patched=[]
+    for source in sources:
+        if source.name=='libretro.c' and source.parent.name=='libretro':
+            text=source.read_text()
+            keyboard=r"""
+static unsigned picodrive_sc3000_key(unsigned id) {
+    switch (id) {
+        case RETROK_1: return PEVB_KBD_1;
+        case RETROK_2: return PEVB_KBD_2;
+        case RETROK_3: return PEVB_KBD_3;
+        case RETROK_4: return PEVB_KBD_4;
+        case RETROK_5: return PEVB_KBD_5;
+        case RETROK_6: return PEVB_KBD_6;
+        case RETROK_7: return PEVB_KBD_7;
+        case RETROK_8: return PEVB_KBD_8;
+        case RETROK_9: return PEVB_KBD_9;
+        case RETROK_0: return PEVB_KBD_0;
+        case RETROK_MINUS: return PEVB_KBD_MINUS;
+        case RETROK_EQUALS: return PEVB_KBD_CARET;
+        case RETROK_BACKQUOTE: return PEVB_KBD_YEN;
+        case RETROK_q: return PEVB_KBD_q;
+        case RETROK_w: return PEVB_KBD_w;
+        case RETROK_e: return PEVB_KBD_e;
+        case RETROK_r: return PEVB_KBD_r;
+        case RETROK_t: return PEVB_KBD_t;
+        case RETROK_y: return PEVB_KBD_y;
+        case RETROK_u: return PEVB_KBD_u;
+        case RETROK_i: return PEVB_KBD_i;
+        case RETROK_o: return PEVB_KBD_o;
+        case RETROK_p: return PEVB_KBD_p;
+        case RETROK_BACKSLASH: return PEVB_KBD_AT;
+        case RETROK_LEFTBRACKET: return PEVB_KBD_LEFTBRACKET;
+        case RETROK_a: return PEVB_KBD_a;
+        case RETROK_s: return PEVB_KBD_s;
+        case RETROK_d: return PEVB_KBD_d;
+        case RETROK_f: return PEVB_KBD_f;
+        case RETROK_g: return PEVB_KBD_g;
+        case RETROK_h: return PEVB_KBD_h;
+        case RETROK_j: return PEVB_KBD_j;
+        case RETROK_k: return PEVB_KBD_k;
+        case RETROK_l: return PEVB_KBD_l;
+        case RETROK_SEMICOLON: return PEVB_KBD_SEMICOLON;
+        case RETROK_QUOTE: return PEVB_KBD_COLON;
+        case RETROK_RIGHTBRACKET: return PEVB_KBD_RIGHTBRACKET;
+        case RETROK_RETURN: return PEVB_KBD_RETURN;
+        case RETROK_UP: return PEVB_KBD_UP;
+        case RETROK_z: return PEVB_KBD_z;
+        case RETROK_x: return PEVB_KBD_x;
+        case RETROK_c: return PEVB_KBD_c;
+        case RETROK_v: return PEVB_KBD_v;
+        case RETROK_b: return PEVB_KBD_b;
+        case RETROK_n: return PEVB_KBD_n;
+        case RETROK_m: return PEVB_KBD_m;
+        case RETROK_COMMA: return PEVB_KBD_COMMA;
+        case RETROK_PERIOD: return PEVB_KBD_PERIOD;
+        case RETROK_SLASH: return PEVB_KBD_SLASH;
+        case RETROK_DOWN: return PEVB_KBD_DOWN;
+        case RETROK_LEFT: return PEVB_KBD_LEFT;
+        case RETROK_RIGHT: return PEVB_KBD_RIGHT;
+        case RETROK_SPACE: return PEVB_KBD_SPACE;
+        case RETROK_ESCAPE: return PEVB_KBD_ESCAPE;
+        case RETROK_BACKSPACE: return PEVB_KBD_BACKSPACE;
+        case RETROK_HOME: return PEVB_KBD_HOME;
+        case RETROK_END: return PEVB_KBD_SOUND;
+        case RETROK_PAGEUP: return PEVB_KBD_CJK;
+        case RETROK_CAPSLOCK: return PEVB_KBD_CAPSLOCK;
+        default: return 0;
+    }
+}
+static unsigned picodrive_sc3000_modifier(unsigned id) {
+    switch (id) {
+        case RETROK_LSHIFT: return PEVB_KBD_LSHIFT;
+        case RETROK_RSHIFT: return PEVB_KBD_RSHIFT;
+        case RETROK_LCTRL:
+        case RETROK_RCTRL: return PEVB_KBD_CTRL;
+        case RETROK_LALT:
+        case RETROK_RALT: return PEVB_KBD_FUNC;
+        default: return 0;
+    }
+}
+static void picodrive_sc3000_poll_keyboard(void) {
+    unsigned key = 0, modifier = 0, id;
+    if (!input_state_cb) {
+        PicoIn.kbd = 0;
+        return;
+    }
+    for (id = 0; id < RETROK_LAST; id++) {
+        if (!input_state_cb(4, RETRO_DEVICE_KEYBOARD, 0, id))
+            continue;
+        if (!modifier)
+            modifier = picodrive_sc3000_modifier(id);
+        if (!key)
+            key = picodrive_sc3000_key(id);
+    }
+    PicoIn.kbd = (modifier << 8) | key;
+}
+"""
+            marker='void retro_run(void)\n{'
+            assert text.count(marker)==1, 'PicoDrive frame entry changed'
+            text=text.replace(marker,keyboard+'\n'+marker)
+            needle='   input_poll_cb();'
+            assert text.count(needle)==1
+            text=text.replace(needle,needle+'\n   if (PicoIn.hwSelect == PHWS_SC) picodrive_sc3000_poll_keyboard();\n   else PicoIn.kbd = 0;')
+            generated=OUT/'picodrive-sc3000-libretro.c';write(generated,text);patched.append(generated.resolve())
+        else:patched.append(source)
+    sources=patched
  if name=='genesis':
     patched=[]
     for source in sources:
         if source.name=='libretro.c' and source.parent.name=='libretro':
             # Capture the core's own header/CRC detection before frontend overrides.
             text='#define retro_load_game play_upstream_gun_load_game\n'+source.read_text()
-            text+='\n#undef retro_load_game\nstatic int playDetectedGun=0;\n'
+            text+='\n#undef retro_load_game\n#include \"'+str(ROOT/'src/main/cpp/play_genesis_diagnostics.h')+'\"\nstatic int playDetectedGun=0;\n'
             text+='__attribute__((visibility("default"))) int play_detect_lightgun(void) { return playDetectedGun; }\n'
             text+='''bool retro_load_game(const struct retro_game_info* info) {
   playDetectedGun=0;
@@ -84,7 +200,12 @@ play-manifest:
   // Begin detection from neutral joypads so Auto never inherits another game.
   input.system[0]=input.system[1]=SYSTEM_GAMEPAD;
   old_system[0]=old_system[1]=-1;
+  // The core caches a BIOS by region alone across unload/init. A new launch
+  // must read the selected firmware file even when its region has not changed.
+  playCdBiosCrc=0;
+  system_bios &= ~0x10;
   bool loaded=play_upstream_gun_load_game(info);
+  if(loaded && system_hw==SYSTEM_MCD) playLogCdMachine();
   if(loaded) for(int port=0;port<2;port++) {
     int device=input.system[port]==SYSTEM_LIGHTPHASER ? RETRO_DEVICE_PHASER :
       input.system[port]==SYSTEM_MENACER ? RETRO_DEVICE_MENACER :
@@ -95,6 +216,15 @@ play-manifest:
 }
 '''
             generated=OUT/'lightgun-genesis-libretro.c';write(generated,text);patched.append(generated.resolve())
+        elif source.name=='loadrom.c':
+            # Capture the actual loaded file before the core swaps bytes and
+            # initializes vectors in its in-memory copy.
+            text=source.read_text()
+            needle="        if (size > 0)\n        {\n          /* auto-detect CD hardware model */"
+            assert text.count(needle)==1, 'Pinned CD BIOS load path changed'
+            text=text.replace(needle,"        if (size > 0)\n        {\n          play_capture_cd_bios(scd.bootrom,(unsigned)size);\n          /* auto-detect CD hardware model */")
+            text='extern void play_capture_cd_bios(const unsigned char*,unsigned);\n'+text
+            generated=OUT/'bios-loadrom.c';write(generated,text);patched.append(generated.resolve())
         elif source.name in ('system.c','vdp_ctrl.c'):
             text=source.read_text()
             original='(work_ram[0x1ffb] & cart.special & HW_3D_GLASSES)'
@@ -103,6 +233,29 @@ play-manifest:
             if source.name=='system.c':
                 text+='\n__attribute__((visibility("default"))) int play_stereo_eye(void) { return (cart.special & HW_3D_GLASSES) ? ((work_ram[0x1ffb]&1) ? 0 : 1) : -1; }\n'
             generated=OUT/('stereo-'+source.name);write(generated,text);patched.append(generated.resolve())
+        else:patched.append(source)
+    sources=patched
+ if name=='vecx':
+    patched=[]
+    for source in sources:
+        if source.name=='libretro.c':
+            text=source.read_text()
+            start=text.index('#define STANDARD_BIOS')
+            end=text.index('static int WIDTH',start)
+            text=text[:start]+text[end:]
+            text=text.replace('memcpy(rom, bios_data, bios_data_size);',"""const char *directory = NULL;
+   char bios_path[4096];
+   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &directory) || !directory)
+      return false;
+   if (snprintf(bios_path, sizeof(bios_path), "%s/vecx.bin", directory) >= sizeof(bios_path))
+      return false;
+   FILE *bios = fopen(bios_path, "rb");
+   if (!bios) return false;
+   size_t count = fread(rom, 1, sizeof(rom), bios);
+   int trailing = fgetc(bios);
+   fclose(bios);
+   if (count != sizeof(rom) || trailing != EOF) return false;""")
+            generated=OUT/'vecx-libretro.c';write(generated,text);patched.append(generated.resolve())
         else:patched.append(source)
     sources=patched
  cmake.append('add_library('+name+' SHARED\n'+''.join('  "'+str(p)+'"\n'for p in dict.fromkeys(sources))+')\n')

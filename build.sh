@@ -22,6 +22,8 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     timeout 120 python3 scripts/test-additional-cores.py
     python3 scripts/test-nrg-import.py
     python3 scripts/test-cd-boot.py
+    python3 scripts/test-cd-regions.py
+    python3 scripts/test-region-host.py
     python3 scripts/test-sms-fm.py
     python3 scripts/test-lightgun-host.py
     python3 scripts/test-lightgun-cores.py

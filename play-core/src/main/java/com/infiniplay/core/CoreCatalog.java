@@ -3,7 +3,8 @@ import java.util.*;
 public final class CoreCatalog {
   public record Core(String id, String title, Console system, boolean bundled, String file) {}
   public static final List<Core> ALL =
-      List.of(built("virtualjaguar","Virtual Jaguar",Console.JAGUAR,"jaguar"),
+      List.of(built("vecx","VecX",Console.VECTREX,"vecx"),
+          built("virtualjaguar","Virtual Jaguar",Console.JAGUAR,"jaguar"),
           built("opera","Opera",Console.THREEDO,"opera"),
           built("beetle_saturn","Beetle Saturn",Console.SATURN,"saturn"),
           built("jaxe","JAXE · CHIP-8",Console.CHIP8,"jaxe"),
@@ -15,6 +16,7 @@ public final class CoreCatalog {
           built("handy", "Handy", Console.LYNX, "handy"),
           built("sg1000", "Genesis Plus GX · SG-1000", Console.SG1000, "genesis"),
           built("sms", "Genesis Plus GX · Master System", Console.MASTERSYSTEM, "genesis"),
+          built("picodrive_sc3000", "PicoDrive · SC-3000", Console.SC3000, "picodrive"),
           built("gg", "Genesis Plus GX · Game Gear", Console.GAMEGEAR, "genesis"),
           built("fceumm", "FCEUmm", Console.NES, "fceumm"),
           built("quicknes", "QuickNES", Console.NES, "quicknes"),

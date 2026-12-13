@@ -15,7 +15,7 @@ import java.nio.file.*
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** One readiness/transfer contract for all CD cores. Paths in the plan are relative to its private import. */
-internal class CdLoading private constructor(val root:File,val tracks:List<Track>,private val item:SelectionItem,private val selected:String) : Closeable {
+internal class CdLoading private constructor(val root:File,val tracks:List<Track>,private val item:SelectionItem,private val selected:String,val external:Boolean=false) : Closeable {
  data class Track(val path:String,val number:Int,val encodedBytes:Long,val waveFrames:Long,val raw:Boolean,val bigEndian:Boolean) {
   val length get()=if(raw)encodedBytes else waveFrames*4
  }
@@ -27,6 +27,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
  @Volatile var onReady:(Track)->Unit={}
  @Volatile var onError:(Track,Throwable)->Unit={_,_->}
  fun file(track:Track)=File(root,track.path)
+ fun ready(track:Track)=file(track).isFile && if(external)file(track).length()>0 else file(track).length()==track.encodedBytes
  fun track(path:String)=tracks.firstOrNull {it.path==path}
  fun prioritize(track:Track)=synchronized(monitor) {if(queue.remove(track))queue.addFirst(track);monitor.notifyAll()}
  fun start() {
@@ -38,26 +39,43 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
    try {
     lock.lockInterruptibly();held=true
     if(cancelled.get())return@Thread
-    if(tracks.all {file(it).isFile && file(it).length()==it.encodedBytes}) {tracks.forEach(onReady);return@Thread}
+    if(external) {
+     val announced=mutableSetOf<String>()
+     while(!cancelled.get()) {
+      tracks.filter {ready(it) && announced.add(it.path)}.forEach(onReady)
+      publish()
+      val missing=tracks.filter {!ready(it)}
+      if(missing.isEmpty())break
+      if(!root.isDirectory || File(root,".favorite-failed").exists()) {
+       missing.forEach {errors[it.path]=IOException("Favorite audio preparation stopped");onError(it,errors.getValue(it.path))}
+       publish();break
+      }
+      Thread.sleep(250)
+     }
+     return@Thread
+    }
+    if(tracks.all {ready(it)}) {tracks.forEach(onReady);return@Thread}
     MediaSources(context!!,item,selected.endsWith(MediaSources.ESTIMATED_SUFFIX)).use {source ->
      val first=source.entry()
      require(first.name==selected) {"The archive's selected disc changed since import"}
      val prefix=selected.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}
      while(!cancelled.get()) {
       val track=synchronized(monitor) {queue.pollFirst()} ?: break
-      if(file(track).isFile && file(track).length()==track.encodedBytes) {onReady(track);continue}
+      if(ready(track)) {onReady(track);continue}
       try {
        check(track.path.startsWith(prefix))
+       CdActivity.loading=CdActivity.Loading(root.absolutePath,track.number,0,track.encodedBytes)
        val node=first.relative(track.path.removePrefix(prefix))
        node.use {
         val target=file(track);target.parentFile!!.mkdirs();val part=File(target.parentFile,target.name+".part")
         try {
-         val copied=MediaSources.copyBounded(it,part,track.encodedBytes)
+         val copied=MediaSources.copyBounded(it,part,track.encodedBytes) {done,total -> CdActivity.loading=CdActivity.Loading(root.absolutePath,track.number,done,total)}
          require(copied==track.encodedBytes) {"Track ${track.number} changed since its disc layout was read"}
          Files.move(part.toPath(),target.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE)
         } finally {part.delete()}
        }
        PlayDiagnostics.event("cd.track.materialized","track=${track.number} file=${track.path} bytes=${track.encodedBytes}")
+       if(CdActivity.loading?.owner==root.absolutePath)CdActivity.loading=null
        publish();onReady(track)
       } catch(error:Throwable) {
        if(cancelled.get())break
@@ -72,12 +90,12 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
      publish()
     }
    }
-   finally {if(held)lock.unlock()}
+   finally {if(CdActivity.loading?.owner==root.absolutePath)CdActivity.loading=null;if(held)lock.unlock()}
   },"CD track loading").apply {start()}
  }
  private fun publish() {
   if(cancelled.get())return
-  val missing=tracks.filter { !file(it).isFile || file(it).length()!=it.encodedBytes }
+  val missing=tracks.filter {!ready(it)}
   CdActivity.backgroundRemaining=missing.size
   context?.let {ctx->PlayDiagnostics.snapshot("cd-loading",mapOf("directory" to root.relativeTo(File(ctx.filesDir,"games")).path,
    "pending_tracks" to missing.map {it.number},"materialized_tracks" to tracks.size-missing.size,"failed_tracks" to tracks.filter {errors.containsKey(it.path)}.map {it.number}))}
@@ -89,15 +107,16 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
   private val locks=java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.locks.ReentrantLock>()
   const val NAME=".cd-loading.json"
   val systems=setOf(Console.SEGACD,Console.PCECD,Console.SATURN,Console.PSX,Console.THREEDO)
-  fun save(root:File,item:SelectionItem,selected:String,tracks:List<Track>) {
+  fun save(root:File,item:SelectionItem,selected:String,tracks:List<Track>,external:Boolean=false) {
    if(tracks.isEmpty())return
-   val json=JSONObject().put("version",1).put("name",item.name).put("content",item.contentUri.toString())
+   val json=JSONObject().put("version",1).put("external",external).put("name",item.name).put("content",item.contentUri.toString())
     .put("source",item.authoritativeUri.toString()).put("selected",selected).put("tracks",JSONArray().apply {
      for(t in tracks)put(JSONObject().put("path",t.path).put("number",t.number).put("bytes",t.encodedBytes)
       .put("frames",t.waveFrames).put("raw",t.raw).put("bigEndian",t.bigEndian))
     })
    File(root,NAME).writeText(json.toString())
   }
+  fun saveExternal(root:File,tracks:List<Track>)=save(root,SelectionItem(Uri.EMPTY,"Favorite audio"),"disc.cue",tracks,true)
   fun load(context:Context,entry:File):CdLoading? {
    val games=File(context.filesDir,"games").canonicalFile
    var dir=entry.canonicalFile.parentFile
@@ -114,7 +133,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
        require(it.number in 1..99 && it.encodedBytes in 1..4L*1024*1024*1024 && (it.raw || it.waveFrames>0))
       }
      }
-     return CdLoading(dir,tracks,SelectionItem(Uri.parse(j.getString("content")),j.getString("name"),sourceReference=j.getString("source")),selected).attach(context)
+     return CdLoading(dir,tracks,SelectionItem(Uri.parse(j.getString("content")),j.getString("name"),sourceReference=j.getString("source")),selected,j.optBoolean("external")).attach(context)
     }
     dir=dir.parentFile
    }
@@ -134,9 +153,9 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
    }
    data.forEach {result.remove(it)};return result
   }
-  fun inspect(context:Context,source:MediaSources.Node,target:File,number:Int,raw:Boolean,bigEndian:Boolean):Track {
+  fun inspect(context:Context,source:MediaSources.Node,target:File,number:Int,raw:Boolean,bigEndian:Boolean,progress:(Long,Long?)->Unit={_,_->}):Track {
    val device=source.device()
-   if(device==null) {MediaSources.copyBounded(source,target,4L*1024*1024*1024);return inspectFile(context,target,number,raw,bigEndian)}
+   if(device==null) {MediaSources.copyBounded(source,target,4L*1024*1024*1024,progress);return inspectFile(context,target,number,raw,bigEndian)}
    require(device.size in 1..4L*1024*1024*1024) {"CD track exceeds import limit"}
    val cached=RangeCachedBlockDevice(device,maxCachedBlocks=16)
    try {

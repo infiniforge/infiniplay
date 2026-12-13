@@ -3,11 +3,19 @@ import java.io.*;
 import java.util.*;
 
 public final class Firmware {
-  public record Required(String name, String description, List<Long> sizes) {
+  public record Required(String name, String description, List<Long> sizes, List<String> entries) {
+    public Required(String name,String description,List<Long> sizes) {
+      this(name,description,sizes,switch(name==null?"":name) {
+        case "aes.zip" -> List.of("neo-epo.bin","000-lo.lo");
+        case "neogeo.zip" -> List.of("sp-u2.sp1","000-lo.lo","sfix.sfix","sm1.sm1");
+        default -> List.of();
+      });
+    }
     public Required {
       if (name == null || !name.matches("[A-Za-z0-9_.-]+") || name.equals(".."))
         throw new IllegalArgumentException("Invalid firmware name");
       sizes = List.copyOf(sizes);
+      entries = List.copyOf(entries);
     }
     public void validate(long size) {
       if (size <= 0 || size > 32 * 1024 * 1024L || !sizes.isEmpty() && !sizes.contains(size))
@@ -17,6 +25,7 @@ public final class Firmware {
   }
   public static List<Required> requirements(String core) {
     return switch (core) {
+      case "vecx" -> List.of(new Required("vecx.bin", "Vectrex system ROM", List.of(8192L)));
       case "beetle_saturn" -> List.of(
           new Required("sega_101.bin","Saturn Japan BIOS",List.of(524288L)),
           new Required("mpr-17933.bin","Saturn North America/Europe BIOS",List.of(524288L)));
@@ -52,6 +61,12 @@ public final class Firmware {
   /** Region-specific launch gate. Setup may still enumerate every supported BIOS. */
   public static List<Required> requirements(String core, MediaRegion.Region region) {
     if(region==null)return requirements(core);
+    if(core.equals("geolith_aes"))return List.of(new Required("aes.zip","Neo Geo AES "+region.title+" BIOS archive",List.of(),
+        List.of(region==MediaRegion.Region.JAPAN?"neo-po.bin":"neo-epo.bin","000-lo.lo")));
+    if(core.equals("geolith_mvs")) {
+      String bios=switch(region) {case JAPAN->"japan-j3.bin";case EUROPE->"sp-s2.sp1";case ASIA_NTSC->"sp-45.sp1";default->"sp-u2.sp1";};
+      return List.of(new Required("neogeo.zip","Neo Geo MVS "+region.title+" BIOS archive",List.of(),List.of(bios,"000-lo.lo","sfix.sfix","sm1.sm1")));
+    }
     if(core.equals("beetle_saturn")) {
       String name=region==MediaRegion.Region.JAPAN || region==MediaRegion.Region.ASIA_NTSC?"sega_101.bin":"mpr-17933.bin";
       return requirements(core).stream().filter(r->r.name().equals(name)).toList();
@@ -69,11 +84,7 @@ public final class Firmware {
   }
   public static void validateFile(Required required, File file) {
     required.validate(file.isFile() ? file.length() : 0);
-    List<String> entries = switch (required.name()) {
-      case "aes.zip" -> List.of("neo-epo.bin", "000-lo.lo");
-      case "neogeo.zip" -> List.of("sp-u2.sp1", "000-lo.lo", "sfix.sfix", "sm1.sm1");
-      default -> List.of();
-    };
+    List<String> entries = required.entries();
     if (!entries.isEmpty())
       try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
         for (String name : entries) {
@@ -81,7 +92,7 @@ public final class Firmware {
           if (entry == null || entry.isDirectory() || entry.getSize() <= 0
               || entry.getSize() > 8 * 1024 * 1024)
             throw new IllegalArgumentException(
-                "BIOS archive needs " + name + " for the selected USA profile");
+                "BIOS archive needs " + name + " for " + required.description());
         }
       } catch (IOException e) {
         throw new IllegalArgumentException("Unreadable BIOS archive", e);

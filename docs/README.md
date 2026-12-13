@@ -5,6 +5,8 @@
 - [Application responsibilities and status](APPLICATION.md)
 - [Bundled systems, core data and firmware](systems.md)
 - [Architecture, input and rendering](architecture.md)
+- [SC-3000 and Famicom keyboard input](keyboard-input.md)
+- [Master System paddle and Genesis mouse input](paddle-mouse.md)
 - [Browser, launch loading, recents, favorites and incoming files](browser.md)
 - [Storage, firmware and multi-disc imports](storage.md)
 - [Automatic media regions and matching BIOS prompts](media-regions.md)
@@ -30,3 +32,7 @@ Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto
 - [Shared CD loading, pending audio and drive activity](cd-loading.md).
 
 - [Shared debug actions](debug-actions.md): supplied button, long-press destination and report export.
+
+Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.
+
+[Browser and offline Favorites](browser.md) documents complete on-device copies, optional FLAC/MP3 disc export and per-source engine selection.

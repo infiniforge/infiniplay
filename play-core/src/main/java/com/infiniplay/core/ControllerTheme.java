@@ -7,6 +7,7 @@ public record ControllerTheme(
     int shell, int cap, int ink, int accent, String mediaLabel, boolean roundMedia) {
   public static ControllerTheme of(Console system) {
     return switch (system) {
+      case VECTREX -> new ControllerTheme(0xff292929,0xffeeeeee,0xff111111,0xffeeeeee,"⏏ EJECT",false);
       case JAGUAR -> new ControllerTheme(0xff292a30,0xffb63e3e,0xffffffff,0xffb63e3e,"⏏ EJECT",false);
       case THREEDO -> new ControllerTheme(0xff34383a,0xff676b70,0xffffffff,0xff4983a7,"⏏ OPEN",false);
       case SATURN -> new ControllerTheme(0xffaaaeb5,0xff666b75,0xff20212a,0xff4269a8,"⏏ OPEN",true);
@@ -21,7 +22,7 @@ public record ControllerTheme(
         new ControllerTheme(0xffc6c7b9, 0xff8d3158, 0xfff7e9ef, 0xff8d3158, "⏏ EJECT", false);
       case SNES ->
         new ControllerTheme(0xffb8bac5, 0xff6a6399, 0xffffffff, 0xff7666a4, "⏏ EJECT", false);
-      case MEGADRIVE, SEGACD, SEGA32X, MASTERSYSTEM, SG1000, GAMEGEAR ->
+      case MEGADRIVE, SEGACD, SEGA32X, MASTERSYSTEM, SC3000, SG1000, GAMEGEAR ->
         new ControllerTheme(0xff30313a, 0xff40434a, 0xffeeeeee, 0xffb74145, "⏏ OPEN", false);
       case PSX ->
         new ControllerTheme(0xffb3b6bf, 0xff858994, 0xff15262d, 0xff708a9a, "⏏ OPEN", true);

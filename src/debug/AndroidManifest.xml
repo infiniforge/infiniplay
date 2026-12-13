@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <application>
+  <activity android:name=".PlayDebugActivity" android:exported="true" android:label="InfiniPlay Debug" android:icon="@android:drawable/ic_menu_info_details" android:taskAffinity="com.infiniplay.debug" android:launchMode="singleTask">
+   <intent-filter android:priority="-100"><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+ </application>
+</manifest>

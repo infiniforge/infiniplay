@@ -100,3 +100,6 @@
 [submodule "libraries/libinfinibug"]
 	path = libraries/libinfinibug
 	url = https://github.com/infiniforge/libinfinibug.git
+[submodule "third_party/vecx"]
+	path = third_party/vecx
+	url = https://github.com/libretro/libretro-vecx.git

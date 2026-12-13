@@ -75,12 +75,12 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 
 - [ ] ColecoVision
 - [ ] Mattel Intellivision
-- [ ] Vectrex
+- [x] Vectrex — bundled VecX; playback confirmed by the user on 2026-12-04
 - [ ] Magnavox Odyssey²
 - [ ] Fairchild Channel F
 - [ ] Bally Astrocade
 - [ ] Emerson Arcadia 2001
-- [?] 3DO Interactive Multiplayer — bundled Opera
+- [?] 3DO Interactive Multiplayer — bundled Opera; rendering/FMV user-confirmed, controller fix awaiting device confirmation
 - [ ] Philips CD-i
 - [?] Bandai WonderSwan
 - [?] WonderSwan Color

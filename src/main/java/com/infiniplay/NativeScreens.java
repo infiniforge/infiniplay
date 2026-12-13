@@ -1,5 +1,5 @@
 package com.infiniplay;
-/** Call on the Libretro GL thread, after the host has loaded its native library. */
+/** App-owned JNI helpers available after the host has loaded its native library. */
 public final class NativeScreens {
   /** Configure app-private bounded logging before the core starts; no GL-thread wait. */
   public static native void debugLog(String path);
@@ -10,6 +10,9 @@ public final class NativeScreens {
   public static native void stereo(Class<?> callback, String corePath, float[] rectangle);
   public static native void gun(int port,float x,float y,boolean pressed);
   public static native void resetGuns();
+  /** Thread-safe ingress for relative mouse motion and buttons from Android input events. */
+  public static native void mouse(int port,int dx,int dy,int buttons,int wheel);
+  public static native void resetMouse();
   public static native int detectGun(String corePath);
   public static native void set(float[] rectangles);
   public static native void setN64Deinterlace(boolean enabled);

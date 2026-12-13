@@ -1,14 +1,17 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.12 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.13 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
-- Twenty-five compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
+- Vectrex cartridges use bundled VecX with an analog joystick, four numbered buttons and a tall display. Select `.vec` ROMs; supply your own 8,192-byte `vecx.bin` when prompted. Vectrex playback was confirmed by the user on 2026-12-04.
+- Twenty-six compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
 - Automatic light-gun detection for known NES, Master System, Genesis and SNES games, with per-game manual overrides and tap/drag aiming. See [touch light guns](docs/lightguns.md).
+- SC-3000 .sc programs through PicoDrive, with hardware and on-screen keyboard input. FCEUmm can connect the Famicom Family BASIC keyboard expansion.
+- Optional Master System paddle control and Genesis Plus GX Mega Mouse, with a touch slider, touchscreen gestures and Android mouse input. See [paddle and mouse controls](docs/paddle-mouse.md).
 - USB/Bluetooth Android HID gamepads and joysticks, up to four player assignments, touch D-pads, sticks and buttons.
 - Portrait and landscape profiles with controller-specific colors and markings. Drag/pinch controls or edit size/position numerically; each console and orientation retains its own layout.
 - Game displays use nearly the full view width in either orientation, preserve aspect ratio and align near the top of the play area. DS/3DS keep their stacked screen proportions, scaled hinge gap and bottom-screen touch mapping; DS defaults to a 64-pixel gap. A compact translucent pause/settings button overlays the play area, while touch controls remain customizable. DS bundles DeSmuME; 3DS bundles Citra and requires OpenGL ES 3.2 and decrypted content.
-- Embedded InfiniSelect browsing, immediate file/View/Share launch, Recents and Favorites links. Media-region detection selects matching Sega CD, Saturn and PlayStation BIOS requirements. Missing required firmware interrupts launch and resumes the same game after selection; see [media regions](docs/media-regions.md).
+- Embedded InfiniSelect browsing, immediate file/View/Share launch, Recents and Favorites links. A shared region policy detects cartridge/CD headers, applies native region options and selects matching Sega CD, Saturn and PlayStation BIOS requirements. Per-game overrides cover ambiguous regional hardware. Missing required firmware interrupts launch and resumes the same game after selection; see [media regions](docs/media-regions.md).
 - FDS and multi-CD games share on-screen hardware-themed Eject/Open, Insert and previous/next media controls. No disk menu. Import M3U sets, including their CUE/BIN companions.
 - Per-game/core save memory and a manual save-state slot. N64 offers a per-game Bob deinterlacing toggle for interlaced titles. Source media remains unchanged.
 
@@ -25,7 +28,7 @@ export ANDROID_HOME=/path/to/android-sdk
 ./build.sh --max-workers=2 --console=plain
 ```
 
-Output: `InfiniPlay-debug.apk`. Termux builds use `clang`, `cmake`, `ninja`, `patchelf`, `aapt2`, Python 3 and the packaged C++ runtime; desktop builds use the NDK. Native libraries are aligned for 16 KiB pages. The first build needs network access. Submodule and lock-file commits must match. The build initializes the pinned core dependencies, omitting unused large-project frontend/test dependencies. PSP/3DS use isolated upstream CMake builds; their outputs are packaged through the same app build. Missing tracked Citra build inputs are supplied from pinned Git blobs in an app-owned source view, preserving vendor working trees; see [dependency integration](docs/dependency-integration.md#missing-tracked-citra-build-inputs).
+Output: `InfiniPlay-debug.apk`. Termux builds use `clang`, `cmake`, `ninja`, `patchelf`, `aapt2`, Python 3 and the packaged C++ runtime; desktop builds use the NDK. Native libraries are aligned for 16 KiB pages. The first build needs network access. Submodule and lock-file commits must match. The build initializes the pinned core dependencies, omitting unused large-project frontend/test dependencies. PSP/3DS use isolated upstream CMake builds; their outputs are packaged through the same app build. Missing tracked Citra and Snes9x build inputs are supplied from pinned Git blobs in app-owned source views, preserving vendor working trees; see [dependency integration](docs/dependency-integration.md#missing-tracked-citra-build-inputs).
 
 Regenerate the icon with `python3 scripts/build-app-icons.py` (requires `rsvg-convert`). It uses the suite's checked-in SVG outline/infinity-overlay method. `artwork/play.svg` has a transparent base background.
 
@@ -43,7 +46,7 @@ Numbered ISO/MP3 sets can create a confirmed, estimated private CUE when the ori
 
 Archive imports choose the first playable ROM/disc in stable filename order,
 keep referenced CD tracks together, and browse archive directories/entries through
-InfiniSelect. Folder owns decompression and negotiates positional entry access. NRG CDs normalize to BIN/CUE; encoded CUE audio
+InfiniSelect. Folder owns decompression and negotiates positional entry access; reference-backed CD data tracks read on demand through InfiniSelect random-access handles without extraction. NRG CDs normalize to BIN/CUE; encoded CUE audio
 retains its original files, with native WAV/Vorbis playback or Sound's positional
 PCM views. See [media import and limits](docs/media-import.md).
 
@@ -56,3 +59,5 @@ show drive activity and continue with a track-loading notice while pending audio
 is temporarily silent. Data and the accurate disc layout are required first.
 
 Debug builds share [standard screenshot/log export actions](docs/debug-actions.md).
+
+Favorites can save complete offline media under `infini/play/media/favorites/`, including disc companions. Supported monolithic Mode-1/CDDA BIN sets offer ISO + FLAC/MP3 + CUE ZIP export, retaining originals. [Browser and offline favorites](docs/browser.md).

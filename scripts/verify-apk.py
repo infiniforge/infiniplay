@@ -4,7 +4,7 @@ from pathlib import Path
 import sys,zipfile,tempfile,subprocess,struct,re,os
 ROOT=Path(__file__).resolve().parents[1]
 apk=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'InfiniPlay-debug.apk'
-expected={'jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','libretrodroid'}
+expected={'vecx','jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','libretrodroid'}
 names={'lib'+name+'.so'for name in expected}
 # Explicitly declared Vault/Store/Sound native payloads; retain an exact inventory.
 names.update({'libc++_shared.so','lib7-Zip-JBinding.so','libzstd-jni-1.5.7-11.so',
@@ -41,6 +41,7 @@ with zipfile.ZipFile(apk) as z,tempfile.TemporaryDirectory(prefix='apk-check-',d
     assert 'classes.dex'in z.namelist()and 'assets/notices.txt'in z.namelist()
     notices=z.read('assets/notices.txt').decode()
     assert 'Thank you to the Libretro project'in notices and 'Libretro API header license'in notices
-    for label in ('PCSX-ReARMed','DeSmuME','PPSSPP','Citra','Boost Software License','Android Open Source Project'):
+    for label in ('PCSX-ReARMed','DeSmuME','PPSSPP','Citra','Boost Software License','Android Open Source Project','Jump3r'):
         assert label in notices, ('Missing core attribution/license',label)
-print('APK verified: 25 cores, host, archive/audio libraries, ARM64, 16 KiB pages, portable native dependencies, Libretro acknowledgments and no broad storage permissions')
+    assert 'META-INF/libinfinisound/JUMP3R-LICENSE.txt' in z.namelist(), 'Missing MP3 encoder license'
+print('APK verified: bundled cores, host, archive/audio libraries, ARM64, 16 KiB pages, portable native dependencies, Libretro acknowledgments and no broad storage permissions')

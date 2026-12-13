@@ -136,3 +136,21 @@ Since 0.5.11, `media.region` records detected/selected regions and the detection
 source; the launch snapshot includes the region and detail. Reports enumerate
 all supported regional BIOS filenames. [Media-region detection](media-regions.md)
 now selects CD Europe for this header before requesting missing firmware.
+
+In 0.5.13, Sega CD core logs include `InfiniPlay CD machine`: the actual console
+region, video standard, version register, loader BIOS-slot region tag and BIOS CRC32.
+The report's firmware inventory includes SHA-1 and CRC32 of the private file.
+Compare the two CRCs before attributing a boot-time region error to the selected
+file. Requested options alone do not establish which machine/BIOS actually ran.
+A failed `.local` hostname lookup is a name-resolution failure; keep-alive traffic
+cannot restore a hostname the network resolver cannot currently resolve.
+
+Startup diagnostics begin in the Application before Activity construction. The play screen shows status and the standard debug action before validating media/firmware or loading native code. Invalid library records, mismatched engines and missing firmware stay visible as startup errors. If the emulator process exits without a normal Activity return, the library shows a startup-failure notice with debug export instead of silently returning to browsing. These paths require handset verification for process-start failures.
+
+The isolated session process now uses `:play_session` rather than the former `:emulator` identity. The user confirmed that startup worked after this change on 2026-12-05, following repeated ten-second launches canceled before any emulator Application startup. The exported reports do not establish the Android-side cause. Process attachment is logged before Application.onCreate and Activity construction.
+
+Loading windows wait 250 ms before appearing to avoid flashes during fast preparation/startup steps. Step text and byte progress update immediately; repeated updates retain the original deadline, and completion or Activity pause cancels a pending window. The inline session preparation status and debug action remain available immediately.
+
+Startup reports distinguish process attachment from core initialization. Ten-second Android cancellations without a session attachment can use a single guarded compatibility retry in the existing Play process. Acknowledged startups and reported Java/native crashes or ANRs are excluded. Debug APK launcher ordering keeps ordinary InfiniPlay preferred over the separate InfiniPlay Debug entry.
+
+The 2026-12-05 handset report records the compatibility retry followed by successful PC Engine CD startup, confirmed by the user. A subsequent MP3 Favorite attempt correctly selected conversion but rejected the app-private output because its trusted base used an Android path alias; the host now canonicalizes that base before constructing the session output, without relaxing the converter’s symlink checks.

@@ -22,7 +22,7 @@ internal class QueuedCdAudio(private val context:Context,private val directory:F
   val header=if(wave)CdAudio.waveHeader(spec.waveFrames) else byteArrayOf()
   val view=View(path,spec,file,wave,header);views[path]=view
   CdActivity.register(path,CdActivity.Track(spec.number,{!isReady(view)},{failed.containsKey(path)},{loading?.prioritize(spec)}))
-  if(file.isFile && file.length()==spec.encodedBytes)warm(view)
+  if(loading?.ready(spec) ?: (file.isFile && file.length()==spec.encodedBytes))warm(view)
   return spec.length+header.size
  }
  val isPreparing get()=pending.isNotEmpty()
@@ -32,7 +32,7 @@ internal class QueuedCdAudio(private val context:Context,private val directory:F
  fun materialized(spec:CdLoading.Track) {views.values.filter {it.spec.path==spec.path}.forEach(::warm)}
  fun materializationFailed(spec:CdLoading.Track,error:Throwable) {views.values.filter {it.spec.path==spec.path}.forEach {failed[it.path]=error}}
  private fun request(v:View,block:Long) {
-  if(closed.get() || block*blockSize>=v.spec.length || !v.file.isFile || v.file.length()!=v.spec.encodedBytes)return
+  if(closed.get() || block*blockSize>=v.spec.length || !(loading?.ready(v.spec) ?: (v.file.isFile && v.file.length()==v.spec.encodedBytes)))return
   val key="${v.path}:$block"
   if(synchronized(cache){cache.containsKey(key)} || failed.containsKey(v.path) || !pending.add(key))return
   executor.execute {
@@ -41,11 +41,11 @@ internal class QueuedCdAudio(private val context:Context,private val directory:F
     val position=block*blockSize
     val count=minOf(blockSize,v.spec.length-position).toInt();val data=ByteArray(count)
     if(v.spec.raw) {
-     RandomAccessFile(v.file,"r").use {it.seek(position);it.readFully(data)}
+     RemoteMedia.readFully(context,v.file,position,data)
     } else {
      val wave=sources.remove(v.path) ?: run {
       while(sources.size>=2) {val first=sources.entries.first();sources.remove(first.key);first.value.close()}
-      val input=FileAudioInput(v.file,v.file.name+if(v.spec.bigEndian)".cdda-be" else "")
+      val input=RemoteMedia.audioInput(context,v.file,v.spec.bigEndian) ?: FileAudioInput(v.file,v.file.name+if(v.spec.bigEndian)".cdda-be" else "")
       val digest=java.security.MessageDigest.getInstance("SHA-256").digest(v.path.toByteArray()).take(16).joinToString("") {"%02x".format(it.toInt() and 255)}
       val scratch=File(directory,"queued-$digest.cache")
       CdAudio.open(input,scratch,4L*1024*1024*1024,cancelled={closed.get()},frameCountCache=CdLoading.lengthCache(context,v.file,v.spec.bigEndian)).also {
@@ -98,6 +98,6 @@ internal class QueuedCdAudio(private val context:Context,private val directory:F
 
 /** JNI-facing registry uses session-owned Java readers, avoiding kernel caching of temporary silence. */
 internal object CdTrackReads {
- @Volatile var session:QueuedCdAudio?=null
- @JvmStatic fun read(path:String,offset:Long,data:ByteArray,size:Int):Int=session?.read(path,offset,data,size) ?: -1
+ @Volatile var session:CdAudioSession?=null
+ @JvmStatic fun read(path:String,offset:Long,data:ByteArray,size:Int):Int=session?.readPrivate(path,offset,data,size) ?: -1
 }

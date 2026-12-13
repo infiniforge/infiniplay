@@ -9,7 +9,8 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | Atari 7800 | ProSystem | `.a78`, `.bin` | None |
 | Atari Lynx | Handy | `.lnx`, `.lyx` | `lynxboot.img`, 512 bytes |
 | Sega SG-1000 | Genesis Plus GX | `.sg` | None |
-| Master System | Genesis Plus GX | `.sms` | None |
+| Master System | Genesis Plus GX | `.sms` | None; optional Light Phaser and paddle peripherals |
+| Sega SC-3000 | PicoDrive | `.sc` | None |
 | Game Gear | Genesis Plus GX | `.gg` | None |
 | NES/Famicom | FCEUmm, QuickNES | `.nes` | None |
 | Famicom Disk System | FCEUmm + standard disk adapter | `.fds` | `disksys.rom`, 8,192 bytes |
@@ -17,10 +18,10 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | Super Nintendo | Snes9x 2010 | `.sfc`, `.smc` | None for ordinary cartridges; special coprocessor content may have core-specific needs |
 | PC Engine / TurboGrafx-16 | Beetle PCE Fast | `.pce` | None |
 | PC Engine CD | Beetle PCE Fast | `.cue` + tracks, `.chd`, `.m3u` | `syscard3.pce`, 262,144 bytes (also accepts a 512-byte copier header) |
-| Mega Drive / Genesis | Genesis Plus GX | `.md`, `.gen`, `.smd`, `.bin` | None |
+| Mega Drive / Genesis | Genesis Plus GX | `.md`, `.gen`, `.smd`, `.bin` | None; optional Mega Mouse peripheral |
 | Mega-CD / Sega CD | Genesis Plus GX | `.cue` + tracks, `.chd`, `.iso`, `.m3u` | Automatically selects USA/Europe/Japan from media; `bios_CD_U.bin` / `bios_CD_E.bin` / `bios_CD_J.bin`, 131,072 bytes each; only the selected region is required |
 | Sega 32X | PicoDrive | `.32x` | Core's replacement bootstrap; no external BIOS required for this profile |
-| Neo Geo AES / MVS | Geolith | `.neo` cartridges | AES: `aes.zip` containing `neo-epo.bin`, `000-lo.lo`. MVS: `neogeo.zip` containing `sp-u2.sp1`, `000-lo.lo`, `sfix.sfix`, `sm1.sm1`. Initial profiles use USA region |
+| Neo Geo AES / MVS | Geolith | `.neo` cartridges | AES: `aes.zip`; MVS: `neogeo.zip`. [Regional BIOS members](media-regions.md) are validated for the selected Japan/USA/Europe/Asia machine. Per-game region choice selects USA/Japan/Europe/Asia |
 | Virtual Boy | Beetle VB | `.vb`, `.vboy` | None |
 | Game Boy Advance | mGBA | `.gba`, `.agb` | None: built-in HLE BIOS |
 | Neo Geo Pocket | Beetle NeoPop | `.ngp` | None: built-in HLE BIOS |
@@ -35,7 +36,7 @@ The first batch targets systems through the SNES generation, including Sega's CD
 
 Neo Geo uses the TerraOnion `.neo` format; Geolith does not load MAME-style ZIP game sets. No game conversion or copyrighted game content is distributed. The core also contains Neo Geo CD functionality, but the app does not expose a Neo Geo CD profile in this batch.
 
-Unambiguous filename extensions select their system automatically. Generic `.bin`, `.rom`, `.iso`, `.cue`, `.chd` and `.m3u` files use the system selected before import. SG-1000/Master System/Game Gear force their machine type rather than relying solely on cartridge heuristics. Sega CD selects its regional entry from imported media at launch; see [media regions](media-regions.md). The 32X profile uses a six-button pad; Mega Drive/Genesis and Sega CD default to the original three-button arrangement. The 5200 profile includes the complete keypad and analog stick. Neo Geo uses the four colored arcade buttons, and Virtual Boy uses two distinct D-pads.
+Unambiguous filename extensions select their system automatically. Generic `.bin`, `.rom`, `.iso`, `.cue`, `.chd` and `.m3u` files use the system selected before import. SG-1000/Master System/Game Gear force their machine type rather than relying solely on cartridge heuristics. SC-3000 uses a separate PicoDrive profile and supports hardware and on-screen keyboards. Sega CD selects its regional entry from imported media at launch; see [media regions](media-regions.md). The 32X profile uses a six-button pad; Mega Drive/Genesis and Sega CD default to the original three-button arrangement. Master System paddle and Genesis Mega Mouse peripherals are optional per game; see [paddle and mouse controls](paddle-mouse.md). The 5200 profile includes the complete keypad and analog stick. Neo Geo uses the four colored arcade buttons, and Virtual Boy uses two distinct D-pads.
 
 Virtual Boy defaults to flat red/black output. Tap the rendered game screen to reveal the stereo output slider; see [stereoscopic output](stereo.md) for anaglyph, parallel, cross-eye, Cardboard and tilt modes. The right hardware stick controls the second D-pad.
 
@@ -96,6 +97,9 @@ need further compatibility work. CHIP-8X, CHIP-10 and Mega-Chip are roadmap
 entries, not supported dialect claims. A full 1–F/0 keypad maps to the core's
 public RetroPad inputs. Jaguar exposes A/B/C, Pause/Option and all twelve keypad
 keys; Saturn uses a six-button pad with L/R; 3DO exposes A/B/C, L/R, P and X.
+For Famicom BASIC, FCEUmm can connect its Family Keyboard expansion from the
+pause menu; its on-screen keyboard and hardware-keyboard events leave the two
+standard controller ports available.
 
 All four engines are source-built at exact pins with unmodified upstream
 checkouts. New profiles remain awaiting device/game confirmation. Saturn uses
@@ -107,3 +111,9 @@ Supported single-session Nero NRG CDs can now be imported for PlayStation,
 Saturn, Sega CD, PC Engine CD and 3DO. They normalize to the existing BIN/CUE
 core inputs; this does not add DVD or multisession support. Encoded CUE audio
 uses Sound's installed codecs and CD PCM preparation. See [media import](media-import.md).
+
+Vectrex uses pinned VecX with software vector rendering, a 33:41 display, analog joystick and four numbered buttons. `.vec` selects Vectrex; ambiguous `.bin` requires a system choice. Vectrex playback was confirmed by the user on 2026-12-04.
+
+Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.
+
+3DO input: the session explicitly connects Opera port 0 as a standard joypad and disables unused ports, with one active input device for compatibility. Touch controls include A/B/C, L/R, P and X plus the D-pad. Native checks inspect Opera’s peripheral bus for every direction/button press and release; game/device controller acceptance remains pending.

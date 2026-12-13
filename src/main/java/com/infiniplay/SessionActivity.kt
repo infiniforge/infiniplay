@@ -13,9 +13,10 @@ import com.swordfish.libretrodroid.*
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-class SessionActivity : Activity(), LifecycleOwner {
+open class SessionActivity : Activity(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle
         get() = registry
@@ -31,7 +32,8 @@ class SessionActivity : Activity(), LifecycleOwner {
     private data class Axis(val port: Int, val stick: Int, val x: Float, val y: Float)
 
     private val axes = mutableMapOf<String, Axis>()
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadExecutor { task -> Thread(task,"PlaySessionWork") }
+    private var preparationText: TextView? = null
     private lateinit var loadingOverlay: LoadingOverlay
     private var starting = true
     private var ready = false
@@ -40,6 +42,17 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var sourceDialogShowing = false
     @Volatile private var lightGunDevice = TouchLightGun.OFF
     @Volatile private var lightGunSelection = TouchLightGun.AUTO
+    @Volatile private var paddleEnabled = false
+    @Volatile private var mouseEnabled = false
+    private var paddleTouchPosition: Float? = null
+    private var paddleControl: PaddleControlView? = null
+    private var mouseTouchPointer = MotionEvent.INVALID_POINTER_ID
+    private var mouseTouchLastX = 0f
+    private var mouseTouchLastY = 0f
+    private var mouseTouchRemainderX = 0f
+    private var mouseTouchRemainderY = 0f
+    private var mouseTouchButtons = 0
+    private val physicalMousePositions = mutableMapOf<Int, Pair<Float, Float>>()
     private var closing = false
     private var coreFailed = false
     private lateinit var mediaRow: LinearLayout
@@ -50,6 +63,15 @@ class SessionActivity : Activity(), LifecycleOwner {
     private var media = intArrayOf(0, 0, 0, 0)
     private var labels = emptyList<String>()
     private var menuControl: View? = null
+    private var debugControl: View? = null
+    private var keyboardToggle: View? = null
+    private var keyboardPanel: VirtualKeyboardView? = null
+    private val physicalKeyboardHeld = linkedSetOf<Int>()
+    private var famicomKeyboardConnected = false
+    // LibretroDroid reserves event port 4 for the app-owned keyboard event set.
+    private val keyboardEventPort = 4
+    private val famicomFamilyKeyboardDevice = 1283
+    private var debugGesture = false
     private var controlsHidden = false
     private var wakeGesture = false
     private var screenTap = false
@@ -68,7 +90,8 @@ class SessionActivity : Activity(), LifecycleOwner {
     private val hideControls = object : Runnable {
         override fun run() {
             if(!active || controlsHidden || !::pad.isInitialized) return
-            if(starting || menu || sourceDialogShowing || (::pad.isInitialized && pad.editing)) {
+            if(starting || menu || sourceDialogShowing || keyboardPanel?.visibility == View.VISIBLE ||
+                (::pad.isInitialized && pad.editing)) {
                 touchHandler.postDelayed(this,TouchControlsTimeout.DELAY_MILLIS);return
             }
             val remaining=touchIdle.remaining(SystemClock.uptimeMillis())
@@ -76,6 +99,8 @@ class SessionActivity : Activity(), LifecycleOwner {
             controlsHidden=true
             pad.release();pad.controlsVisible=false;pad.invalidate()
             menuControl?.visibility=View.INVISIBLE
+            keyboardToggle?.visibility=View.INVISIBLE
+            paddleControl?.visibility=View.INVISIBLE
             mediaRow.alpha=0f
             if(stereoRow?.visibility==View.VISIBLE) { stereoRow?.visibility=View.GONE;geometry() }
         }
@@ -86,6 +111,8 @@ class SessionActivity : Activity(), LifecycleOwner {
     }
     private fun revealControls() {
         controlsHidden=false;if(::pad.isInitialized) { pad.controlsVisible=true;pad.invalidate() };menuControl?.visibility=View.VISIBLE
+        if (::core.isInitialized && keyboardInputEnabled()) keyboardToggle?.visibility=View.VISIBLE
+        if(paddleEnabled) paddleControl?.visibility=View.VISIBLE
         if(::mediaRow.isInitialized) mediaRow.alpha=1f
     }
     private fun hitsOverlay(view: View?, rawX: Float, rawY: Float): Boolean {
@@ -93,11 +120,127 @@ class SessionActivity : Activity(), LifecycleOwner {
         val location=IntArray(2);view.getLocationOnScreen(location)
         return rawX>=location[0] && rawX<location[0]+view.width && rawY>=location[1] && rawY<location[1]+view.height
     }
+    private fun routeTouchMouse(event: MotionEvent,x: Float,y: Float): Boolean {
+        if(!mouseEnabled || !active || !ready || menu) return false
+        val active=mouseTouchPointer
+        if(active!=MotionEvent.INVALID_POINTER_ID) {
+            when(event.actionMasked) {
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    mouseTouchButtons=mouseTouchButtons or (1 shl 3)
+                    NativeScreens.mouse(TouchMouse.PORT,0,0,mouseTouchButtons,0)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val index=event.findPointerIndex(active)
+                    if(index>=0) {
+                        val px=event.rawX
+                        val py=event.rawY
+                        val screen=pad.screens.firstOrNull()?.destination()
+                        if(screen!=null) {
+                            val unitsX=(px-mouseTouchLastX)*320f/screen.width().toFloat()+mouseTouchRemainderX
+                            val unitsY=(py-mouseTouchLastY)*224f/screen.height().toFloat()+mouseTouchRemainderY
+                            val dx=unitsX.toInt();val dy=unitsY.toInt()
+                            mouseTouchRemainderX=unitsX-dx;mouseTouchRemainderY=unitsY-dy
+                            NativeScreens.mouse(TouchMouse.PORT,dx,-dy,mouseTouchButtons,0)
+                        }
+                        mouseTouchLastX=px;mouseTouchLastY=py
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if(event.getPointerId(event.actionIndex)==active) {
+                        mouseTouchPointer=MotionEvent.INVALID_POINTER_ID;mouseTouchButtons=0
+                        NativeScreens.mouse(TouchMouse.PORT,0,0,0,0)
+                    } else {
+                        mouseTouchButtons=mouseTouchButtons and (1 shl 3).inv()
+                        NativeScreens.mouse(TouchMouse.PORT,0,0,mouseTouchButtons,0)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                    mouseTouchPointer=MotionEvent.INVALID_POINTER_ID;mouseTouchButtons=0
+                    mouseTouchRemainderX=0f;mouseTouchRemainderY=0f
+                    NativeScreens.mouse(TouchMouse.PORT,0,0,0,0)
+                    return true
+                }
+                else -> return true
+            }
+        }
+        if(event.actionMasked!=MotionEvent.ACTION_DOWN) return false
+        val screen=pad.screens.firstOrNull()?.destination() ?: return false
+        if(!screen.contains(x.toDouble(),y.toDouble()) || pad.isControlAt(x,y)) return false
+        mouseTouchPointer=event.getPointerId(0);mouseTouchLastX=event.rawX;mouseTouchLastY=event.rawY
+        mouseTouchRemainderX=0f;mouseTouchRemainderY=0f;mouseTouchButtons=1 shl 2
+        NativeScreens.mouse(TouchMouse.PORT,0,0,mouseTouchButtons,0)
+        return true
+    }
+
+    private fun libretroMouseButtons(state: Int): Int {
+        var buttons=0
+        if(state and MotionEvent.BUTTON_PRIMARY!=0) buttons=buttons or (1 shl 2)
+        if(state and MotionEvent.BUTTON_SECONDARY!=0) buttons=buttons or (1 shl 3)
+        if(state and MotionEvent.BUTTON_TERTIARY!=0) buttons=buttons or (1 shl 6)
+        return buttons
+    }
+
+    private fun routePhysicalMouse(event: MotionEvent): Boolean {
+        if(!mouseEnabled || !active || !ready || menu || !event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
+        val id=event.deviceId
+        val buttons=libretroMouseButtons(event.buttonState)
+        when(event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER -> {
+                physicalMousePositions[id]=event.x to event.y
+                NativeScreens.mouse(TouchMouse.PORT,0,0,buttons,0)
+                return true
+            }
+            MotionEvent.ACTION_HOVER_MOVE,MotionEvent.ACTION_MOVE -> {
+                val previous=physicalMousePositions.put(id,event.x to event.y)
+                if(previous!=null) NativeScreens.mouse(TouchMouse.PORT,
+                    (event.x-previous.first).roundToInt(),-(event.y-previous.second).roundToInt(),buttons,0)
+                else NativeScreens.mouse(TouchMouse.PORT,0,0,buttons,0)
+                return true
+            }
+            MotionEvent.ACTION_BUTTON_PRESS,MotionEvent.ACTION_BUTTON_RELEASE -> {
+                NativeScreens.mouse(TouchMouse.PORT,0,0,buttons,0)
+                return true
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                var wheel=0
+                val vertical=event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if(vertical>0) wheel=wheel or (1 shl 4) else if(vertical<0) wheel=wheel or (1 shl 5)
+                NativeScreens.mouse(TouchMouse.PORT,0,0,buttons,wheel)
+                return true
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                physicalMousePositions.remove(id)
+                NativeScreens.mouse(TouchMouse.PORT,0,0,0,0)
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun releaseMouseInput() {
+        mouseTouchPointer=MotionEvent.INVALID_POINTER_ID
+        mouseTouchButtons=0;mouseTouchRemainderX=0f;mouseTouchRemainderY=0f
+        physicalMousePositions.clear()
+        if(::retro.isInitialized) NativeScreens.resetMouse()
+    }
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if(!::pad.isInitialized) return super.dispatchTouchEvent(event)
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)debugGesture=hitsOverlay(debugControl,event.rawX,event.rawY)
+        if(debugGesture) {
+            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL)debugGesture=false
+            return super.dispatchTouchEvent(event)
+        }
         val now=SystemClock.uptimeMillis()
         val location=IntArray(2);pad.getLocationOnScreen(location)
         val x=event.rawX-location[0];val y=event.rawY-location[1]
+        if (routeTouchMouse(event,x,y)) {
+            touchIdle.touch(now,if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL)) 0 else event.pointerCount)
+            scheduleControlsHide()
+            return true
+        }
         if(event.actionMasked==MotionEvent.ACTION_DOWN) {
             downX=event.rawX;downY=event.rawY;downTime=now
             val aiming=lightGunDevice.port()>=0 && pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) }
@@ -105,6 +248,8 @@ class SessionActivity : Activity(), LifecycleOwner {
             screenTap=lightGunDevice.port()<0 && pad.screens.any { it.destination().contains(x.toDouble(),y.toDouble()) } &&
                 (controlsHidden || !pad.isControlAt(x,y)) && !pad.editing &&
                 !hitsOverlay(menuControl,event.rawX,event.rawY) && !hitsOverlay(stereoRow,event.rawX,event.rawY) &&
+                !hitsOverlay(keyboardToggle,event.rawX,event.rawY) && !hitsOverlay(keyboardPanel,event.rawX,event.rawY) &&
+                !hitsOverlay(paddleControl,event.rawX,event.rawY) &&
                 !hitsOverlay(if(::mediaRow.isInitialized) mediaRow else null,event.rawX,event.rawY)
             if(controlsHidden && !aiming) revealControls()
         }
@@ -150,45 +295,52 @@ class SessionActivity : Activity(), LifecycleOwner {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         PlayDiagnostics.initialize(this)
+        if(this !is CompatibilitySessionActivity && SessionStartup.superseded(this,intent)) {finish();return}
+        SessionStartup.entered(this,intent)
+        PlayDiagnostics.event("session.enter","game=${intent.getStringExtra("game")} core=${intent.getStringExtra("core")}")
+        loadingOverlay=LoadingOverlay(this)
+        showPreparationScreen()
+        // Let Android draw the status and debug controls before startup work.
+        window.decorView.post {
+            if(!isFinishing && !isDestroyed)runCatching {prepareSession()}.onFailure {showPreparationError(it)}
+        }
+    }
+
+    private fun prepareSession() {
         PlayDiagnostics.nativeCapture(this)
         CdActivity.reset()
         store = PlayStore(this)
-        game =
-            store.games().firstOrNull { it.id == intent.getStringExtra("game") }
-                ?: run {
-                    finish()
-                    return
-                }
-        core =
-            runCatching { CoreCatalog.get(intent.getStringExtra("core") ?: "") }
-                .getOrElse {
-                    finish()
-                    return
-                }
+        game = store.games().firstOrNull { it.id == intent.getStringExtra("game") }
+            ?: error("The selected game's prepared media is missing or its library record is invalid. Open the original media again.")
+        loadingOverlay.mediaName(game.sourceName.ifBlank {game.name})
+        core = CoreCatalog.get(intent.getStringExtra("core") ?: "")
+        famicomKeyboardConnected =
+            game.system == Console.NES && core.id() == "fceumm" &&
+                getSharedPreferences("keyboards", MODE_PRIVATE).getBoolean(game.id, false)
         mediaRegion = runCatching { MediaRegion.Region.valueOf(intent.getStringExtra("region") ?: "") }.getOrNull()
-        if (
-            core.system() != game.system ||
-                Firmware.missing(core.id(), File(filesDir, "firmware/${core.id()}"),mediaRegion).isNotEmpty()
-        ) {
-            finish()
-            return
-        }
-        PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "starting"))
+        check(core.system()==game.system) {"The selected engine ${core.id()} does not support ${game.system}."}
+        val missing=Firmware.missing(core.id(),File(filesDir,"firmware/${core.id()}"),mediaRegion)
+        check(missing.isEmpty()) {"Required firmware is missing or invalid: ${missing.joinToString {it.name()}}"}
+        PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "starting","region" to (mediaRegion?.name ?: "core-auto")))
         PlayDiagnostics.event("session.start","game=${game.name} core=${core.id()} entry=${game.file}")
         requestedOrientation = store.orientation()
-        loadingOverlay=LoadingOverlay(this)
-        loadingOverlay.show("Preparing ${game.name}…")
+        preparationText?.text="Preparing ${game.name}…"
+        PlayDiagnostics.event("session.prepare.begin","game=${game.id} core=${core.id()}")
         worker.execute {
             val prepared=runCatching {
                 CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
                     allowVorbis=core.id()=="beetle_saturn" || core.id()=="pcecd" || core.id().startsWith("segacd_"),
                     rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems,
-                    onProgress={message->runOnUiThread {if(active && starting && !isFinishing && !isDestroyed)loadingOverlay.show(message)}})
+                    onProgress={message->runOnUiThread {if(starting && !isFinishing && !isDestroyed) {
+                        preparationText?.text=message
+                        PlayDiagnostics.event("session.prepare.progress",message)
+                    }}})
             }
             runOnUiThread {
                 if(isDestroyed || isFinishing) {prepared.getOrNull()?.close();return@runOnUiThread}
                 prepared.onSuccess { audio ->
                     cdAudio=audio
+                    PlayDiagnostics.event("session.prepare.ready","entry=${audio.entry.name}")
                     loadingOverlay.hide()
                     runCatching {startGame()}.onFailure {showPreparationError(it)}
                 }.onFailure {showPreparationError(it)}
@@ -196,10 +348,27 @@ class SessionActivity : Activity(), LifecycleOwner {
         }
     }
 
+    private fun showPreparationScreen() {
+        val box=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+            setBackgroundColor(PlayUi.background)
+            setPadding(24,24,24,24)
+        }
+        box.addView(PlayUi.label(this,"Starting emulator",22f))
+        box.addView(ProgressBar(this))
+        preparationText=PlayUi.label(this,"Checking media and engine…").apply {gravity=Gravity.CENTER}
+        box.addView(preparationText)
+        if(org.infiniforge.bug.InfiniBug.enabled(this))box.addView(org.infiniforge.bug.InfiniBug.button(this).apply {
+            setOnClickListener {PlayDiagnostics.share(this@SessionActivity)}
+        })
+        box.addView(PlayUi.button(this,"Return to library") {audioClosing.set(true);finish()})
+        setContentView(box)
+    }
+
     private fun showPreparationError(error:Throwable) {
         PlayDiagnostics.failure("session.prepare.failed",error)
-        loadingOverlay.hide();starting=false;coreFailed=true
-        AlertDialog.Builder(this).setTitle("Unable to prepare CD audio").setMessage(error.message ?: error.javaClass.simpleName)
+        loadingOverlay.hide();preparationText?.text=error.message ?: "Preparation failed";starting=false;coreFailed=true
+        AlertDialog.Builder(this).setTitle("Unable to start game").setMessage(error.message ?: error.javaClass.simpleName)
             .setPositiveButton("Return to library") {_,_->finish()}
             .setNeutralButton("Offload debug information",null).setOnCancelListener {finish()}.show()
             .also {PlayDiagnostics.keepShareButton(it,this)}
@@ -211,12 +380,15 @@ class SessionActivity : Activity(), LifecycleOwner {
             if (core.bundled()) File(applicationInfo.nativeLibraryDir, core.file()).absolutePath
             else
                 store.corePath(core.id())
-                    ?: run {
-                        finish()
-                        return
-                    }
+                    ?: error("The selected engine ${core.id()} is unavailable. Choose another engine or install it again.")
         lightGunSelection=getSharedPreferences("lightguns",MODE_PRIVATE).getInt(game.id,TouchLightGun.AUTO)
         lightGunDevice=if(!TouchLightGun.supported(game.system,core.id())) TouchLightGun.OFF else TouchLightGun.resolve(game.system,lightGunSelection,0)
+        paddleEnabled=TouchPaddle.supported(game.system,core.id()) &&
+            getSharedPreferences("paddles",MODE_PRIVATE).getBoolean(game.id,false)
+        mouseEnabled=TouchMouse.supported(game.system,core.id()) &&
+            getSharedPreferences("mice",MODE_PRIVATE).getBoolean(game.id,false)
+        paddleTouchPosition=null
+        physicalMousePositions.clear()
         stereoPath = path
         StereoVideo.system = game.system
         StereoVideo.selected = 0
@@ -268,7 +440,7 @@ class SessionActivity : Activity(), LifecycleOwner {
                 fitsSystemWindows = true
             }
         setContentView(box)
-        loadingOverlay = LoadingOverlay(this)
+        preparationText=null
         val area = FrameLayout(this)
         box.addView(area, LinearLayout.LayoutParams(-1, 0, 1f))
         retro = GLRetroView(this, data)
@@ -293,6 +465,16 @@ class SessionActivity : Activity(), LifecycleOwner {
                 onChanged = { store.saveLayout(game.system, portrait(), controls) }
             }
         area.addView(pad, FrameLayout.LayoutParams(-1, -1))
+        if (TouchPaddle.supported(game.system,core.id())) {
+            val density=resources.displayMetrics.density
+            val sliderWidth=minOf((resources.displayMetrics.widthPixels*.62f).toInt(),(360*density).toInt())
+            paddleControl=PaddleControlView(this).apply {
+                visibility=if(paddleEnabled) View.VISIBLE else View.GONE
+                onPosition={ value -> analog("touch:paddle",TouchPaddle.PORT,
+                    GLRetroView.MOTION_SOURCE_ANALOG_LEFT,value,0f) }
+            }
+            area.addView(paddleControl,FrameLayout.LayoutParams(sliderWidth,(56*density).toInt(),Gravity.CENTER))
+        } else paddleControl=null
         if(game.system in CdLoading.systems) {
             cdIndicator=CdDriveIndicator(this)
             area.addView(cdIndicator,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.END))
@@ -346,6 +528,38 @@ class SessionActivity : Activity(), LifecycleOwner {
                 topMargin = (10 * density).toInt()
             },
         )
+        if(org.infiniforge.bug.InfiniBug.enabled(this))area.addView(
+            org.infiniforge.bug.InfiniBug.button(this).apply {debugControl=this;setOnClickListener {PlayDiagnostics.share(this@SessionActivity)}},
+            FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.RIGHT).apply {topMargin=(10*density).toInt();rightMargin=(10*density).toInt()})
+        if (keyboardControlSupported()) {
+            keyboardToggle = Button(this).apply {
+                text = "⌨"
+                contentDescription = "Show on-screen keyboard"
+                visibility = if (keyboardInputEnabled()) View.VISIBLE else View.GONE
+                setOnClickListener { toggleVirtualKeyboard() }
+            }
+            area.addView(keyboardToggle, FrameLayout.LayoutParams(
+                (48 * density).toInt(), (44 * density).toInt(), Gravity.TOP or Gravity.LEFT
+            ).apply {
+                leftMargin = (10 * density).toInt()
+                topMargin = (64 * density).toInt()
+            })
+            keyboardPanel = VirtualKeyboardView(this) { action, keyCode ->
+                sendKeyboardEvent(action, keyCode)
+            }.apply {
+                visibility = View.GONE
+                elevation = 12 * density
+            }
+            area.addView(keyboardPanel, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                (if (portrait()) 260 * density else 200 * density).toInt(),
+                Gravity.BOTTOM
+            ).apply {
+                leftMargin = (6 * density).toInt()
+                rightMargin = (6 * density).toInt()
+                bottomMargin = (6 * density).toInt()
+            })
+        }
         mediaRow =
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -406,12 +620,17 @@ class SessionActivity : Activity(), LifecycleOwner {
                         PlayDiagnostics.event("core.surface.ready","core=${core.id()}")
                         retro.queueEvent {
                             StereoVideo.newSurface()
+                            NativeScreens.resetMouse()
                             NativeScreens.stereo(null,null,null)
                             for (p in 0..3) {
                                 NativeScreens.key(p, -1, false)
                                 if (game.system == Console.ATARI5200)
                                     retro.setControllerType(p, 769)
+                                if (core.id() == "opera")
+                                    retro.setControllerType(p, if (p == 0) 1 else 0)
                             }
+                            if (game.system == Console.NES && core.id() == "fceumm")
+                                retro.setControllerType(4, if (famicomKeyboardConnected) famicomFamilyKeyboardDevice else 1)
                             applyLightGun()
                             NativeScreens.setN64Deinterlace(
                                 core.id() == "mupen64plus_next" && store.n64Deinterlace(game.id)
@@ -424,11 +643,17 @@ class SessionActivity : Activity(), LifecycleOwner {
                         if (starting) {
                             starting = false
                             PlayDiagnostics.event("core.first.frame","core=${core.id()}")
-                            PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "running"))
+                            PlayDiagnostics.snapshot("session",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to core.id(),"entry" to game.file,"directory" to game.id,"stage" to "running","region" to (mediaRegion?.name ?: "core-auto")))
                             touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
                             loadingOverlay.hide()
                         }
-                        if (++frames % 120 == 0) mediaCommand(0, 0)
+                        if (++frames == 120) worker.execute {
+                            runCatching {
+                                store.coreSucceeded(game.source, game.system, core.id())
+                                PlayCollections(this@SessionActivity).successful(game)
+                            }.onFailure { PlayDiagnostics.event("collection.success.failed", it.toString()) }
+                        }
+                        if (frames % 120 == 0) mediaCommand(0, 0)
                         if(frames%600==0) PlayDiagnostics.event("core.running","core=${core.id()} frames=$frames media=${media.joinToString()}")
                     }
                 }
@@ -458,8 +683,11 @@ class SessionActivity : Activity(), LifecycleOwner {
                 }
             }
         }
+        if(active && starting)loadingOverlay.show("Starting ${game.name}…")
+        PlayDiagnostics.event("core.create.begin","core=${core.id()}")
         registry.currentState = Lifecycle.State.CREATED
         registry.addObserver(retro)
+        PlayDiagnostics.event("core.create.ready","core=${core.id()}")
         if(active) {
             router.start()
             registry.currentState=Lifecycle.State.RESUMED
@@ -583,8 +811,15 @@ class SessionActivity : Activity(), LifecycleOwner {
 
     private fun analog(source: String, port: Int, stick: Int, x: Float, y: Float) {
         if (!ready) return
+        val paddleAxis = paddleEnabled && TouchPaddle.supported(game.system,core.id()) &&
+            port == TouchPaddle.PORT && stick == GLRetroView.MOTION_SOURCE_ANALOG_LEFT
+        if (paddleAxis && source == "touch:paddle") paddleTouchPosition=x.coerceIn(-1f,1f)
+        else if (paddleAxis && source.startsWith("hardware:") && (x != 0f || y != 0f)) {
+            paddleTouchPosition=null
+            axes.remove("touch:paddle")
+        }
         if (
-            stick == GLRetroView.MOTION_SOURCE_ANALOG_LEFT &&
+            !paddleAxis && stick == GLRetroView.MOTION_SOURCE_ANALOG_LEFT &&
                 game.system !in setOf(Console.ATARI5200, Console.N64, Console.PSP, Console.THREEDS)
         ) {
             applyChanges(
@@ -602,7 +837,9 @@ class SessionActivity : Activity(), LifecycleOwner {
         val values = axes.values.filter { it.port == port && it.stick == stick }
         fun strongest(get: (Axis) -> Float): Float =
             values.maxByOrNull { abs(get(it)) }?.let(get) ?: 0f
-        retro.sendMotionEvent(stick, strongest { it.x }, strongest { it.y }, port)
+        val outX=if(paddleAxis) paddleTouchPosition ?: strongest { it.x } else strongest { it.x }
+        val outY=if(paddleAxis) 0f else strongest { it.y }
+        retro.sendMotionEvent(stick, outX, outY, port)
     }
 
     private fun clear(prefix: String) {
@@ -644,9 +881,89 @@ class SessionActivity : Activity(), LifecycleOwner {
                 "${labels.getOrNull(media[1])?:"Disc ${media[1]+1} / ${media[0]}"}${if(out)" · open"else""}"
     }
 
+    private fun keyboardControlSupported() =
+        core.id() == "picodrive_sc3000" || (game.system == Console.NES && core.id() == "fceumm")
+
+    private fun keyboardInputEnabled() =
+        core.id() == "picodrive_sc3000" || (game.system == Console.NES &&
+            core.id() == "fceumm" && famicomKeyboardConnected)
+
+    private fun isKeyboardKey(code: Int) =
+        code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z ||
+            code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ||
+            code in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 ||
+            code in setOf(
+                KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD,
+                KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_LEFT_BRACKET,
+                KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_BACKSLASH,
+                KeyEvent.KEYCODE_SEMICOLON, KeyEvent.KEYCODE_APOSTROPHE, KeyEvent.KEYCODE_GRAVE,
+                KeyEvent.KEYCODE_SLASH, KeyEvent.KEYCODE_AT, KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL,
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_HOME,
+                KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_INSERT, KeyEvent.KEYCODE_PAGE_UP,
+                KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT,
+                KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
+                KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT, KeyEvent.KEYCODE_CAPS_LOCK,
+            )
+
+    private fun sendKeyboardEvent(action: Int, keyCode: Int) {
+        if (ready && keyboardInputEnabled() &&
+            action in setOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+            retro.sendKeyEvent(action, keyCode, keyboardEventPort)
+    }
+
+    private fun releasePhysicalKeyboard() {
+        if (::retro.isInitialized)
+            physicalKeyboardHeld.toList().forEach {
+                retro.sendKeyEvent(KeyEvent.ACTION_UP, it, keyboardEventPort)
+            }
+        physicalKeyboardHeld.clear()
+        keyboardPanel?.releaseAll()
+    }
+
+    private fun closeVirtualKeyboard() {
+        keyboardPanel?.releaseAll()
+        keyboardPanel?.visibility = View.GONE
+        keyboardToggle?.isSelected = false
+    }
+
+    private fun toggleVirtualKeyboard() {
+        val panel = keyboardPanel ?: return
+        if (!keyboardInputEnabled()) return
+        if (panel.visibility == View.VISIBLE) {
+            closeVirtualKeyboard()
+            touchIdle.touch(SystemClock.uptimeMillis(), 0)
+            scheduleControlsHide()
+        } else {
+            revealControls()
+            panel.visibility = View.VISIBLE
+            panel.bringToFront()
+            keyboardToggle?.bringToFront()
+            touchHandler.removeCallbacks(hideControls)
+        }
+    }
+
+    private fun toggleFamicomKeyboard() {
+        famicomKeyboardConnected = !famicomKeyboardConnected
+        getSharedPreferences("keyboards", MODE_PRIVATE).edit()
+            .putBoolean(game.id, famicomKeyboardConnected).apply()
+        if (!famicomKeyboardConnected) closeVirtualKeyboard()
+        val device = if (famicomKeyboardConnected) famicomFamilyKeyboardDevice else 1
+        retro.queueEvent { retro.setControllerType(4, device) }
+        keyboardToggle?.visibility =
+            if (famicomKeyboardConnected && !controlsHidden) View.VISIBLE else View.GONE
+        resumeFromMenu()
+        toast(if (famicomKeyboardConnected) "Family BASIC keyboard connected" else "Family BASIC keyboard disconnected")
+    }
+
     private fun pauseForMenu() {
         pad.release()
         clear("")
+        closeVirtualKeyboard()
+        releasePhysicalKeyboard()
+        releaseMouseInput()
         menu = true
         registry.currentState = Lifecycle.State.STARTED
     }
@@ -668,11 +985,31 @@ class SessionActivity : Activity(), LifecycleOwner {
     /** Called on the emulation GL thread after core initialization or device changes. */
     private fun applyLightGun() {
         NativeScreens.resetGuns()
-        if(!TouchLightGun.supported(game.system,core.id())) return
+        if (paddleEnabled && TouchPaddle.supported(game.system,core.id())) {
+            lightGunDevice=TouchLightGun.OFF
+            retro.setControllerType(TouchPaddle.PORT,TouchPaddle.DEVICE)
+            retro.setControllerType(1,1)
+            runOnUiThread { if(::pad.isInitialized) pad.lightGun=false }
+            return
+        }
+        if (mouseEnabled && TouchMouse.supported(game.system,core.id())) {
+            lightGunDevice=TouchLightGun.OFF
+            retro.setControllerType(TouchMouse.PORT,TouchMouse.DEVICE)
+            retro.setControllerType(1,1)
+            runOnUiThread { if(::pad.isInitialized) pad.lightGun=false }
+            return
+        }
+        if(!TouchLightGun.supported(game.system,core.id())) {
+            lightGunDevice=TouchLightGun.OFF
+            if(TouchMouse.supported(game.system,core.id())) {
+                retro.setControllerType(0,1);retro.setControllerType(1,1)
+            }
+            return
+        }
         lightGunDevice=TouchLightGun.resolve(game.system,lightGunSelection,
             if(lightGunSelection==TouchLightGun.AUTO) NativeScreens.detectGun(stereoPath) else 0)
         val enabled=lightGunDevice.port()>=0
-        runOnUiThread { pad.lightGun=enabled }
+        runOnUiThread { if(::pad.isInitialized) pad.lightGun=enabled }
         // Restore default joypads when disabling/changing an optional gun device.
         retro.setControllerType(0,1);retro.setControllerType(1,1)
         if(lightGunDevice.port()>=0) retro.setControllerType(lightGunDevice.port(),lightGunDevice.device())
@@ -687,9 +1024,39 @@ class SessionActivity : Activity(), LifecycleOwner {
             (lightGunSelection+1).coerceIn(0,choices.size)) { dialog,index ->
             pad.release();lightGunSelection=index-1
             getSharedPreferences("lightguns",MODE_PRIVATE).edit().putInt(game.id,lightGunSelection).apply()
+            if(lightGunSelection!=0) {
+                paddleEnabled=false;mouseEnabled=false;paddleTouchPosition=null
+                getSharedPreferences("paddles",MODE_PRIVATE).edit().putBoolean(game.id,false).apply()
+                getSharedPreferences("mice",MODE_PRIVATE).edit().putBoolean(game.id,false).apply()
+                paddleControl?.visibility=View.GONE;releaseMouseInput()
+                if(ready) analog("touch:paddle",TouchPaddle.PORT,GLRetroView.MOTION_SOURCE_ANALOG_LEFT,0f,0f)
+            }
             retro.queueEvent { applyLightGun() }
             dialog.dismiss();resumeFromMenu()
         }.setOnCancelListener { resumeFromMenu() }.show()
+    }
+
+    private fun toggleMasterSystemPaddle() {
+        if(!TouchPaddle.supported(game.system,core.id())) { resumeFromMenu();return }
+        paddleEnabled=!paddleEnabled
+        paddleTouchPosition=if(paddleEnabled) 0f else null
+        getSharedPreferences("paddles",MODE_PRIVATE).edit().putBoolean(game.id,paddleEnabled).apply()
+        paddleControl?.visibility=if(paddleEnabled && !controlsHidden) View.VISIBLE else View.GONE
+        if(ready) analog("touch:paddle",TouchPaddle.PORT,GLRetroView.MOTION_SOURCE_ANALOG_LEFT,
+            paddleTouchPosition ?: 0f,0f)
+        retro.queueEvent { applyLightGun() }
+        resumeFromMenu()
+        toast(if(paddleEnabled) "Master System paddle connected · left stick or touch slider" else "Master System paddle disconnected")
+    }
+
+    private fun toggleGenesisMouse() {
+        if(!TouchMouse.supported(game.system,core.id())) { resumeFromMenu();return }
+        mouseEnabled=!mouseEnabled
+        getSharedPreferences("mice",MODE_PRIVATE).edit().putBoolean(game.id,mouseEnabled).apply()
+        releaseMouseInput()
+        retro.queueEvent { applyLightGun() }
+        resumeFromMenu()
+        toast(if(mouseEnabled) "Genesis Mega Mouse connected · touch the game screen or use a mouse" else "Genesis Mega Mouse disconnected")
     }
 
     private fun masterSystemFm()=MasterSystemFm.stored(
@@ -702,6 +1069,17 @@ class SessionActivity : Activity(), LifecycleOwner {
                 getSharedPreferences("sms_fm",MODE_PRIVATE).edit().putString(game.id,modes[index].value).apply()
                 dialog.dismiss();resumeFromMenu();toast("FM setting saved · applies next launch")
             }.setOnCancelListener { resumeFromMenu() }.show()
+    }
+
+    private fun chooseRegion() {
+        val regions=MediaRegion.choices(game.system)
+        val selected=store.regionOverride(game.id)
+        val labels=listOf("Auto · detect or ask")+regions.map { it.title }
+        AlertDialog.Builder(this).setTitle("Region · next launch")
+            .setSingleChoiceItems(labels.toTypedArray(),if(selected==null) 0 else regions.indexOf(selected)+1) { dialog,index ->
+                store.regionOverride(game.id,regions.getOrNull(index-1))
+                dialog.dismiss();resumeFromMenu();toast("Region saved · applies next launch")
+            }.setOnCancelListener {resumeFromMenu()}.show()
     }
 
     private fun openMenu() {
@@ -725,8 +1103,18 @@ class SessionActivity : Activity(), LifecycleOwner {
         }
         val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
         if(gunMenuIndex>=0) menuItems.add("Touch light gun · ${if(lightGunSelection==TouchLightGun.AUTO) "Auto · " else ""}${lightGunDevice.label()}")
+        val paddleMenuIndex=if(TouchPaddle.supported(game.system,core.id())) menuItems.size else -1
+        if(paddleMenuIndex>=0) menuItems.add("Master System paddle · ${if(paddleEnabled) "On" else "Off"}")
+        val mouseMenuIndex=if(TouchMouse.supported(game.system,core.id())) menuItems.size else -1
+        if(mouseMenuIndex>=0) menuItems.add("Genesis Mega Mouse · ${if(mouseEnabled) "On" else "Off"}")
         val fmMenuIndex=if(core.id()=="sms") menuItems.size else -1
         if(fmMenuIndex>=0) menuItems.add("Yamaha FM · ${masterSystemFm().label}")
+        val keyboardMenuIndex =
+            if (game.system == Console.NES && core.id() == "fceumm") menuItems.size else -1
+        if (keyboardMenuIndex >= 0)
+            menuItems.add("Family BASIC keyboard · ${if (famicomKeyboardConnected) "Connected" else "Disconnected"}")
+        val regionMenuIndex=if(MediaRegion.supported(game.system))menuItems.size else -1
+        if(regionMenuIndex>=0)menuItems.add("Region · ${store.regionOverride(game.id)?.title ?: "Auto"}")
         val debugIndex=if(org.infiniforge.bug.InfiniBug.enabled(this))menuItems.size else -1
         if(debugIndex>=0)menuItems.add("Offload debug information")
         AlertDialog.Builder(this)
@@ -734,7 +1122,11 @@ class SessionActivity : Activity(), LifecycleOwner {
             .setItems(menuItems.toTypedArray()) { _, n ->
                 if(n==debugIndex) {resumeFromMenu();PlayDiagnostics.share(this);return@setItems}
                 if(n==gunMenuIndex) { chooseLightGun();return@setItems }
+                if(n==paddleMenuIndex) { toggleMasterSystemPaddle();return@setItems }
+                if(n==mouseMenuIndex) { toggleGenesisMouse();return@setItems }
                 if(n==fmMenuIndex) { chooseMasterSystemFm();return@setItems }
+                if(n==keyboardMenuIndex) { toggleFamicomKeyboard();return@setItems }
+                if(n==regionMenuIndex) {chooseRegion();return@setItems}
                 when (n) {
                     0 -> resumeFromMenu()
                     1 -> {
@@ -906,6 +1298,12 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (!isDestroyed) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
+    override fun finish() {
+        PlayDiagnostics.event("session.finish","ready=$ready failed=$coreFailed")
+        setResult(RESULT_OK)
+        super.finish()
+    }
+
     override fun onStart() {
         super.onStart()
         if (::router.isInitialized) router.start()
@@ -928,7 +1326,7 @@ class SessionActivity : Activity(), LifecycleOwner {
         touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
         if(::pad.isInitialized) pad.post { geometry() }
         tilt.reset();updateStereoSensor()
-        if (starting && ::loadingOverlay.isInitialized)
+        if (starting && ::retro.isInitialized && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
         if (::retro.isInitialized && !menu && !coreFailed) registry.currentState = Lifecycle.State.RESUMED
     }
@@ -941,6 +1339,9 @@ class SessionActivity : Activity(), LifecycleOwner {
         if (::pad.isInitialized) {
             pad.release()
             clear("")
+            closeVirtualKeyboard()
+            releasePhysicalKeyboard()
+            releaseMouseInput()
             if (!closing) saveRam()
         }
         active = false
@@ -968,13 +1369,33 @@ class SessionActivity : Activity(), LifecycleOwner {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (active && starting && ::loadingOverlay.isInitialized)
+        if (active && starting && ::retro.isInitialized && ::loadingOverlay.isInitialized)
             loadingOverlay.show("Starting ${game.name}…")
         if(::pad.isInitialized)pad.post { geometry() }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent) =
-        if (::router.isInitialized && router.key(event)) true else super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val keyboardDevice = event.device?.let {
+            it.supportsSource(InputDevice.SOURCE_KEYBOARD) &&
+                !it.supportsSource(InputDevice.SOURCE_GAMEPAD) &&
+                !it.supportsSource(InputDevice.SOURCE_JOYSTICK)
+        } == true
+        if (::core.isInitialized && ::retro.isInitialized && ready && !menu && keyboardInputEnabled() &&
+            keyboardDevice && isKeyboardKey(event.keyCode) &&
+            event.action in setOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount == 0 && physicalKeyboardHeld.add(event.keyCode))
+                    retro.sendKeyEvent(event.action, event.keyCode, keyboardEventPort)
+            } else if (physicalKeyboardHeld.remove(event.keyCode)) {
+                retro.sendKeyEvent(event.action, event.keyCode, keyboardEventPort)
+            }
+            return true
+        }
+        return if (::router.isInitialized && router.key(event)) true else super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        if (routePhysicalMouse(event)) true else super.dispatchGenericMotionEvent(event)
 
     override fun onGenericMotionEvent(event: MotionEvent) =
         if (::router.isInitialized && router.motion(event)) true
@@ -982,6 +1403,7 @@ class SessionActivity : Activity(), LifecycleOwner {
 
     @Deprecated("Activity back bridge")
     override fun onBackPressed() {
-        if (menu) resumeFromMenu() else openMenu()
+        if (!::retro.isInitialized) {audioClosing.set(true);finish()}
+        else if (menu) resumeFromMenu() else openMenu()
     }
 }

@@ -62,3 +62,5 @@ Version 0.5.0 pins four additional sources in `third-party.lock.json`:
 The four upstream working trees remain unmodified. Only their declared source
 manifests are compiled; their test ROMs, screenshots and standalone frontends are
 not APK assets. The generated notices collect the pinned license texts.
+
+Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.

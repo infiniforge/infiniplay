@@ -10,12 +10,14 @@ import org.json.*
 
 /** Fresh atomic file reads keep launcher and emulator process settings consistent. */
 class PlayStore(private val context: Context) {
+    companion object {private val gamesLock=Any()}
     data class Game(
         val id: String,
         val name: String,
         val system: Console,
         val file: String,
         val source: String,
+        val sourceName: String = "",
     )
 
     private fun read(name: String) =
@@ -92,6 +94,47 @@ class PlayStore(private val context: Context) {
         update("settings.json") { it.put("gap.${system.name}", value) }
     }
 
+    data class OfflineFavorite(val source:String,val name:String,val mime:String,val system:Console)
+    fun originalSource(source:String):String {
+        read("source-aliases.json").optString(source).takeIf {it.isNotBlank()}?.let {return it}
+        val saved=read("offline-favorites.json")
+        return saved.keys().asSequence().firstOrNull { saved.optJSONObject(it)?.optString("source")==source } ?: source
+    }
+    fun offlineFavorite(source:String):OfflineFavorite? = runCatching {
+        val value=read("offline-favorites.json").getJSONObject(originalSource(source))
+        OfflineFavorite(value.getString("source"),value.getString("name"),value.getString("mime"),Console.valueOf(value.getString("system")))
+    }.getOrNull()
+    fun offlineFavorite(original:String,value:OfflineFavorite) {
+        val canonical=originalSource(original)
+        update("source-aliases.json") {it.put(value.source,canonical)}
+        update("offline-favorites.json") {it.put(canonical,JSONObject().put("source",value.source).put("name",value.name).put("mime",value.mime).put("system",value.system.name))}
+    }
+
+    fun itemCore(source: String, system: Console): String =
+        read("item-cores.json").optString(originalSource(source)).takeIf { id ->
+            CoreCatalog.ALL.any { it.id() == id && it.system() == system }
+        } ?: read("successful-cores.json").optString(originalSource(source)).takeIf { id ->
+            CoreCatalog.ALL.any { it.id() == id && it.system() == system }
+        } ?: preferredCore(system)
+
+    fun successfulSystem(source: String): Console? = read("successful-cores.json")
+        .optString(originalSource(source)).let { id -> CoreCatalog.ALL.firstOrNull { it.id() == id }?.system() }
+
+    fun coreAttempt(source: String, id: String) {
+        CoreCatalog.get(id) // The actual core may be a region-compatible replacement.
+        update("item-cores.json") { it.remove(originalSource(source)) }
+    }
+
+    fun coreSucceeded(source: String, system: Console, id: String) {
+        require(CoreCatalog.get(id).system() == system)
+        update("successful-cores.json") { it.put(originalSource(source), id) }
+    }
+
+    fun itemCore(source: String, system: Console, id: String) {
+        require(CoreCatalog.get(id).system() == system)
+        update("item-cores.json") { it.put(originalSource(source), id) }
+    }
+
     fun preferredCore(system: Console): String =
         read("settings.json").optString("core.${system.name}").takeIf { id ->
             CoreCatalog.ALL.any { it.id() == id && it.system() == system }
@@ -107,6 +150,16 @@ class PlayStore(private val context: Context) {
 
     fun mediaRegion(gameId: String, region: MediaRegion.Region) {
         update("settings.json") { it.put("mediaRegion.$gameId", region.name) }
+    }
+
+    fun regionOverride(gameId: String): MediaRegion.Region? =
+        runCatching { MediaRegion.Region.valueOf(read("settings.json").optString("regionOverride.$gameId")) }.getOrNull()
+
+    fun regionOverride(gameId: String, region: MediaRegion.Region?) {
+        update("settings.json") { json ->
+            if(region==null) { json.remove("regionOverride.$gameId");json.remove("mediaRegion.$gameId") }
+            else json.put("regionOverride.$gameId",region.name)
+        }
     }
 
     fun corePath(id: String): String? =
@@ -151,6 +204,7 @@ class PlayStore(private val context: Context) {
                             ),
                             g.getString("file"),
                             g.optString("source"),
+                            g.optString("sourceName"),
                         )
                     }
                     .filter {
@@ -163,9 +217,27 @@ class PlayStore(private val context: Context) {
             }
             .getOrDefault(emptyList())
 
-    fun addGame(game: Game) {
+    fun findGame(source:String,system:Console?=null):Game? {
+        val aliases=linkedMapOf<String,String>()
+        val offline=read("offline-favorites.json")
+        offline.keys().forEach {original -> offline.optJSONObject(original)?.optString("source")?.takeIf {it.isNotBlank()}?.let {aliases[it]=original}}
+        val saved=read("source-aliases.json")
+        saved.keys().forEach {alias -> saved.optString(alias).takeIf {it.isNotBlank()}?.let {aliases[alias]=it}}
+        val canonical=aliases[source] ?: source
+        return games().firstOrNull {(system==null || it.system==system) && (aliases[it.source] ?: it.source)==canonical}
+    }
+
+    fun addGame(game: Game) = synchronized(gamesLock) {writeGames(games().filter {it.id!=game.id}+game)}
+
+    fun restoreGame(expected:Game,previous:Game?)=synchronized(gamesLock) {
+        val current=games()
+        if(current.firstOrNull {it.id==expected.id}?.file?.let {it!=expected.file}!=true)
+            writeGames(current.filter {it.id!=expected.id}+listOfNotNull(previous))
+    }
+
+    private fun writeGames(games:List<Game>) {
         val data = JSONArray()
-        (games().filter { it.id != game.id } + game).forEach {
+        games.forEach {
             data.put(
                 JSONObject()
                     .put("id", it.id)
@@ -173,6 +245,7 @@ class PlayStore(private val context: Context) {
                     .put("system", it.system.name)
                     .put("file", it.file)
                     .put("source", it.source)
+                    .put("sourceName", it.sourceName)
             )
         }
         val tmp = File(context.filesDir, "games.next")
