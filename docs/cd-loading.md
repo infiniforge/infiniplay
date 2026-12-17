@@ -19,6 +19,9 @@ frames while Play shows disc activity and keeps the pause menu available. A
 timed-out required read shows a disc error with a return to the library. Pausing
 or leaving a session shortens the wait so Android's lifecycle can proceed. A
 sequentially compressed archive may still take time to reach a distant offset.
+Vault streams the prefix without loading the complete image into memory, keeps a
+bounded temporary disk spool of decoded bytes, and permits a longer read window
+for slow archive decoding. A first distant seek still has to decode its prefix.
 
 Sound starts decoding when emulation asks for samples. It uses the disc’s published track length to expose PCM in roughly 23 ms blocks. A track with unknown duration can play while its length is still unknown. Pending blocks return silence, and subsequent reads use decoded samples at the current CD position. Reference-backed raw audio uses the same nonblocking queue. For a mixed BINARY CUE with uniform 2352-byte sectors and audio after all data tracks, Play keeps the original indices and reads the audio tail on its own provider handle. A music seek within that tail cannot make a core data read wait for it. Unreadable sources and decoder failures return silence and appear only in debug reports. Encoded audio with an estimated duration is padded or clipped to its published length. At most two decoders and a bounded memory cache serve each session.
 

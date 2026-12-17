@@ -140,7 +140,9 @@ internal object RemoteMedia {
 
         private fun load(path: String, window: Window): ByteArray {
             val started = System.nanoTime()
-            val deadline = started + TimeUnit.SECONDS.toNanos(60)
+            // Compressed archive entries may need to stream a large decoded prefix for a far sector.
+            // Keep the emulator session alive long enough for the provider to satisfy that read.
+            val deadline = started + TimeUnit.MINUTES.toNanos(10)
             val label = "file=${File(path).name} offset=${window.offset}"
             val pending = synchronized(dispatch) {
                 checkOpen()
