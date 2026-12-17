@@ -60,6 +60,10 @@ class PlayCollections(private val context: Context) {
         else storage.remove("favorites", profile, link)
     }
 
+    fun removeRecent(link:FileShortcut, system:Console) {
+        storage.remove("recents",profile(system),link)
+    }
+
     /** Refresh system metadata only after the core has rendered successfully. */
     fun successful(game: PlayStore.Game) {
         link("recents", game)

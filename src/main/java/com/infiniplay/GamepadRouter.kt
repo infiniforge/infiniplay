@@ -11,6 +11,7 @@ class GamepadRouter(
     private val analog: (String, Int, Int, Float, Float) -> Unit,
     private val removed: (String) -> Unit,
     private val changed: () -> Unit,
+    private val disconnected: () -> Unit = {},
 ) : InputManager.InputDeviceListener {
     private val manager = context.getSystemService(InputManager::class.java)
     private val store = PlayStore(context)
@@ -68,7 +69,7 @@ class GamepadRouter(
 
     override fun onInputDeviceRemoved(id: Int) {
         removed("hardware:$id:")
-        ports.remove(id)
+        if (ports.remove(id) != null) disconnected()
         changed()
     }
 

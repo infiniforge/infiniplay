@@ -25,14 +25,16 @@ See [touch light guns](lightguns.md) for tap/drag aiming, per-game peripherals, 
 
 Master System [Yamaha YM2413 FM audio](master-system-fm.md) offers per-game Auto/On/Off selection in the pause menu, applied on the next launch.
 
-- [Archive, NRG, CD audio and positional import](media-import.md).
+- [Archive, per-load listing cache, CloneCD, NRG and positional import](media-import.md).
 
 - [Debug reports and CD loading diagnostics](debugging.md), including per-track provider handle lifetime.
 
-- [Shared CD loading, pending audio and drive activity](cd-loading.md).
+- [CD loading, persistent offline Favorites and optical optimization](cd-loading.md).
 
 - [Shared debug actions](debug-actions.md): supplied button, long-press destination and report export.
 
 Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.
 
 [Browser and offline Favorites](browser.md) documents complete on-device copies, optional FLAC/MP3 disc export and per-source engine selection.
+
+- [SVG touch controls, Normal and Fluid modes](touch-controls.md)

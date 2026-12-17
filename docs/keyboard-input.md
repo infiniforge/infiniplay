@@ -3,6 +3,8 @@
 PicoDrive provides SC-3000 machine emulation. InfiniPlay exposes it as a separate
 system profile and routes .sc files to PicoDrive with the machine forced to
 SC-3000. The standard touch pad and an on-screen keyboard can be used together.
+The on-screen keyboard uses the extracted SVG keycaps and measured arrangement
+of the SC-3000 export model. See [SVG touch controls](touch-controls.md).
 USB and Bluetooth keyboards send key-down and key-up events into PicoDrive's
 SC-3000 key matrix, including Shift, Ctrl and Function modifiers.
 

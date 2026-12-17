@@ -2,6 +2,25 @@ package com.infiniplay.core;
 import java.util.*;
 /** Required machine selection prevents multi-system cores from booting a different console. */
 public final class CoreSettings {
+  public static final String PCE_LAST_SCANLINE = "pce_fast_last_scanline";
+  public static final String SEGA_CD_VIDEO_STANDARD = "genesis_plus_gx_vdp_mode";
+
+  public enum SegaCdVideoStandard {
+    AUTO("Auto (BIOS)", "auto"), PAL("PAL (50 Hz)", "50hz"), NTSC("NTSC (60 Hz)", "60hz");
+
+    public final String label;
+    public final String option;
+
+    SegaCdVideoStandard(String label, String option) {
+      this.label = label;
+      this.option = option;
+    }
+  }
+
+  public static String pceCdLastScanline(boolean trimBottom) {
+    return trimBottom ? "232" : "242";
+  }
+
   private static Map<String,String> chipQuirks(boolean xo) {
     var options=new HashMap<String,String>();
     String[] names={"0_ram_init","1_8xy6_8xye","2_fx55_fx65","3_bnnn","4_big_sprite_lores","5_00fe_00ff","6_sprite_wrapping","7_collision_enumeration","8_collision_bottom_of_screen","9_disable_undefined_VF_after_logical_OR_AND_XOR"};
@@ -25,7 +44,8 @@ public final class CoreSettings {
         Map.of("picodrive_input1", "6 button pad", "picodrive_input2", "6 button pad");
       case "picodrive_sc3000" -> Map.of("picodrive_smstype", "SC-3000",
           "picodrive_input1", "3 button pad", "picodrive_input2", "3 button pad");
-      case "pcecd" -> Map.of("pce_fast_cdbios", "System Card 3", "pce_fast_cdimagecache", "disabled");
+      case "pcecd" -> Map.of("pce_fast_cdbios", "System Card 3", "pce_fast_cdimagecache", "disabled",
+          PCE_LAST_SCANLINE, pceCdLastScanline(true));
       case "atari5200" -> Map.of("atari800_system", "5200", "atari800_keyboard", "poll");
       case "geolith_aes" -> Map.of("geolith_system_type", "aes");
       case "geolith_mvs" -> Map.of("geolith_system_type", "mvs");

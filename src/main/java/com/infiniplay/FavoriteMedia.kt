@@ -17,7 +17,16 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
   private fun discard(file:File) {if(file.exists() && !file.deleteRecursively())throw CleanupFailure(IOException("Cannot remove ${file.name}"))}
  }
  data class Prepared(val root:File,val entry:String,val files:List<String>,val source:String,val name:String,val mime:String,val archiveName:String?=null,val rangeConversion:Boolean=true):Closeable {
-  val convertible get()=rangeConversion && entry.substringAfterLast('.').lowercase() in setOf("cue","toc") && DiscFavoriteExport.canConvert(File(root,entry))
+  var optimizationEntry:String?=null
+  var subchannel:SubchannelDisc?=null
+  var optimizationUnavailable:String?=null
+  val convertible get()=rangeConversion && optimizationUnavailable==null && when(entry.substringAfterLast('.').lowercase()) {
+   "ccd" -> runCatching {
+    org.infiniforge.vault.disc.CloneCd.parse(entry,File(root,entry).readText()).tracks().any { it.control() and 4==0 }
+   }.getOrDefault(false)
+   "cue","toc" -> DiscFavoriteExport.canConvert(File(root,entry))
+   else -> false
+  }
   override fun close(){discard(root)}
  }
  fun prepare(item:SelectionItem,system:Console):Prepared {
@@ -26,6 +35,9 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
    val selected=InfiniSelect.requireSelectedSource(context,item.contentUri,item.authoritativeUri.toString(),item.name,item.mimeType,item.sizeBytes)
    require(!(selected.displayName ?: item.name).endsWith(".iflink",true) && selected.mimeType!=FileShortcut.MIME) {
     "Open the linked game first, then add its Recent item to offline Favorites"
+   }
+   selected.sizeBytes?.let { bytes ->
+    require(bytes <= root.usableSpace - 32L*1024*1024) { "Not enough space for the offline favorite" }
    }
    val archiveName=(selected.displayName ?: item.name).takeIf {MediaSources.isArchive(it)}?.let {MediaManifest.path(it.substringAfterLast('/'))}
    if(archiveName!=null && system !in CdLoading.systems)
@@ -53,7 +65,19 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
      }
     }
     val entry=MediaManifest.path(first.name);visit(entry,first,0)
-    Prepared(root,entry,files.toList(),media.source.authoritativeUri.toString(),archiveName ?: entry.substringAfterLast('/'),media.source.mimeType ?: item.mimeType,archiveName,rangeConversion)
+    Prepared(root,entry,files.toList(),media.source.authoritativeUri.toString(),archiveName ?: entry.substringAfterLast('/'),media.source.mimeType ?: item.mimeType,archiveName,rangeConversion).also { prepared ->
+     if(entry.endsWith(".ccd",true)) {
+      progress("Inspecting disc subchannels…",null,null)
+      try {
+       prepared.optimizationEntry=conversionDescriptor(prepared).relativeTo(root).path
+      } catch(disc:SubchannelDisc) {
+       prepared.subchannel=disc
+      } catch(error:IOException) {
+       if(error is InterruptedIOException || Thread.currentThread().isInterrupted)throw error
+       prepared.optimizationUnavailable=error.message
+      }
+     }
+    }
    }} catch(error:Exception) {
     if(archiveName==null || error is InterruptedIOException || Thread.currentThread().isInterrupted)throw error
     PlayDiagnostics.failure("favorite.conversion.inspect",error)
@@ -63,11 +87,13 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
   }catch(error:Throwable){discard(root);throw error}
  }
  /** Every external read is positional and bounded to this track through InfiniSelect. */
- private fun rangeInput(file:File,offset:Long,length:Long,held:MutableMap<File,android.os.ParcelFileDescriptor>?=null):InputStream {
+ private fun rangeInput(file:File,offset:Long,length:Long,held:MutableMap<File,io.github.gretchycat.infiniselect.RandomAccessSource>?=null):InputStream {
   require(offset>=0 && length>=0 && offset<=file.length()-length)
-  val remote=if(held!=null && RemoteMedia.reference(file)!=null)
-   held.getOrPut(file) {checkNotNull(RemoteMedia.open(context,file))}
-   else RemoteMedia.open(context,file)
+  val reference = RemoteMedia.reference(file)
+  val remote = reference?.let { ref ->
+   if (held == null) RemoteMedia.openSource(context, ref)
+   else held.getOrPut(file) { RemoteMedia.openSource(context, ref) }
+  }
   val local=if(remote==null)RandomAccessFile(file,"r") else null
   return object:InputStream() {
    var position=0L
@@ -77,7 +103,7 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
     if(count==0)return 0
     if(position>=length)return -1
     val wanted=minOf(count.toLong(),length-position).toInt()
-    val n=if(remote!=null)android.system.Os.pread(remote.fileDescriptor,bytes,start,wanted,offset+position)
+    val n=if(remote!=null)remote.readAt(checkNotNull(reference).offset+offset+position,bytes,start,wanted)
      else {local!!.seek(offset+position);local.read(bytes,start,wanted)}
     if(n<=0)throw EOFException("Truncated source track")
     position+=n;return n
@@ -94,7 +120,7 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
     val source=InfiniSelect.requireSource(context,prepared.source)
     val target=File(prepared.root,name)
     progress("Copying original archive $name…",null,null)
-    MediaImport(context,progress).copy(source,target,4L*1024*1024*1024)
+    MediaImport(context, progress = progress).copy(source,target,4L*1024*1024*1024)
     return Export(name,listOf(name to target),prepared.mime,null)
    }
    for(name in prepared.files) {
@@ -115,11 +141,17 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
    return Export(prepared.entry,prepared.files.map {it to File(prepared.root,it)},prepared.mime,null)
   }
   if(format==null)return original()
+  val sourceBytes=prepared.files.sumOf { File(prepared.root,it).length() }
+  require(sourceBytes <= (prepared.root.usableSpace - 32L*1024*1024) / 3) {
+   "Not enough space to convert and publish this disc"
+  }
   val scratch=liveDirectory ?: File(context.cacheDir.canonicalFile,"favorite-export-${UUID.randomUUID()}")
-  val readers=mutableMapOf<File,android.os.ParcelFileDescriptor>()
+  val readers=mutableMapOf<File,io.github.gretchycat.infiniselect.RandomAccessSource>()
+  prepared.subchannel?.let { return exportChd(prepared,it,scratch,unavailable) }
   try {
    val extension=if(format==CdAudioEncoder.Format.FLAC)"flac" else "mp3"
-   val zip=DiscFavoriteExport.convert(File(prepared.root,prepared.entry),scratch,extension,
+   val zip=DiscFavoriteExport.convert(prepared.optimizationEntry?.let {File(prepared.root,it)}
+    ?: conversionDescriptor(prepared),scratch,extension,
     {input,frames,output,report -> CdAudioEncoder.encode(input,output,frames,format) {done,total -> report.update("Encoding",done*4,total*4)}},
     {step,done,total -> progress(step,done,total)},
     {source,offset,length -> rangeInput(source,offset,length,readers)},
@@ -128,6 +160,8 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
    if(liveDirectory==null)scratch.listFiles().orEmpty().filter {it!=zip}.forEach {it.deleteRecursively()}
    val entry=prepared.name.substringBeforeLast('.').ifBlank {"disc"}+".zip"
    return Export(entry,listOf(entry to zip),"application/zip",scratch,liveDirectory!=null)
+  }catch(disc:SubchannelDisc) {
+   return exportChd(prepared,disc,scratch,unavailable)
   }catch(error:Exception) {
    discard(scratch)
    if(error is InterruptedIOException || Thread.currentThread().isInterrupted)throw error
@@ -137,10 +171,162 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
    return original()
   } finally {readers.values.forEach {runCatching {it.close()}}}
  }
+ class SubchannelDisc(val sub:File,val layout:org.infiniforge.vault.disc.CloneCd.Layout,val cue:String):
+  IOException("Disc requires subchannel-preserving CHD")
+
+ private fun exportChd(prepared:Prepared, disc:SubchannelDisc, scratch:File,
+  unavailable:(String)->Unit):Export {
+  discard(scratch)
+  check(scratch.mkdirs()) { "Cannot create CHD workspace" }
+  val raw=File(scratch,"disc.raw")
+  val cue=File(scratch,"disc.cue")
+  val image=File(File(prepared.root,prepared.entry).parentFile,disc.layout.imageName())
+  val total=disc.layout.sectors()*2448
+  require(total <= (scratch.usableSpace-32L*1024*1024)/2) { "Not enough space to preserve the full disc in CHD" }
+  unavailable("Using lossless CHD with FLAC audio to preserve all CD subchannel bytes.")
+  try {
+   rangeInput(image,0,image.length()).use { payload ->
+    DataInputStream(payload).use { data ->
+     DataInputStream(disc.sub.inputStream().buffered()).use { sub ->
+      raw.outputStream().buffered(128*1024).use { output ->
+       val sector=ByteArray(2448)
+       for(index in 0 until disc.layout.sectors()) {
+        if(Thread.currentThread().isInterrupted)throw InterruptedIOException("CHD conversion cancelled")
+        data.readFully(sector,0,2352);sub.readFully(sector,2352,96)
+        output.write(sector)
+        if(index%512==0L)progress("Preserving disc sectors and subchannels…",index*2448,total)
+       }
+      }
+     }
+    }
+   }
+   cue.writeText(disc.cue.lineSequence().joinToString("\n") { line ->
+    when {
+     line.trimStart().startsWith("FILE ",true) -> "FILE \"disc.raw\" BINARY"
+     line.trimStart().startsWith("TRACK ",true) -> "$line RW"
+     else -> line
+    }
+   })
+   val output=File(scratch,"disc.chd")
+   org.infiniforge.vault.disc.ChdEncoder.create(context,cue,output,
+    progress={progress(it,null,null)},cancelled={Thread.currentThread().isInterrupted})
+   raw.delete();cue.delete()
+   return Export(prepared.name.substringBeforeLast('.')+".chd",
+    listOf((prepared.name.substringBeforeLast('.')+".chd") to output),"application/x-chd",scratch)
+  } catch(error:Throwable) {discard(scratch);throw error}
+  finally {disc.sub.delete()}
+ }
+
+ private fun conversionDescriptor(prepared:Prepared):File {
+  val descriptor=File(prepared.root,prepared.entry)
+  if(!descriptor.extension.equals("ccd",true))return descriptor
+  val layout=org.infiniforge.vault.disc.CloneCd.parse(descriptor.name,descriptor.readText())
+  val image=File(descriptor.parentFile,layout.imageName())
+  for(track in layout.tracks().filter { it.control() and 4!=0 }) {
+   val offset=track.start()*2352
+   val header=ByteArray(16)
+   RemoteMedia.readFully(context,image,offset,header)
+   RandomAccessFile(image,"rw").use { it.seek(offset);it.write(header) }
+  }
+  val sub=File(descriptor.parentFile,layout.subName())
+  val temporary=File.createTempFile(".favorite-sub-",".tmp",prepared.root)
+  var retained=false
+  try {
+   rangeInput(sub,0,sub.length()).use { input ->
+    temporary.outputStream().use { output ->
+     val buffer=ByteArray(128*1024);var done=0L
+     while(true) {
+      if(Thread.currentThread().isInterrupted)throw InterruptedIOException("CloneCD conversion cancelled")
+      val count=input.read(buffer)
+      if(count<0)break
+      output.write(buffer,0,count);done+=count
+      progress("Reading CloneCD track indexes…",done,sub.length())
+     }
+    }
+   }
+   val cue=try {org.infiniforge.vault.disc.CloneCd.prepare(layout,image,temporary,false).cueText()}
+   catch(error:IOException) {
+    val preserved=org.infiniforge.vault.disc.CloneCd.prepare(layout,image,temporary,true)
+    retained=true
+    throw SubchannelDisc(temporary,layout,preserved.cueText())
+   }
+   return File.createTempFile(".favorite-layout-",".cue",descriptor.parentFile).apply {writeText(cue)}
+  } finally { if(!retained)temporary.delete() }
+ }
+
+ var published:PlayStore.OfflineFavorite?=null
+  private set
+
+ private fun contentHash(export:Export):String {
+  val digest=java.security.MessageDigest.getInstance("SHA-256")
+  // A single ROM/archive is identified by its bytes independently of its source filename.
+  for ((name,file) in export.files.sortedBy { it.first }) {
+   if(export.files.size>1)digest.update((name+"\u0000"+file.length()+"\u0000").toByteArray(Charsets.UTF_8))
+   file.inputStream().use { input ->
+    val buffer=ByteArray(128*1024)
+    while(true) {
+     if(Thread.currentThread().isInterrupted)throw InterruptedIOException("Favorite fingerprint cancelled")
+     val count=input.read(buffer)
+     if(count<0)break
+     digest.update(buffer,0,count)
+    }
+   }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+ }
+
+ fun removePersistent(favorite:PlayStore.OfflineFavorite) {
+  val storage=ShortcutCollections(context,"infiniplay")
+  var session=favorite.mediaSession
+  if(session.isEmpty()) {
+   // Older records lacked ownership IDs. Locate the target only inside our collection namespace.
+   val root=storage.directory("media","favorites")
+   if(root.scheme=="file") {
+    val base=File(checkNotNull(root.path)).canonicalFile
+    val target=Uri.parse(favorite.source).takeIf { it.scheme=="file" }?.path?.let { File(it).canonicalFile }
+    if(target!=null && target.toPath().startsWith(base.toPath())) {
+     val relative=base.toPath().relativize(target.toPath())
+     if(relative.nameCount>1)session=relative.getName(0).toString()
+    }
+   } else {
+    val target=InfiniSelect.requireSource(context,favorite.source).authoritativeUri
+    fun list(uri:Uri):List<FolderStorage.Entry> {
+     val result=FolderStorage.list(context,uri)
+     require(!result.loading && result.notice==null) { "Favorite media listing is incomplete. Try removing it again." }
+     return result.entries
+    }
+    fun contains(uri:Uri,depth:Int):Boolean {
+     require(depth<=4) { "Favorite media nesting exceeds its ownership scope" }
+     return list(uri).any { entry ->
+      val file=entry.fileUri ?: entry.uri
+      file==target || (entry.directory && entry.fileUri==null && contains(entry.uri,depth+1))
+     }
+    }
+    session=list(root).firstOrNull { entry ->
+     entry.directory && entry.name.matches(Regex("[a-f0-9-]{36}")) && contains(entry.uri,0)
+    }?.name ?: return
+   }
+  }
+  if(session.isNotEmpty())storage.discardMedia(listOf("media","favorites",session))
+ }
+
  fun publish(prepared:Prepared,system:Console,format:CdAudioEncoder.Format?,unavailable:(String)->Unit={},registerCleanup:((()->Unit)->Unit)?=null,liveDirectory:File?=null,onDataReady:((File,List<DiscFavoriteExport.PendingAudio>)->Unit)?=null):FileShortcut =
   export(prepared,format,unavailable,liveDirectory,onDataReady).use {export ->
    val storage=ShortcutCollections(context,"infiniplay")
-   val segments=listOf("media","favorites",UUID.randomUUID().toString())
+   val store=PlayStore(context)
+   val hash=contentHash(export)
+   store.matchingOfflineFavorite(hash)?.let { existing ->
+    val available=runCatching {
+     val source=InfiniSelect.requireSource(context,existing.source)
+     StorageAccess.openRead(context,source.contentUri).use { }
+    }.isSuccess
+    if(available) {
+     published=existing.copy(system=system)
+     return@use FileShortcut(existing.source,existing.name,existing.mime,system.name)
+    }
+   }
+   val session=UUID.randomUUID().toString()
+   val segments=listOf("media","favorites",session)
    val cleanup:()->Unit={
     val interrupted=Thread.interrupted()
     try {storage.discardMedia(segments)} catch(error:Exception){throw CleanupFailure(error)}
@@ -156,7 +342,9 @@ internal class FavoriteMedia(private val context:Context,private val progress:(S
      if(Thread.currentThread().isInterrupted)throw InterruptedIOException("Favorite publication cancelled")
      if(name==export.entry)target=uri
     }
-    FileShortcut(requireNotNull(target).toString(),export.entry.substringAfterLast('/'),export.mime,system.name)
+    val link=FileShortcut(requireNotNull(target).toString(),export.entry.substringAfterLast('/'),export.mime,system.name)
+    published=PlayStore.OfflineFavorite(link.targetUri,link.displayName,link.mimeType,system,hash,session,prepared.name,prepared.mime)
+    link
    } catch(error:Throwable) {
     try {cleanup()}catch(cleanupError:Throwable){cleanupError.addSuppressed(error);throw cleanupError}
     throw error

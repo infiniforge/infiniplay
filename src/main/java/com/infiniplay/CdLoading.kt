@@ -1,10 +1,6 @@
 package com.infiniplay
 
 import android.content.Context
-import android.os.SystemClock
-import com.infinifolder.archive.RangeCachedBlockDevice
-import com.infinifolder.audio.*
-import com.infinifolder.audio.stream.*
 import com.infiniplay.core.*
 import com.infiniplay.core.Console
 import io.github.gretchycat.infiniselect.SelectionItem
@@ -24,7 +20,6 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
  private val queue=java.util.ArrayDeque(tracks)
  private val errors=java.util.concurrent.ConcurrentHashMap<String,Throwable>()
  @Volatile private var worker:Thread?=null
- @Volatile var onReady:(Track)->Unit={}
  @Volatile var onError:(Track,Throwable)->Unit={_,_->}
  fun file(track:Track)=File(root,track.path)
  fun ready(track:Track)=file(track).isFile && if(external)file(track).length()>0 else file(track).length()==track.encodedBytes
@@ -40,9 +35,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
     lock.lockInterruptibly();held=true
     if(cancelled.get())return@Thread
     if(external) {
-     val announced=mutableSetOf<String>()
      while(!cancelled.get()) {
-      tracks.filter {ready(it) && announced.add(it.path)}.forEach(onReady)
       publish()
       val missing=tracks.filter {!ready(it)}
       if(missing.isEmpty())break
@@ -54,14 +47,14 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
      }
      return@Thread
     }
-    if(tracks.all {ready(it)}) {tracks.forEach(onReady);return@Thread}
+    if(tracks.all {ready(it)})return@Thread
     MediaSources(context!!,item,selected.endsWith(MediaSources.ESTIMATED_SUFFIX)).use {source ->
      val first=source.entry()
      require(first.name==selected) {"The archive's selected disc changed since import"}
      val prefix=selected.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}
      while(!cancelled.get()) {
       val track=synchronized(monitor) {queue.pollFirst()} ?: break
-      if(ready(track)) {onReady(track);continue}
+      if(ready(track))continue
       try {
        check(track.path.startsWith(prefix))
        CdActivity.loading=CdActivity.Loading(root.absolutePath,track.number,0,track.encodedBytes)
@@ -76,9 +69,10 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
        }
        PlayDiagnostics.event("cd.track.materialized","track=${track.number} file=${track.path} bytes=${track.encodedBytes}")
        if(CdActivity.loading?.owner==root.absolutePath)CdActivity.loading=null
-       publish();onReady(track)
+       publish()
       } catch(error:Throwable) {
        if(cancelled.get())break
+       if(CdActivity.loading?.owner==root.absolutePath)CdActivity.loading=null
        errors[track.path]=error;publish();PlayDiagnostics.failure("cd.track.failed number=${track.number}",error);onError(track,error)
       }
      }
@@ -86,7 +80,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
    } catch(error:Throwable) {
     if(!cancelled.get()) {
      PlayDiagnostics.failure("cd.loading.failed",error)
-     tracks.filter {!file(it).isFile}.forEach {errors[it.path]=error;onError(it,error)}
+     tracks.filter {!ready(it)}.forEach {errors[it.path]=error;onError(it,error)}
      publish()
     }
    }
@@ -96,7 +90,7 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
  private fun publish() {
   if(cancelled.get())return
   val missing=tracks.filter {!ready(it)}
-  CdActivity.backgroundRemaining=missing.size
+  CdActivity.backgroundRemaining=missing.count {!errors.containsKey(it.path)}
   context?.let {ctx->PlayDiagnostics.snapshot("cd-loading",mapOf("directory" to root.relativeTo(File(ctx.filesDir,"games")).path,
    "pending_tracks" to missing.map {it.number},"materialized_tracks" to tracks.size-missing.size,"failed_tracks" to tracks.filter {errors.containsKey(it.path)}.map {it.number}))}
  }
@@ -139,57 +133,48 @@ internal class CdLoading private constructor(val root:File,val tracks:List<Track
    }
    return null
   }
-  /** Parse only the CUE FILE/TRACK structure; data-bearing files always materialize before launch. */
-  fun audioFiles(text:String):Map<String,Triple<Int,Boolean,Boolean>> {
-   val file=Regex("(?i)^\\s*FILE\\s+(?:\"([^\"]+)\"|(\\S+))\\s+(\\S+)\\s*$")
-   val track=Regex("(?i)^\\s*TRACK\\s+(\\d+)\\s+(\\S+)\\s*$")
-   val result=linkedMapOf<String,Triple<Int,Boolean,Boolean>>();val data=mutableSetOf<String>();var current:String?=null
-   var binary=false;var bigEndian=false
-   for(line in text.lineSequence()) {
-    file.matchEntire(line)?.let {m->current=MediaManifest.path(m.groupValues[1].ifEmpty {m.groupValues[2]});binary=m.groupValues[3].equals("BINARY",true);bigEndian=m.groupValues[3].equals("MOTOROLA",true)}
-    track.matchEntire(line)?.let {m->current?.let {name ->
-     if(m.groupValues[2].equals("AUDIO",true)) {val n=m.groupValues[1].toInt();require(n in 1..99) {"CD track number must be 1–99"};result.putIfAbsent(name,Triple(n,binary,bigEndian))} else data.add(name)
-    }}
+  /** CUE needs a fixed timeline at startup. Use previously decoded timing or the declared file size. */
+  fun playbackFrames(context: Context, file: File, bigEndian: Boolean): Long {
+   val bytes = file.length()
+   if (bigEndian) return bytes / 2352 * 588
+   val cached = timingFile(context, file).takeIf { it.isFile && it.length() <= 24 }
+       ?.let { runCatching { it.readText().trim().toLong() }.getOrNull() }
+   if (cached != null && cached in 1..MAX_PCM_FRAMES) return minOf((cached + 587) / 588, MAX_PCM_FRAMES / 588) * 588
+   val bytesPerSecond = when (file.extension.lowercase(java.util.Locale.ROOT)) {
+    "wav", "wave", "aiff", "aif" -> 176_400
+    "flac", "wv" -> 88_200
+    "opus" -> 12_000
+    else -> 16_000
    }
-   data.forEach {result.remove(it)};return result
+   return ((bytes * 75 + bytesPerSecond - 1) / bytesPerSecond)
+       .coerceIn(1, MAX_PCM_FRAMES / 588) * 588
   }
-  fun inspect(context:Context,source:MediaSources.Node,target:File,number:Int,raw:Boolean,bigEndian:Boolean,progress:(Long,Long?)->Unit={_,_->}):Track {
-   val device=source.device()
-   if(device==null) {MediaSources.copyBounded(source,target,4L*1024*1024*1024,progress);return inspectFile(context,target,number,raw,bigEndian)}
-   require(device.size in 1..4L*1024*1024*1024) {"CD track exceeds import limit"}
-   val cached=RangeCachedBlockDevice(device,maxCachedBlocks=16)
-   try {
-    if(raw)return Track("",number,cached.size,0,true,false)
-    AudioProcessing.initialize(context)
-    val input=object:AudioInput {
-     override val name=source.name+if(bigEndian)".cdda-be" else ""
-     override fun open():AudioBytes=object:AudioBytes {
-      override val size=cached.size
-      override fun readAt(position:Long,buffer:ByteArray,offset:Int,length:Int):Int {
-       if(Thread.currentThread().isInterrupted)throw InterruptedIOException("CD layout cancelled")
-       if(position>=size)return -1
-       return cached.readAt(position,buffer,offset,length)
-      }
-      override fun close() {} // Borrow the single inspection lease, not one provider descriptor per decoder open.
-     }
-    }
-    val scratch=File(context.cacheDir,"cd-layout-${java.util.UUID.randomUUID()}.cache")
+
+  private const val MAX_PCM_FRAMES = (0xffffffffL - 36) / 4
+
+  private fun timingFile(context: Context, file: File): File {
+   val source = RemoteMedia.reference(file)
+   val fields = if (source != null) listOf(source.source, source.sourceSize, source.offset, source.length)
+       else listOf(file.canonicalPath, file.length(), file.lastModified())
+   val key = fields.joinToString("\n")
+   val hash = java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
+       .joinToString("") { "%02x".format(it.toInt() and 255) }
+   return File(context.cacheDir, "cd-lengths/$hash.frames")
+  }
+
+  fun rememberPlaybackFrames(context: Context, file: File, frames: Long) {
+   if (frames !in 1..MAX_PCM_FRAMES) return
+   runCatching {
+    val target = timingFile(context, file)
+    target.parentFile!!.mkdirs()
+    val temp = File.createTempFile("frames-", ".tmp", target.parentFile)
     try {
-     CdAudio.open(input,scratch,4L*1024*1024*1024).use {wave ->return Track("",number,cached.size,wave.preparation.format.totalFrames!!,false,bigEndian)}
-    } finally {scratch.delete()}
-   } finally {cached.close()}
+     temp.writeText(frames.toString())
+     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally { temp.delete() }
+   }
   }
-  fun lengthCache(context:Context,file:File,bigEndian:Boolean):File {
-   val key=file.canonicalPath+if(bigEndian)"#be" else ""
-   val digest=java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") {"%02x".format(it.toInt() and 255)}
-   return File(context.cacheDir,"cd-lengths/$digest.txt")
-  }
-  private fun inspectFile(context:Context,file:File,number:Int,raw:Boolean,bigEndian:Boolean):Track {
-   if(raw)return Track("",number,file.length(),0,true,false)
-   AudioProcessing.initialize(context)
-   val scratch=File(context.cacheDir,"cd-layout-${java.util.UUID.randomUUID()}.cache")
-   try {CdAudio.open(FileAudioInput(file,file.name+if(bigEndian)".cdda-be" else ""),scratch,4L*1024*1024*1024,frameCountCache=lengthCache(context,file,bigEndian)).use {return Track("",number,file.length(),it.preparation.format.totalFrames!!,false,bigEndian)}}
-   finally {scratch.delete()}
-  }
+
+
  }
 }

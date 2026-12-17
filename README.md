@@ -9,7 +9,7 @@ Standalone Android emulator frontend that runs Libretro cores inside the app. Ve
 - SC-3000 .sc programs through PicoDrive, with hardware and on-screen keyboard input. FCEUmm can connect the Famicom Family BASIC keyboard expansion.
 - Optional Master System paddle control and Genesis Plus GX Mega Mouse, with a touch slider, touchscreen gestures and Android mouse input. See [paddle and mouse controls](docs/paddle-mouse.md).
 - USB/Bluetooth Android HID gamepads and joysticks, up to four player assignments, touch D-pads, sticks and buttons.
-- Portrait and landscape profiles with controller-specific colors and markings. Drag/pinch controls or edit size/position numerically; each console and orientation retains its own layout.
+- [Touch controls](docs/touch-controls.md) use extracted SVG artwork and measured layouts where available. Switch between Normal and Fluid Controls during play. Fluid uses a floating directional origin and button swipes for latching and autofire. Analog Simulation is a separate option for digital D-pads.
 - Game displays use nearly the full view width in either orientation, preserve aspect ratio and align near the top of the play area. DS/3DS keep their stacked screen proportions, scaled hinge gap and bottom-screen touch mapping; DS defaults to a 64-pixel gap. A compact translucent pause/settings button overlays the play area, while touch controls remain customizable. DS bundles DeSmuME; 3DS bundles Citra and requires OpenGL ES 3.2 and decrypted content.
 - Embedded InfiniSelect browsing, immediate file/View/Share launch, Recents and Favorites links. A shared region policy detects cartridge/CD headers, applies native region options and selects matching Sega CD, Saturn and PlayStation BIOS requirements. Per-game overrides cover ambiguous regional hardware. Missing required firmware interrupts launch and resumes the same game after selection; see [media regions](docs/media-regions.md).
 - FDS and multi-CD games share on-screen hardware-themed Eject/Open, Insert and previous/next media controls. No disk menu. Import M3U sets, including their CUE/BIN companions.
@@ -47,16 +47,13 @@ Numbered ISO/MP3 sets can create a confirmed, estimated private CUE when the ori
 Archive imports choose the first playable ROM/disc in stable filename order,
 keep referenced CD tracks together, and browse archive directories/entries through
 InfiniSelect. Folder owns decompression and negotiates positional entry access; reference-backed CD data tracks read on demand through InfiniSelect random-access handles without extraction. NRG CDs normalize to BIN/CUE; encoded CUE audio
-retains its original files, with native WAV/Vorbis playback or Sound's positional
-PCM views. See [media import and limits](docs/media-import.md).
+retains its original files and uses Sound's positional PCM views. See [media import and limits](docs/media-import.md).
 
 Use the debug bug button in the library or loading screen, or **Offload debug
 information** after errors or in the pause menu. Reports include CD layouts, firmware hashes, memory/disk
 information and core messages; see [diagnostics](docs/debugging.md).
 
-CD sessions [load independent audio in the background](docs/cd-loading.md),
-show drive activity and continue with a track-loading notice while pending audio
-is temporarily silent. Data and the accurate disc layout are required first.
+CD sessions use [best-effort audio](docs/cd-loading.md). Play reads the timing needed for the disc layout, starts decoding when audio is requested, and continues silently if an independent track is unavailable or cannot play.
 
 Debug builds share [standard screenshot/log export actions](docs/debug-actions.md).
 

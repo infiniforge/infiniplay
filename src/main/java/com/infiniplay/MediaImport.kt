@@ -7,7 +7,11 @@ import io.github.gretchycat.infiniselect.*
 import java.io.*
 import java.util.*
 
-class MediaImport(private val context: Context, private val progress:(String,Long?,Long?)->Unit={_,_,_->}) {
+class MediaImport(
+    private val context: Context,
+    private val listings: FolderStorage.ListingCache? = null,
+    private val progress: (String, Long?, Long?) -> Unit = { _, _, _ -> },
+) {
     init {PlayDiagnostics.initialize(context)}
     fun copy(source: ResolvedSource, target: File, limit: Long): Long {
         require(source.sizeBytes == null || source.sizeBytes!! <= limit) {
@@ -52,7 +56,7 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
     }
 
     /** Identify the chosen archive member rather than guessing from the outer archive. */
-    fun identify(item: SelectionItem): Console? = MediaSources(context,item,progress=progress).use { media ->
+    fun identify(item: SelectionItem): Console? = MediaSources(context, item, listings = listings, progress = progress).use { media ->
         val entry=media.entry(probe=true)
         // Generic disc formats require the existing system chooser. Never decode a huge
         // compressed disc just to read its first few bytes during the opening probe.
@@ -78,10 +82,19 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
 
     /** Replace cached imports without changing IDs, settings, URI identity or saves. */
     fun refresh(item: SelectionItem, previous: PlayStore.Game, store: PlayStore,allowEstimatedDisc:Boolean=false): PlayStore.Game {
+        val source = item.authoritativeUri.toString()
+        if (previous.system in CdLoading.systems && previous.source != source) {
+            if (!needsPreparation(previous)) store.rememberPreparedDisc(previous)
+            store.preparedDisc(previous, source)?.takeUnless(::needsPreparation)?.let { prepared ->
+                store.addGame(prepared)
+                PlayDiagnostics.event("import.cached.source", "game=${prepared.id} entry=${prepared.file}")
+                return prepared
+            }
+        }
         val existingRoot=File(context.filesDir,"games/${previous.id}")
         val existing=File(context.filesDir,"games/${previous.file}")
         val oldMarkers=existingRoot.walkTopDown().maxDepth(2).any {it.name==".media-import-v2"}
-        if(existing.isFile && existing.extension.lowercase() in setOf("cue","m3u") && oldMarkers && CdLoading.load(context,existing)==null) {
+        if(previous.source == source && existing.isFile && existing.extension.lowercase() in setOf("cue","m3u") && oldMarkers && CdLoading.load(context,existing)==null) {
             progress("Preparing cached disc layout…",null,null)
             val boot=CdBootMedia.prepare(existingRoot,previous.file.substringAfter('/'),0,true)
             val updated=previous.copy(file="${previous.id}/${boot.entry()}")
@@ -117,17 +130,18 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
-        val pendingTracks=mutableListOf<CdLoading.Track>()
+        val stagedAudio=mutableMapOf<String,Long>()
         fun claim(n: Int=1) {count+=n;require(count<=MediaManifest.MAX_FILES) {"Too many media files"}}
         try {
-            return MediaSources(context,item,allowEstimatedDisc,progress).use { media ->
-                val first=media.entry(system)
-                fun visit(relative: String, src: MediaSources.Node, depth: Int, audio:Triple<Int,Boolean,Boolean>?=null): String {
+            return MediaSources(context, item, allowEstimatedDisc, listings, progress).use { media ->
+                val first=media.entry(system,optionalAudio=system in CdLoading.systems)
+                fun visit(relative: String, src: MediaSources.Node, depth: Int): String {
                     try {
                         require(depth<=3) {"Media references are nested too deeply"}
                         val safe=MediaManifest.path(relative)
                         replacements[safe]?.let {return it}
-                        claim()
+                        val previouslyStaged=stagedAudio.remove(safe)
+                        if(previouslyStaged==null)claim() else bytes-=previouslyStaged
                         replacements[safe]=safe
                         progress("Preparing $safe…",null,null)
                         PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
@@ -139,16 +153,6 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
                             require(RemoteMedia.prepare(src,target,directory)) {"The selected source cannot provide random access to $safe through InfiniSelect"}
                             if(media.estimatedDisc && extension=="iso")require(target.length()%2048==0L) {"Estimated ISO track must use 2048-byte sectors"}
                             bytes+=target.length();require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
-                            return safe
-                        }
-                        if(audio!=null && system in CdLoading.systems) {
-                            target.parentFile!!.mkdirs()
-                            progress("Inspecting audio track ${audio.first}: $safe…",null,null)
-                            PlayDiagnostics.event("cd.layout.inspect","track=${audio.first} file=$safe")
-                            val plan=CdLoading.inspect(context,src,target,audio.first,audio.second,audio.third) {done,total -> progress("Preparing audio track ${audio.first}: $safe…",done,total)}.copy(path=safe)
-                            bytes+=plan.encodedBytes
-                            require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
-                            pendingTracks.add(plan)
                             return safe
                         }
                         if(safe.endsWith(".nrg",true)) {
@@ -175,60 +179,133 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
                             replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
                             return replacements.getValue(safe)
                         }
-                        bytes+=MediaSources.copyBounded(src,target,minOf(maxFile,maxBytes-bytes)) {done,total -> progress("Copying $safe…",done,total)}
-                        if(media.estimatedDisc && target.extension.equals("iso",true))require(target.length()%2048==0L) {"Estimated ISO track must use 2048-byte sectors"}
-                        if(target.extension.lowercase() in setOf("cue","toc","ccd","m3u")) {
-                            require(target.length()<=1024*1024) {"Manifest is too large"}
-                            progress("Reading disc descriptor $safe…",null,null)
-                            var text=target.readText()
+                        if (extension !in setOf("cue", "toc", "ccd", "m3u")) {
+                            bytes += MediaSources.copyBounded(src, target, minOf(maxFile, maxBytes - bytes)) { done, total ->
+                                progress("Copying $safe…", done, total)
+                            }
+                            if (media.estimatedDisc && extension == "iso")
+                                require(target.length() % 2048 == 0L) { "Estimated ISO track must use 2048-byte sectors" }
+                        } else {
+                            progress("Reading disc descriptor $safe…", null, null)
+                            val descriptor = MediaSources.readDescriptor(src)
+                            bytes += descriptor.size
+                            require(bytes <= maxBytes) { "Media set exceeds 8 GiB" }
+                            target.parentFile!!.mkdirs()
+                            target.writeBytes(descriptor)
+                            val originalText = String(descriptor, Charsets.UTF_8)
+                            var text = originalText
                             val ccd=target.extension.equals("ccd",true)
+                            val cloneLayout = if (ccd) org.infiniforge.vault.disc.CloneCd.parse(target.name, text) else null
+                            val cloneTocOnly = cloneLayout != null && system == Console.SEGACD &&
+                                (media.source.authoritativeUri.scheme == "archive" ||
+                                    MediaSources.isArchive(media.source.displayName ?: item.name))
                             val toc=!ccd && org.infiniforge.vault.disc.CdrdaoToc.recognizes(text)
-                            val audioFiles=if(!ccd && !toc && target.extension.equals("cue",true))CdLoading.audioFiles(text) else emptyMap()
-                            // Materialize data before inspecting/defering independent audio tracks.
-                            for(ref in MediaManifest.references(target.name,text).sortedBy {if(it in audioFiles)1 else 0}) {
+                            val tocLayout=if(toc)org.infiniforge.vault.disc.CdrdaoToc.parse(text) else null
+                            val audioFiles=when {
+                                system !in CdLoading.systems -> emptySet()
+                                tocLayout!=null -> CueAudio.audioOnlySources(tocLayout)
+                                target.extension.equals("cue",true) -> CueAudio.audioOnlySectors(text).keys
+                                else -> emptySet()
+                            }
+                            val references = if (cloneTocOnly) listOf(checkNotNull(cloneLayout).imageName())
+                                else MediaManifest.references(target.name, text)
+                            for (ref in references.sortedBy { it in audioFiles }) {
                                 val prefix=safe.substringBeforeLast('/',"")
                                 val child=if(prefix.isEmpty())ref else "$prefix/$ref"
-                                val prepared=visit(child,src.relative(ref),depth+1,audioFiles[ref])
+                                if(ref in audioFiles) {
+                                    if(child in replacements || child in stagedAudio)continue
+                                    claim()
+                                    val track=File(directory,MediaManifest.path(child))
+                                    val ready=try {
+                                        src.relative(ref).use {RemoteMedia.prepare(it,track,directory,trustSourceSize=true)}
+                                    } catch(error:Exception) {
+                                        if(error is InterruptedException || Thread.currentThread().isInterrupted)throw error
+                                        PlayDiagnostics.failure("cd.audio.source file=$child",error)
+                                        false
+                                    }
+                                    if(ready) {
+                                        bytes+=track.length()
+                                        require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
+                                        stagedAudio[child]=track.length()
+                                    } else {
+                                        // Keep a path for aliases. The session supplies silent sectors using the CUE indices.
+                                        track.parentFile!!.mkdirs()
+                                        track.outputStream().close()
+                                        stagedAudio[child]=0
+                                    }
+                                    continue
+                                }
+                                val prepared=visit(child,src.relative(ref),depth+1)
                                 if(target.extension.equals("m3u",true) && prepared!=child) {
                                     val local=MediaManifest.path(target.parentFile!!.toPath().relativize(File(directory,prepared).toPath()).toString())
                                     text=text.lineSequence().joinToString("\n") {if(it.trim().removePrefix("\uFEFF")==ref)local else it}
                                 }
                             }
-                            if(ccd) {
-                                progress("Preparing CloneCD layout…",null,null)
-                                val layout=org.infiniforge.vault.disc.CloneCd.parse(target.name,text)
-                                val parent=target.parentFile!!
-                                for(track in layout.tracks().filter {it.control() and 4 != 0}) RemoteMedia.hydrate(context,File(parent,layout.imageName()),track.start()*2352,16)
-                                val prepared=org.infiniforge.vault.disc.CloneCd.prepare(layout,File(parent,layout.imageName()),
-                                    File(parent,layout.subName()),system in setOf(Console.SEGACD,Console.THREEDO))
-                                val cue=File.createTempFile(".play-ccd-",".cue",parent)
-                                val metadata=prepared.cueText().toByteArray(Charsets.UTF_8)
+                            if (cloneLayout != null) {
+                                val parent = target.parentFile!!
+                                val image = File(parent, cloneLayout.imageName())
+                                progress("Reading CloneCD data headers…", null, null)
+                                for (track in cloneLayout.tracks().filter { it.control() and 4 != 0 }) {
+                                    val offset = track.start() * 2352
+                                    val header = MediaSources.readCloneMetadata(image.name) {
+                                        ByteArray(16).also { RemoteMedia.readFully(context, image, offset, it) }
+                                    }
+                                    RandomAccessFile(image, "rw").use { it.seek(offset); it.write(header) }
+                                }
+                                val cueText = if (cloneTocOnly) {
+                                    PlayDiagnostics.event("import.ccd.layout", "file=$safe timing=ccd-toc")
+                                    org.infiniforge.vault.disc.CloneCd.cueFromToc(cloneLayout, image)
+                                } else {
+                                    progress("Preparing CloneCD layout…", null, null)
+                                    org.infiniforge.vault.disc.CloneCd.prepare(cloneLayout, image,
+                                        File(parent, cloneLayout.subName()), system in setOf(Console.SEGACD, Console.THREEDO)).also {
+                                        PlayDiagnostics.event("import.ccd.layout", "file=$safe timing=sub " +
+                                            "unmapped_rw=${it.unmappedRwSectors()} skipped_q=${it.skippedQRecords()}")
+                                    }.cueText()
+                                }
+                                val cue = File.createTempFile(".play-ccd-", ".cue", parent)
+                                val metadata = cueText.toByteArray(Charsets.UTF_8)
                                 claim();bytes+=metadata.size
-                                require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
+                                require(bytes<=maxBytes) { "Media set exceeds 8 GiB" }
                                 cue.writeBytes(metadata)
-                                replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
-                                PlayDiagnostics.event("import.ccd.ready","file=$safe tracks=" + layout.tracks().size +
-                                    " sectors=" + layout.sectors() + " retained_unmapped_rw_sectors=" + prepared.unmappedRwSectors() + " retained_skipped_q_records=" + prepared.skippedQRecords())
+                                replacements[safe] = directory.toPath().relativize(cue.toPath()).toString()
+                                PlayDiagnostics.event("import.ccd.ready", "file=$safe tracks=${cloneLayout.tracks().size} sectors=${cloneLayout.sectors()}")
                                 return replacements.getValue(safe)
                             }
-                            if(toc) {
+                            if(tocLayout!=null) {
                                 val output=File(directory,"$safe.toc-tracks")
-                                PlayDiagnostics.event("import.toc.begin","file=$safe tracks=" + org.infiniforge.vault.disc.CdrdaoToc.parse(text).tracks().size)
+                                PlayDiagnostics.event("import.toc.begin","file=$safe tracks=" + tocLayout.tracks().size)
                                 progress("Preparing TOC tracks…",null,null)
-                                val parsed=org.infiniforge.vault.disc.CdrdaoToc.parse(text)
-                                val lengths=parsed.references().associateWith {File(target.parentFile,it).length()}
+                                val lengths=tocLayout.references().associateWith {File(target.parentFile,it).length()}.toMutableMap()
+                                for(track in tocLayout.tracks()) {
+                                    if(MediaManifest.path(track.source()) !in audioFiles)continue
+                                    val firstIndex=if(track.zeroFrames()>0)0L else track.startFrames()
+                                    val sectors=firstIndex+(track.indices().maxOrNull() ?: 0)+1
+                                    val minimum=track.bytes() ?: Math.multiplyExact(sectors,track.sectorSize().toLong())
+                                    val end=Math.addExact(track.offset(),minimum)
+                                    lengths.merge(track.source(),end,::maxOf)
+                                }
                                 val plan=org.infiniforge.vault.disc.CdrdaoToc.plan(text,lengths,maxBytes)
                                 output.mkdirs()
-                                for(window in plan.windows()) RemoteMedia.slice(context,File(target.parentFile,window.source()),File(output,window.name()),directory,window.offset(),window.length())
+                                for(window in plan.windows()) {
+                                    val source=File(target.parentFile,window.source())
+                                    val track=File(output,window.name())
+                                    if(MediaManifest.path(window.source()) in audioFiles && window.offset()>source.length()-window.length()) {
+                                        // A declared TOC window has its own length even if its source is absent.
+                                        RandomAccessFile(track,"rw").use {it.setLength(window.length())}
+                                    } else RemoteMedia.slice(context,source,track,directory,window.offset(),window.length())
+                                }
                                 val cue=File(output,"disc.cue").apply {writeText(plan.cue())}
                                 claim(plan.windows().size+1);bytes+=cue.length()
                                 replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
                                 PlayDiagnostics.event("import.toc.done","file=$safe entry=" + replacements.getValue(safe) + " bytes=$bytes")
                                 return replacements.getValue(safe)
                             }
-                            val old=target.length()
-                            target.writeText(text)
-                            bytes+=target.length()-old
+                            if (text != originalText) {
+                                val updated = text.toByteArray(Charsets.UTF_8)
+                                bytes += updated.size - descriptor.size
+                                target.writeBytes(updated)
+                            }
                         }
                         require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
                         return safe
@@ -236,18 +313,13 @@ class MediaImport(private val context: Context, private val progress:(String,Lon
                 }
                 val imported=visit(MediaManifest.path(first.name),first,0)
                 progress(if(system in CdLoading.systems) "Finalizing disc layout…" else "Finishing game import…",null,null)
-                val entry=if(pendingTracks.isEmpty()) {
-                    val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
-                    PlayDiagnostics.event("import.cd.paths","entry=${boot.entry()} links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
-                    boot.entry()
-                } else {
-                    CdLoading.save(directory,item,first.name,pendingTracks)
-                    PlayDiagnostics.event("cd.data.ready","entry=$imported queued=${pendingTracks.size}; exact disc layout available")
-                    imported
-                }
+                val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
+                PlayDiagnostics.event("import.cd.paths","entry=${boot.entry()} links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
+                val entry=boot.entry()
                 File(directory,".media-import-v4").writeText("4\n")
                 File(directory,".numbered-disc-v1").writeText("1\n")
-                PlayDiagnostics.snapshot("import",mapOf("directory" to id,"entry" to entry,"stage" to if(pendingTracks.isEmpty())"ready" else "data-ready","system" to system.name,"queued_tracks" to pendingTracks.size))
+                PlayDiagnostics.snapshot("import",mapOf("directory" to id,"entry" to entry,"stage" to "ready","system" to system.name))
+                if (Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
                 PlayStore.Game(id,first.name.removeSuffix(MediaSources.ESTIMATED_SUFFIX).substringAfterLast('/').substringBeforeLast('.'),MediaSystem.fromFilename(first.name,system),"$id/$entry",media.source.authoritativeUri.toString(), media.source.displayName ?: item.name)
             }
         } catch(error:Exception) {

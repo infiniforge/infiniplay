@@ -90,8 +90,29 @@ public class MediaRegionTest {
   assertEquals(1,Firmware.requirements("beetle_saturn",USA).size());
   assertEquals("sega_101.bin",Firmware.requirements("beetle_saturn",ASIA_NTSC).get(0).name());
  }
+ @Test public void segaCdChecksRegionalBiosContentsAndAllowsAmbiguousHeaders()throws Exception {
+  var europe = Firmware.requirements("segacd_eu").get(0);
+  var usa = Firmware.requirements("segacd_us").get(0);
+  var japan = Firmware.requirements("segacd_jp").get(0);
+  byte[] bios = new byte[131072];
+  put(bios, 0x100, "SEGA MEGA DRIVE");
+  put(bios, 0x1f0, "U 2             ");
+  File installed = file(europe.name(), bios);
+  Firmware.validateFile(usa, installed);
+  var error = assertThrows(IllegalArgumentException.class, () -> Firmware.validateFile(europe, installed));
+  assertTrue(error.getMessage().contains("North America (NTSC)"));
+  assertEquals(List.of(europe), Firmware.missing("segacd_eu", temp.getRoot()));
+  put(bios, 0x1f0, "EUROPE          ");
+  Firmware.validateFile(europe, file(europe.name(), bios));
+  put(bios, 0x1f0, "J               ");
+  Firmware.validateFile(japan, file(japan.name(), bios));
+  put(bios, 0x1f0, "JUE             ");
+  Firmware.validateFile(europe, file(europe.name(), bios));
+  Firmware.validateFile(japan, file(japan.name(), new byte[131072]));
+ }
  @Test public void selectedConsoleAndFirmwareStayConsistentWithoutChangingOtherCores() {
   assertEquals("segacd_eu",MediaRegion.core("segacd_us",EUROPE));
+  assertTrue(MediaRegion.options("segacd_eu", null).isEmpty());
   assertEquals("bios_CD_E.bin",Firmware.requirements(MediaRegion.core("segacd_us",EUROPE),EUROPE).get(0).name());
   assertEquals("Japan",MediaRegion.options("beetle_saturn",JAPAN).get("beetle_saturn_region"));
   assertEquals("genesis_plus_gx",MediaRegion.core("genesis_plus_gx",EUROPE));

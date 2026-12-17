@@ -58,9 +58,11 @@ val prepareHost by
         )
         outputs.files(
             listOf(
+                    "audio.cpp",
                     "video.cpp",
                     "input.cpp",
                     "environment.cpp",
+                    "libretrodroid.cpp",
                     "quicknes-sources.cmake",
                     "gambatte-sources.cmake",
                     "fceumm-sources.cmake",
@@ -93,6 +95,8 @@ val buildTermuxNative by
             file("src/main/cpp/play_keyboard.h"),
             file("src/main/cpp/play_lightgun.h"),
             file("src/main/cpp/play_snes_guns.h"),
+            file("src/main/cpp/play_touch_input.h"),
+            file("src/main/cpp/play_touch_input.cpp"),
         )
         outputs.files(
             listOf(
@@ -177,5 +181,6 @@ dependencies {
     implementation("io.github.gretchycat.libinfiniselect:select-android:0.2.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
     implementation("androidx.core:core:1.15.0")
+    implementation("com.caverock:androidsvg-aar:1.4")
     testImplementation("junit:junit:4.13.2")
 }

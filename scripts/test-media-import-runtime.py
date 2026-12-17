@@ -70,6 +70,11 @@ with (clone/(stem+'.sub')).open('wb')as output:
   record=bytearray(96);record[12:24]=q
   if gap:record[:12]=bytes([255])*12
   output.write(record)
+extra=work/'clonecd-extra';extra.mkdir()
+for source in clone.iterdir():shutil.copyfile(source,extra/source.name)
+with (extra/(stem+'.sub')).open('r+b') as sub:
+ sub.seek(24);sub.write(bytes([0x53]))
+ sub.seek(96+22);sub.write(bytes([0]))
 # Share one solid LZMA block, like the reported archive.
 clone_archive=work/'clonecd.7z'
 subprocess.run(['7zz','a','-t7z','-m0=lzma','-ms=on','-mqs=off',str(clone_archive),
@@ -82,7 +87,7 @@ native=work/'native';native.mkdir()
 with zipfile.ZipFile(apk) as z:
  for name in z.namelist():
   if name.startswith('lib/arm64-v8a/')and name.endswith('.so'):
-   target=native/Path(name).name;target.write_bytes(z.read(name));target.chmod(0o444)
+   target=native/Path(name).name;target.write_bytes(z.read(name));target.chmod(0o555 if target.name=="libinfinichd.so" else 0o444)
 probe=work/'libcd_audio_probe.so'
 subprocess.run(['clang++','-shared','-fPIC','-std=c++17',str(ROOT/'scripts/cd-audio-vfs-probe.cpp'),
  '-I'+str(ROOT/'src/main/cpp'),'-I'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp'),

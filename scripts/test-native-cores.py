@@ -26,6 +26,7 @@ class Core:
     self.lib=C.CDLL(str(path));self.disk=None;self.frames=0;self.samples=0;self.directory=os.fsencode(directory);self.logger=LOG(lambda level,message:None)
     self.variables={k.encode():v.encode() for k,v in (variables or {}).items()}
     self.shutdown=False;self.keys=set();self.rotation=0;self.geometry=None
+    self.variables_dirty=False;self.video_height=None
     def environment(command,data):
         command&=0xffff
         if command==7:self.shutdown=True;return True
@@ -43,12 +44,16 @@ class Core:
         if command==13:self.disk=C.cast(data,C.POINTER(Disk)).contents if data else None;return True
         if command==10:return C.cast(data,C.POINTER(C.c_int))[0] in (0,1,2)
         if command in (52,57):C.cast(data,C.POINTER(C.c_uint))[0]=0;return True
-        if command==17:C.cast(data,C.POINTER(C.c_bool))[0]=False;return True
+        if command==17:
+            C.cast(data,C.POINTER(C.c_bool))[0]=self.variables_dirty
+            self.variables_dirty=False
+            return True
         if command==3:C.cast(data,C.POINTER(C.c_bool))[0]=True;return True
         if command in (6,11,16,18,35):return True
         return False
     def video(data,w,h,pitch):
         check(0<w<=2048 and 0<h<=2048,'invalid core video dimensions');self.frames+=1
+        self.video_height=h
     def batch(data,frames):self.samples+=frames;return frames
     self.callbacks=[ENV(environment),VIDEO(video),AUDIO(lambda l,r:None),BATCH(batch),POLL(lambda:None),INPUT(lambda p,d,i,k:int(p==0 and d==1 and k in self.keys))]
     for function,callback in zip(('retro_set_environment','retro_set_video_refresh','retro_set_audio_sample','retro_set_audio_sample_batch','retro_set_input_poll','retro_set_input_state'),self.callbacks):getattr(self.lib,function)(callback)
@@ -188,10 +193,20 @@ def main():
     cues=[]
     for index in range(3):
         track='disc '+str(index+1)+'.bin';cue=directory/('disc '+str(index+1)+'.cue');(directory/track).write_bytes(bytes(2048*128));cue.write_text('FILE "'+track+'" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n');cues.append(cue.name)
-    playlist=directory/'set.m3u';playlist.write_text('\n'.join(cues)+'\n');core=Core('pce',directory);check(core.load(playlist),'PCE CD rejected generated set');disk=core.disk;check(disk is not None and disk.count()==3,'PCE CD did not expose all discs')
+    playlist=directory/'set.m3u';playlist.write_text('\n'.join(cues)+'\n')
+    core=Core('pce',directory,{'pce_fast_initial_scanline':'3','pce_fast_last_scanline':'232'})
+    check(core.load(playlist),'PCE CD rejected generated set')
+    disk=core.disk;check(disk is not None and disk.count()==3,'PCE CD did not expose all discs')
     for index in range(3):
         check(disk.eject(True) and disk.ejected(),'PCE tray did not open');check(disk.select(index) and disk.index()==index,'PCE disc selection failed');check(disk.eject(False) and not disk.ejected(),'PCE tray did not close');check(not disk.select((index+1)%3),'PCE switched while inserted')
-    core.run();core.close();print('PCE CD: generated BIOS/3-disc M3U eject/select/insert, frames/audio/state passed',flush=True)
+    core.run()
+    check(core.video_height==230,'PCE CD did not crop the bottom scanlines')
+    core.variables[b'pce_fast_last_scanline']=b'242'
+    core.variables_dirty=True
+    for _ in range(3):core.lib.retro_run()
+    check(core.video_height==240,'PCE CD did not restore full height during play')
+    core.close()
+    print('PCE CD: generated BIOS/3-disc M3U, frames/audio/state and live bottom crop passed',flush=True)
     # Upstream's original, distributable SNES renderer-test program (no commercial assets).
     generator=directory/'make-snes-probe';subprocess.run(['clang',str(ROOT/'third_party/snes9x/tools/gen_framehash_rom.c'),'-o',str(generator)],check=True)
     snes=directory/'probe.sfc';subprocess.run([str(generator),str(snes)],check=True,stdout=subprocess.DEVNULL);core=Core('snes9x',directory);check(core.load(snes),'SNES rejected generated test program');core.run();core.close();print('snes9x: generated test program frames/audio/state passed',flush=True)

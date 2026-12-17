@@ -83,6 +83,40 @@ internal object PlayDiagnostics {
         }
     }
     fun source(uri:android.net.Uri):String=DiagnosticText.clean(uri.toString(),2000)
+    /** Correlates a single user selection across loading, emulator startup and any fallback. */
+    data class LaunchTrace(val id: String, val route: String, val started: Long) {
+        fun event(stage: String, details: String = "") {
+            PlayDiagnostics.event(stage,
+                "launch=$id route=$route since_open_ms=${(SystemClock.elapsedRealtime() - started).coerceAtLeast(0)} $details")
+        }
+
+        fun write(bundle: android.os.Bundle) {
+            bundle.putString("debugLaunchId", id)
+            bundle.putString("debugLaunchRoute", route)
+            bundle.putLong("debugLaunchStarted", started)
+        }
+
+        companion object {
+            fun start(context: Context, route: String): LaunchTrace? {
+                if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return null
+                return LaunchTrace(java.util.UUID.randomUUID().toString(), route, SystemClock.elapsedRealtime()).apply {
+                    event("debug.launch.selected")
+                }
+            }
+
+            fun read(bundle: android.os.Bundle?): LaunchTrace? {
+                val id = bundle?.getString("debugLaunchId") ?: return null
+                val route = bundle.getString("debugLaunchRoute") ?: return null
+                val started = bundle.getLong("debugLaunchStarted", -1)
+                return if (started >= 0) LaunchTrace(id, route, started) else null
+            }
+        }
+    }
+
+    fun sourceFingerprint(authoritativeUri: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(authoritativeUri.toByteArray(Charsets.UTF_8))
+            .take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
     fun nativeCapture(context:Context) {
         initialize(context)
         runCatching {

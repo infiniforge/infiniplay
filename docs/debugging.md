@@ -19,6 +19,10 @@ behind report preparation. See [shared debug actions](debug-actions.md).
 - App/Android versions, device model, process memory and available disk space.
 - The selected system/core, core options, entry filename and source access mode.
 - Archive selection, copy byte counts/timings, NRG track tables and import errors.
+- A launch ID links selection, shortcut resolution, prepared-disc reuse, process
+  startup and the first rendered frame. Debug logs identify Open, Recents,
+  Favorites and Android handoffs and include a source fingerprint so comparisons
+  can confirm that both launches used the same physical source.
 - Working-file sizes, CUE/M3U references, missing files, track modes, indices and
   pregaps. Small probes at the declared data index report sector alignment and
   Sega CD/Saturn boot-signature presence without attaching game data.

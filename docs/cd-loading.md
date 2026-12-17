@@ -7,53 +7,24 @@ BIOS requirements, source identity and per-game saves remain authoritative.
 
 ## Startup and background audio
 
-For CUE/M3U media, data-bearing files materialize first. Independent audio files
-are opened through InfiniSelect and inspected by Sound for their exact CD timeline, then
-recorded in an app-private `.cd-loading.json` plan. The session starts once its
-data files and accurate disc layout are available. Audio transfers continue in
-one background queue; requesting a pending track promotes it ahead of other
-queued tracks. Completed files publish atomically. Interrupting a session removes
-partial transfers and leaves completed tracks available for the next launch.
-A per-import lock serializes overlapping old/new session writers.
+For CUE/M3U and cdrdao TOC media, Play prepares the game data and keeps references to independent audio. Raw tracks use their sector counts. Encoded tracks use the last observed decoded length when available. A first launch estimates the duration from the encoded file size and preserves every declared CUE index. Startup opens no optional audio payloads. Play uses the decoder’s length when available or learns it when playback reaches the end of the audio.
 
-The actual console firmware/game runs while remaining audio materializes.
-PlayStation requests the real BIOS boot logo while background transfers remain.
-Several bundled Libretro cores require a valid content path and reject an empty
-`retro_load_game(NULL)` call, so this is not a universal empty-drive BIOS boot
-before any data is available. The normal loading indicator covers data/layout
-preparation; BIOS/game rendering begins after that shared startup gate.
+If the source is missing, Play supplies silent sectors through the last CUE index or across the declared TOC window. A missing or corrupt audio companion can still have a valid track number and index. Data-bearing files (including files that share data and audio tracks) are required. Single-file images such as CHD retain the selected core's own disc handling.
 
-Accurate lengths are necessary to construct a CD table of contents. Tagged or
-header-described formats can often provide them from limited positional reads.
-Codecs without exact lengths need an initial bounded duration scan. Archive
-members without positional access must be materialized for that inspection.
-Single-file images with embedded audio, CHD and NRG normalization retain their
-existing required image-preparation steps; their core receives the same session
-activity/read interface. Loading does not invent track durations or alter indices.
+## Playback
 
-## Pending audio policy
+Reference-backed game data and audio use InfiniSelect positional reads on dedicated workers and retain up
+to 4 MiB of requested data windows for the session. A slow read can pause game
+frames while Play shows disc activity and keeps the pause menu available. A
+timed-out required read shows a disc error with a return to the library. Pausing
+or leaving a session shortens the wait so Android's lifecycle can proceed. A
+sequentially compressed archive may still take time to reach a distant offset.
 
-At the user's request, gameplay continues with temporary silence when requested
-audio is not ready. `Track N is loading` appears unobtrusively at the display edge.
-Once bytes are ready, subsequent reads return real samples at the current CD
-position; playback does not restart the track or stall the emulation thread.
-Sound still owns decoding, rate/channel conversion and sector padding. Import does not require exporting complete tracks to WAV. Two active decoders and a bounded 2 MiB
-hot-block cache serve background PCM reads; the ordinary Sound disk cache fills
-only as played/prefetched ranges are decoded.
+Sound starts decoding when emulation asks for samples. It uses the disc’s published track length to expose PCM in roughly 23 ms blocks. A track with unknown duration can play while its length is still unknown. Pending blocks return silence, and subsequent reads use decoded samples at the current CD position. Reference-backed raw audio uses the same nonblocking queue. For a mixed BINARY CUE with uniform 2352-byte sectors and audio after all data tracks, Play keeps the original indices and reads the audio tail on its own provider handle. A music seek within that tail cannot make a core data read wait for it. Unreadable sources and decoder failures return silence and appear only in debug reports. Encoded audio with an estimated duration is padded or clipped to its published length. At most two decoders and a bounded memory cache serve each session.
 
-The app-owned public Libretro VFS uses Java readers for pending PCM. This avoids
-Android proxy-FD page caches retaining temporary zero pages after audio becomes
-ready. RIFF headers and declared sizes stay valid throughout loading. Data reads
-never substitute silence. Source/decoder failures remain explicit in reports and
-show `Track N could not load`; reopening the game retries missing transfers.
+Play exposes audio views through the Libretro VFS so temporary silence cannot persist in an Android proxy descriptor's page cache. The drive indicator follows reads and any active background work. Cached imports and in-progress Favorite encodes can still supply tracks as they become available.
 
-## Activity indicator and themes
-
-The generic disc lamp follows actual disc reads, materialization reads and audio
-preparation. A count shows remaining transfers; a requested track gets its own
-loading/error notice. `CdActivity` contains UI-independent state. The placeholder
-`CdDriveIndicator.Palette` and view can be replaced by a future controller theme;
-no controller-theme implementation is claimed by this change.
+If Android cannot open an audio output stream, the emulator continues and drops its samples.
 
 ## Relocated cached imports
 
@@ -65,10 +36,56 @@ private import. Repair changes only generated links, preserves game IDs/saves,
 and never downloads or copies source payloads again. Missing or escaping targets
 remain errors; filenames are not guessed from unrelated cached directories.
 
-CD import/preparation updates the modal indicator for source/companion resolution, archive-directory and descriptor reads, each data-file copy, audio-track inspection, NRG/TOC/CloneCD normalization and disc finalization. Known-length copies show a per-file byte total and percentage; stages without a measurable total use an indeterminate indicator. Updates are throttled during copying.
-
-Background encoded-track copies also publish the current track and measured byte percentage to the in-session drive indicator. Foreground stream-only audio preparation uses the same measured copy progress as data tracks.
+Open, Recents and Favorites resolve their selected source through the same launch path. An offline Favorite can point at a different physical source from its original. Play remembers each prepared layout so switching between them preserves the game ID and saves without reimporting. The loading indicator appears for slow source resolution, disc layout or emulator startup. Measurable transfers show byte totals and a percentage.
 
 ## Favorites being encoded
 
-A Favorites export can publish a full private CUE and exact pending-audio frame counts once its data tracks are complete. External plans watch for the encoder’s atomic track publication rather than starting duplicate source transfers. The existing VFS queue emits silence while a track is absent, then warms real PCM at its current playback position. The UI keeps a nonmodal transfer card and enables Launch at this data-ready point. This applies to split ISO + MP3/FLAC conversions; copying an intact archive requires that archive to finish first.
+A Favorites export can publish a full private CUE and exact pending-audio frame counts once its data tracks are complete. External plans watch for the encoder’s atomic track publication rather than starting duplicate source transfers. The existing VFS queue emits silence while a track is absent, then serves real PCM at the requested playback position. The UI keeps a nonmodal transfer card and enables Launch at this data-ready point. This applies to split data + MP3/FLAC conversions; copying an intact archive requires that archive to finish first.
+
+Audio requests that fall behind playback remain queued for retrieval after
+current-position requests and nearby read-ahead. Retrieved PCM stays in an LRU
+memory cache sized to one sixteenth of the Java heap, from 4 to 32 MiB.
+The preparation indicator follows the currently requested block.
+For large LZMA entries, Folder uses Vault's bounded native streaming decoder.
+A solid archive must still decode the compressed prefix to reach a later audio
+sector. Available blocks play while later blocks are pending.
+
+## Persistent offline Favorites
+
+Add to Favorites copies the selected ROM, complete archive or disc set through
+InfiniSelect into the persistent collection media namespace. SHA-256 fingerprints
+reuse an existing completed copy with identical bytes. Each source record retains
+its original URI, display name and MIME metadata. Favorite links target the local
+media. The final link publishes only after all files complete. Removal releases
+the payload after its last system favorite reference is removed.
+
+Eligible CUE/TOC and CloneCD mixed-mode discs offer Original, MP3 and FLAC. Converted data
+tracks retain their sector bytes and sector mode. Audio tracks retain their
+published numbering, ordering, stored pregaps, indexes and explicit gaps.
+Output uses a CUE and STORE-only ZIP entries for direct positional data access.
+Sound supplies seekable PCM audio views through the existing VFS. Unsupported
+layouts retain their complete original media with a conversion notice.
+
+Copies and conversion run in the existing foreground transfer service with
+progress and cancellation. Conversion checks space for scratch, archive and
+publication. A fingerprint reuses an existing persistent payload after copying
+and hashing the selected source. Sources with identical bytes at different URIs
+share persistent storage, while their original metadata remains recorded.
+
+Conversion fallback displays the specific incompatibility in the transfer card.
+CloneCD sets with unrepresentable R-W data or invalid Q timing retain their
+complete original archive/set. Initial format eligibility uses descriptor
+metadata; full subchannel validation occurs after the user chooses conversion.
+
+CloneCD optimization automatically uses lossless CD-FLAC CHD when the original
+SUB data cannot be represented in CUE/audio ZIP. The complete 96-byte subchannel
+record is preserved per sector, including nonstandard Q bytes. Valid Q records
+supply track index metadata while the original SUB bytes remain authoritative.
+This also selects lossless CHD when MP3 was requested. Original keeps the source
+format. Input ranges still use InfiniSelect. The encoder verifies output before
+persistent publication.
+
+CloneCD subchannels are inspected before Choose a format appears. Validated
+small layout metadata and SUB bytes are retained for this Favorite operation.
+A subchannel-bearing image offers Original and FLAC (CHD). MP3 is omitted.
+The full inspection is reused during encoding and cleared with the operation.

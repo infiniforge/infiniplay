@@ -26,8 +26,10 @@ internal class FolderRelaySmoke(base: Context, private val work: File): ContextW
     var listings = 0; private set
     var opens = 0; private set
     var loadingReplies = 0; private set
+    var nextListingLoading = false
     var malformed = false
     var deniedName: String? = null
+    @Volatile var deniedMemberExtension: String? = null
     var allowRandomEntries=true
     var allowArchiveCopy=false
     var allowWrites=false
@@ -89,7 +91,16 @@ internal class FolderRelaySmoke(base: Context, private val work: File): ContextW
             }
             if(method==FolderStorage.LIST) {
                 listings++
-                if(loadingReplies==0) {loadingReplies++;return Bundle().apply {putInt("version",1);putString("entries","[]");putInt("next",-1);putBoolean("loading",true)}}
+                if (loadingReplies == 0 || nextListingLoading) {
+                    nextListingLoading = false
+                    loadingReplies++
+                    return Bundle().apply {
+                        putInt("version", 1)
+                        putString("entries", "[]")
+                        putInt("next", -1)
+                        putBoolean("loading", true)
+                    }
+                }
                 val at=location(Uri.parse(args.getString("directory")!!))
                 val rows=tree(at.file).list(at.path).map {entry ->
                     val leaf = uri(Location(at.file,entry.path))
@@ -120,6 +131,8 @@ internal class FolderRelaySmoke(base: Context, private val work: File): ContextW
             if(location(u).file.name==deniedName) throw FileNotFoundException("Fixture gateway denied companion")
             check(mode=="r" || (mode=="rw" && allowWrites)) {"Fixture document has no write grant"};opens++
             val at=location(u)
+            if (deniedMemberExtension?.let { at.path.endsWith(it, true) } == true)
+                throw FileNotFoundException("Fixture archive member is unavailable")
             if(at.path.isEmpty()) {
                 check(allowArchiveCopy || !MediaSources.isArchive(at.file.name)) { "Play opened an outer archive instead of browsing through InfiniSelect" }
                 return ParcelFileDescriptor.open(at.file,if(mode=="rw")ParcelFileDescriptor.MODE_READ_WRITE else ParcelFileDescriptor.MODE_READ_ONLY)

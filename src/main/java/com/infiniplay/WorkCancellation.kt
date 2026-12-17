@@ -13,7 +13,7 @@ internal class WorkCancellation {
     fun request():Boolean = synchronized(lock) {
         if(committing || finished || cancelled)false else {cancelled=true;thread?.interrupt();true}
     }
-    fun check() {if(cancelled || Thread.currentThread().isInterrupted)throw InterruptedIOException("Favorite operation cancelled")}
+    fun check() {if(cancelled || Thread.currentThread().isInterrupted)throw InterruptedIOException("Operation cancelled")}
     fun <T> run(action:()->T):T {
         synchronized(lock) {thread=Thread.currentThread();if(cancelled)thread!!.interrupt()}
         try {return action()} finally {synchronized(lock) {finished=true;thread=null;Thread.interrupted()}}

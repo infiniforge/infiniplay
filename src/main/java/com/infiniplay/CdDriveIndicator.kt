@@ -16,11 +16,11 @@ internal class CdDriveIndicator(context:Context):LinearLayout(context) {
  private val refresh=object:Runnable {
   override fun run() {
    val now=SystemClock.elapsedRealtime();val waiting=CdActivity.waitingTrack.takeIf {now-CdActivity.waitingAt<1500} ?: 0
-   lamp.setTextColor(if(waiting>0)palette.waiting else if(now-CdActivity.readAt<220 || CdTrackReads.session?.isPreparing==true)palette.reading else palette.idle)
+   lamp.setTextColor(if(waiting>0 || CdActivity.waitingForData)palette.waiting else if(now-CdActivity.readAt<220 || CdTrackReads.session?.isPreparing==true)palette.reading else palette.idle)
    val transfer=CdActivity.loading
    val percent=transfer?.let {state -> state.total?.takeIf {it>0}?.let {total -> ((state.bytes.toDouble()/total)*100).toInt().coerceIn(0,100)} }
    val transferLabel=transfer?.let {"Copying track ${it.track}"+(percent?.let {p->" · $p%"} ?: "")}
-   val status=if(waiting>0)"Track $waiting ${if(CdActivity.failed)"could not load" else if(transfer?.track==waiting && percent!=null)"loading · $percent%" else "is loading"}" else if(transferLabel!=null)transferLabel else if(CdActivity.backgroundRemaining>0)"Loading tracks · ${CdActivity.backgroundRemaining} remaining" else if(CdTrackReads.session?.isPreparing==true)"Preparing audio" else "Disc"
+   val status=if(CdActivity.waitingForData) "Reading disc data…" else if(waiting>0)"Track $waiting ${if(transfer?.track==waiting && percent!=null)"loading · $percent%" else "is loading"}" else if(transferLabel!=null)transferLabel else if(CdActivity.backgroundRemaining>0)"Loading tracks · ${CdActivity.backgroundRemaining} remaining" else if(CdTrackReads.session?.isPreparing==true)"Preparing audio" else "Disc"
    if(label.text.toString()!=status)label.text=status
    handler.postDelayed(this,100)
   }

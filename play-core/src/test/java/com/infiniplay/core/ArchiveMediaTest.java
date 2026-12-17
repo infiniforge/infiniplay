@@ -22,6 +22,13 @@ public class ArchiveMediaTest {
    catch(IllegalArgumentException expected) {}
   }
  }
+ @Test public void gameArchiveCanSkipMissingAudioButRequiresSharedData() {
+  String cue="FILE data.bin BINARY\n TRACK 01 MODE1/2352\n TRACK 02 AUDIO\n INDEX 01 01:00:00\n"
+      +"FILE missing.wav WAVE\n TRACK 03 AUDIO\n INDEX 01 00:01:25\n";
+  assertEquals(Map.of("missing.wav",101L),CueAudio.audioOnlySectors(cue));
+  assertEquals("disc.cue",ArchiveMedia.first(List.of("disc.cue","data.bin"),Map.of("disc.cue",cue),true));
+  assertThrows(IllegalArgumentException.class,()->ArchiveMedia.first(List.of("disc.cue"),Map.of("disc.cue",cue),true));
+ }
  @Test public void encodedAudioRewritesFilesAndPreservesIndexes()throws Exception {
   String cue="FILE \"music.flac\" WAVE\n TRACK 01 AUDIO\n INDEX 01 00:00:00\nFILE \"data.bin\" BINARY\n TRACK 02 MODE1/2352\n";
   String result=CueAudio.rewrite(cue,(ref,be)->{assertFalse(be);assertEquals("music.flac",ref);return "music.flac.cdda/track.wav";});

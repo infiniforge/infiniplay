@@ -8,14 +8,14 @@ import java.util.UUID
 
 /** An attachment acknowledgement separates Android process-start failures from core crashes. */
 internal object SessionStartup {
- data class Request(val game:String,val core:String,val region:String?,val token:String,val elapsed:Long,val wall:Long)
+ data class Request(val game:String,val core:String,val region:String?,val token:String,val elapsed:Long,val wall:Long,val trace:PlayDiagnostics.LaunchTrace?)
  private fun root(context:Context)=File(context.filesDir,"diagnostics/session-start").apply {mkdirs()}
  private fun marker(context:Context,token:String,suffix:String):File {
   require(token.matches(Regex("[a-f0-9-]{36}")))
   return File(root(context),"$token.$suffix")
  }
- fun request(context:Context,game:String,core:String,region:String?):Request {
-  val request=Request(game,core,region,UUID.randomUUID().toString(),android.os.SystemClock.elapsedRealtime(),System.currentTimeMillis())
+ fun request(context:Context,game:String,core:String,region:String?,trace:PlayDiagnostics.LaunchTrace?=null):Request {
+  val request=Request(game,core,region,UUID.randomUUID().toString(),android.os.SystemClock.elapsedRealtime(),System.currentTimeMillis(),trace)
   val directory=root(context)
   directory.listFiles().orEmpty().filter {it.name!="pending.json"}.sortedByDescending {it.lastModified()}.drop(32).forEach {it.delete()}
   val pending=File(directory,"pending.next");pending.writeText(JSONObject().put("token",request.token).toString())
@@ -41,10 +41,33 @@ internal object SessionStartup {
   }.getOrDefault(true) else false
   return shouldFallback(android.os.SystemClock.elapsedRealtime()-request.elapsed,marker(context,request.token,"entered").exists(),crash)
  }
+ private const val BOOT_UNAVAILABLE = -1
+ @Volatile private var establishedCompatibility = false
+ private fun bootCount(context: Context) = runCatching {
+  android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, BOOT_UNAVAILABLE)
+ }.getOrDefault(BOOT_UNAVAILABLE)
+
+ fun preferCompatibility(context: Context): Boolean {
+  if (establishedCompatibility) return true
+  val boot = bootCount(context)
+  return boot != BOOT_UNAVAILABLE && context.getSharedPreferences("session-startup", Context.MODE_PRIVATE)
+      .getInt("compatibility-boot", BOOT_UNAVAILABLE) == boot
+ }
+
+ fun rememberCompatibility(context: Context) {
+  establishedCompatibility = true
+  val boot = bootCount(context)
+  if (boot != BOOT_UNAVAILABLE) context.getSharedPreferences("session-startup", Context.MODE_PRIVATE)
+      .edit().putInt("compatibility-boot", boot).apply()
+ }
+
  fun intent(context:Context,request:Request,compatibility:Boolean=false):Intent {
   if(compatibility)marker(context,request.token,"compatibility").writeText("fallback claimed")
+  request.trace?.event("debug.launch.dispatch",
+   "game=${request.game} core=${request.core} mode=${if (compatibility) "compatibility" else "isolated"}")
   return Intent(context,if(compatibility)CompatibilitySessionActivity::class.java else SessionActivity::class.java)
    .putExtra("game",request.game).putExtra("core",request.core).putExtra("region",request.region).putExtra("launchToken",request.token)
+   .apply { request.trace?.let { putExtras(android.os.Bundle().also(it::write)) } }
  }
 }
 

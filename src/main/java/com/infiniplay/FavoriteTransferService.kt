@@ -72,23 +72,41 @@ internal object FavoriteTransfers {
    var created:FileShortcut?=null
    var completed=false
    var failure:Throwable?=null
-   try {task.run {
+   try {task.run { synchronized(PlayStore.favoriteLock) {
     task.check()
     live?.parentFile?.mkdirs()
     val copier=FavoriteMedia(context,::progress)
+    val oldFavorite=store.offlineFavorite(original.targetUri)
     val target=existing?.let {FileShortcut(it.source,it.name,it.mime,it.system.name)}
-     ?: copier.publish(checkNotNull(prepared),system,format,unavailable={
-      restorePlayback();update(this){it.copy(notice="Conversion unavailable; copying the complete original media.")}
+     ?: copier.publish(checkNotNull(prepared),system,format,unavailable={ reason ->
+      restorePlayback()
+      val explanation=when {
+       reason.startsWith("Using lossless CHD") -> reason
+       reason.contains("R-W subchannels") ->
+        "This disc contains extra CD subchannel data that the converted format cannot preserve."
+       reason.contains("Q CRC") || reason.contains("Q position") ->
+        "This disc has invalid subchannel timing records."
+       else -> reason.take(300)
+      }
+      update(this){it.copy(notice=if(reason.startsWith("Using lossless CHD")) explanation
+       else "$explanation Copying the complete original media.")}
      },registerCleanup={cleanup=it},liveDirectory=live,onDataReady=::ready)
     created=target
     task.commit {
      collections.favorite(target,system,true)
-     store.offlineFavorite(store.originalSource(original.targetUri),PlayStore.OfflineFavorite(target.targetUri,target.displayName,target.mimeType,system))
+     store.offlineFavorite(store.originalSource(original.targetUri),
+      (existing ?: copier.published ?: error("Offline publication metadata is missing"))
+       .copy(system=system,originalName=original.displayName,originalMime=original.mimeType))
      completed=true
+     oldFavorite?.takeIf { it.source!=target.targetUri && !store.favoriteReferenced(it.source) }?.let {
+      runCatching { copier.removePersistent(it) }.onFailure { error ->
+       PlayDiagnostics.failure("favorite.superseded.cleanup",error)
+      }
+     }
      if(target.targetUri!=original.targetUri)runCatching {collections.favorite(original,system,false)}.onFailure {PlayDiagnostics.failure("favorite.old-link.cleanup",it)}
      update(this){it.copy(target=target)}
     }
-   }}catch(error:Throwable){failure=error}
+   }}}catch(error:Throwable){failure=error}
    finally {
     if(!completed) {
      val interrupted=Thread.interrupted()

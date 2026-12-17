@@ -20,10 +20,70 @@ class PadView(context: Context) : View(context) {
     var pressed: Set<Int> = emptySet()
     var onKeys: (String, Set<Int>) -> Unit = { _, _ -> }
     var onAnalog: (Float, Float) -> Unit = { _, _ -> }
+    var onFrameButton: (Int, Int, TouchController.ButtonState, Boolean) -> Unit = { _, _, _, _ -> }
+    var onFramePad: (Int, Float, Float) -> Unit = { _, _, _ -> }
+    var onFrameInputReset: () -> Unit = {}
+
     var onStylus: (Float, Float) -> Unit = { _, _ -> }
     var onChanged: () -> Unit = {}
     var onSelected: () -> Unit = {}
     var onGeometry: () -> Unit = {}
+    private val artwork = ControllerArtwork(context.assets)
+
+    fun defaults(portrait: Boolean): List<PadLayout.Control> =
+        ControllerPlacement.fit(
+            PadLayout.defaults(system, portrait),
+            artwork.surfaces(system).mapValues { it.value.bounds },
+            width.toDouble(), height.toDouble(), portrait, system.dual(),
+        )
+
+    fun screenFooter(portrait: Boolean): Double =
+        if (system.dual() && artwork.surfaces(system).isNotEmpty())
+            ControllerPlacement.footerHeight(width.toDouble(), height.toDouble(), portrait)
+        else 0.0
+
+    private val touch: TouchController = TouchController(object : TouchController.Output {
+        override fun button(slot: Int, key: Int, state: TouchController.ButtonState, cancelTap: Boolean) {
+            onFrameButton(slot, key, state, cancelTap)
+        }
+
+        override fun direction(pointer: Int, control: PadLayout.Control, displacement: TouchController.Point) {
+            val x = displacement.x()
+            val y = displacement.y()
+            when {
+                control.kind() == PadLayout.Kind.STICK -> onAnalog(x, y)
+                touchSettings().analogSimulation() -> onFramePad(if (control.key() == 2) 1 else 0, x, y)
+                else -> onKeys("fluid:$pointer", directionKeys(control, x, y, 0f))
+            }
+        }
+
+        override fun reset() {
+            updateButtonLamps(0, 0)
+            onFrameInputReset()
+        }
+    })
+
+    private fun touchSettings(): TouchController.Settings = touch.settings()
+
+    fun configureTouch(settings: TouchController.Settings) {
+        if (touchSettings() == settings) return
+        releaseLegacyPointers()
+        touch.configure(settings)
+        invalidate()
+    }
+
+    fun hasPersistentInput() = touch.hasPersistentButtons()
+
+    private var pressedButtonSlots = 0L
+    private var litRateSlots = 0L
+
+    fun updateButtonLamps(pressedSlots: Long, rateSlots: Long) {
+        if (pressedButtonSlots == pressedSlots && litRateSlots == rateSlots) return
+        pressedButtonSlots = pressedSlots
+        litRateSlots = rateSlots
+        if (controlsVisible) invalidate()
+    }
+
     private val fingers = mutableMapOf<Int, String>()
     private var stylus: Int? = null
     private var dragX = 0f
@@ -37,11 +97,26 @@ class PadView(context: Context) : View(context) {
 
     private fun rect(c: PadLayout.Control): RectF {
         val size = c.size().toFloat() * min(width, height)
-        val w = if (c.kind() == PadLayout.Kind.PILL) size * 1.6f else size
-        val h = if (c.kind() == PadLayout.Kind.PILL) size * .65f else size
+        val surface = artwork.surfaces(system)[c.id()]
+        val (w, h) = if (surface != null) {
+            val bounds = surface.bounds
+            val scale = size / max(bounds.width(), bounds.height()).toFloat()
+            bounds.width().toFloat() * scale to bounds.height().toFloat() * scale
+        } else if (c.kind() == PadLayout.Kind.PILL) {
+            size * 1.6f to size * .65f
+        } else {
+            size to size
+        }
         val x = (c.x() * width).toFloat().coerceIn(w / 2, max(w / 2, width - w / 2))
         val y = (c.y() * height).toFloat().coerceIn(h / 2, max(h / 2, height - h / 2))
         return RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+    }
+
+    fun controllerBounds(): RectF? {
+        val first = controls.firstOrNull() ?: return null
+        return rect(first).apply {
+            for (i in 1 until controls.size) union(rect(controls[i]))
+        }
     }
 
     fun selected() = controls.firstOrNull { it.id() == selectedId }
@@ -82,85 +157,46 @@ class PadView(context: Context) : View(context) {
                     paint,
                 )
             }
-        for (c in if(controlsVisible) controls else emptyList()) {
+        if (!controlsVisible) return
+        val surfaces = artwork.surfaces(system)
+        for (slot in controls.indices.sortedBy { surfaces[controls[it].id()]?.zIndex ?: Int.MAX_VALUE }) {
+            val c = controls[slot]
             val r = rect(c)
-            val active =
-                if (c.kind() == PadLayout.Kind.DPAD) {
-                    val keys =
-                        if (c.key() == 2) setOf(104, 105, 106, 107) else setOf(19, 20, 21, 22)
-                    pressed.any { it in keys }
-                } else c.key() != 0 && c.key() in pressed
-            paint.style = Paint.Style.FILL
-            paint.color = if (active) 0xff87e7d5.toInt() else ControllerTheme.of(system).shell()
-            canvas.drawRoundRect(
-                RectF(r.left - 3, r.top - 3, r.right + 3, r.bottom + 3),
-                r.height() / 2,
-                r.height() / 2,
-                paint,
-            )
-            paint.color = if (active) 0xff569f96.toInt() else c.color()
-            when (c.kind()) {
+            val origin = touch.floatingOrigin(c.id())
+            if (origin != null) r.offset(origin.x() - r.centerX(), origin.y() - r.centerY())
+            val button = touch.button(c.id())
+            val isButton = c.kind() == PadLayout.Kind.BUTTON || c.kind() == PadLayout.Kind.PILL
+            val active = when (c.kind()) {
                 PadLayout.Kind.DPAD -> {
-                    if (c.label() == "Joystick") {
-                        paint.color = 0xff222427.toInt()
-                        canvas.drawRoundRect(r, 8f, 8f, paint)
-                        paint.color = 0xff43474d.toInt()
-                        canvas.drawCircle(r.centerX(), r.centerY(), r.width() * .34f, paint)
-                        paint.color = 0xff14171a.toInt()
-                        canvas.drawCircle(r.centerX(), r.centerY(), r.width() * .19f, paint)
-                    } else {
-                        val p = Path()
-                        val a = r.width() / 3
-                        val x = r.left
-                        val y = r.top
-                        p.moveTo(x + a, y)
-                        p.lineTo(x + 2 * a, y)
-                        p.lineTo(x + 2 * a, y + a)
-                        p.lineTo(x + 3 * a, y + a)
-                        p.lineTo(x + 3 * a, y + 2 * a)
-                        p.lineTo(x + 2 * a, y + 2 * a)
-                        p.lineTo(x + 2 * a, y + 3 * a)
-                        p.lineTo(x + a, y + 3 * a)
-                        p.lineTo(x + a, y + 2 * a)
-                        p.lineTo(x, y + 2 * a)
-                        p.lineTo(x, y + a)
-                        p.lineTo(x + a, y + a)
-                        p.close()
-                        canvas.drawPath(p, paint)
-                        paint.color = 0xff8792a0.toInt()
-                        paint.textSize = r.width() * .18f
-                        canvas.drawText("▲", r.centerX(), r.top + a * .72f, paint)
-                        canvas.drawText("▼", r.centerX(), r.bottom - a * .2f, paint)
-                    }
+                    val keys = if (c.key() == 2) 104..107 else 19..22
+                    pressed.any { it in keys }
                 }
-                PadLayout.Kind.STICK -> {
-                    paint.color = 0xff3c4652.toInt()
-                    canvas.drawCircle(r.centerX(), r.centerY(), r.width() / 2, paint)
-                    paint.color = 0xffb1b8c2.toInt()
-                    canvas.drawCircle(r.centerX(), r.centerY(), r.width() * .30f, paint)
-                }
-                else -> {
-                    val ps = system == Console.PSX || system == Console.PSP
-                    paint.color =
-                        if (ps && c.kind() == PadLayout.Kind.BUTTON) 0xff303743.toInt()
-                        else paint.color
-                    canvas.drawRoundRect(
-                        r,
-                        if (system == Console.MASTERSYSTEM) 5f else r.height() / 2,
-                        if (system == Console.MASTERSYSTEM) 5f else r.height() / 2,
-                        paint,
-                    )
-                    paint.color =
-                        if (ps && c.kind() == PadLayout.Kind.BUTTON) c.color() else Color.WHITE
-                    paint.textSize =
-                        r.height() * (if (c.kind() == PadLayout.Kind.PILL) .40f else .46f)
-                    canvas.drawText(
-                        c.label(),
-                        r.centerX(),
-                        r.centerY() + paint.textSize * .34f,
-                        paint,
-                    )
-                }
+                PadLayout.Kind.STICK -> origin != null || c.id() in fingers.values
+                else -> button.held() || button.latched() && button.rate() == 0 || c.key() in pressed
+            }
+            val surface = surfaces[c.id()]
+            val picture = surface?.let(artwork::picture)
+            val state = canvas.save()
+            if (surface != null && picture != null)
+                canvas.rotate(surface.rotation, r.centerX(), r.centerY())
+            if (active) canvas.scale(.90f, .90f, r.centerX(), r.centerY())
+            val graphic = picture ?: artwork.fallback(c)
+            if (graphic != null) canvas.drawPicture(graphic, r)
+            if (picture == null && isButton) {
+                paint.color = Color.WHITE
+                paint.textSize = r.height() * .44f
+                val labelWidth = paint.measureText(c.label())
+                if (labelWidth > r.width() * .84f)
+                    paint.textSize *= r.width() * .84f / labelWidth
+                canvas.drawText(c.label(), r.centerX(),
+                    r.centerY() - (paint.ascent() + paint.descent()) / 2, paint)
+            }
+            canvas.restoreToCount(state)
+            if (isButton && !preview && !editing) {
+                val slotBit = if (slot < Long.SIZE_BITS) 1L shl slot else 0L
+                val scheduled = (pressedButtonSlots and slotBit) != 0L
+                val rateLit = (litRateSlots and slotBit) != 0L
+                drawButtonLamp(canvas, r, scheduled || c.key() in pressed, button.rate() > 0, rateLit)
             }
             if (editing && c.id() == selectedId) {
                 paint.style = Paint.Style.STROKE
@@ -172,10 +208,70 @@ class PadView(context: Context) : View(context) {
         }
     }
 
+    private fun drawButtonLamp(canvas: Canvas, bounds: RectF, pressed: Boolean, showRate: Boolean, rateLit: Boolean) {
+        val density = resources.displayMetrics.density
+        val radius = 3.5f * density
+        val inset = 6.5f * density
+        val x = (bounds.left + 2 * density).coerceIn(inset, max(inset, width - inset))
+        val y = max(inset, bounds.top - 4 * density)
+        paint.color = if (pressed) 0xff56ee69.toInt() else 0xa6444d53.toInt()
+        canvas.drawCircle(x, y, radius, paint)
+        if (showRate) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.25f * density
+            paint.color = if (rateLit) 0xff56ee69.toInt() else 0x6656ee69
+            canvas.drawCircle(x, y, 5.5f * density, paint)
+            paint.style = Paint.Style.FILL
+        }
+    }
+
+    private fun directionKeys(control: PadLayout.Control, x: Float, y: Float, deadZone: Float) =
+        buildSet {
+            val secondary = control.key() == 2
+            if (x < -deadZone) add(if (secondary) 105 else 21)
+            if (x > deadZone) add(if (secondary) 107 else 22)
+            if (y < -deadZone) add(if (secondary) 104 else 19)
+            if (y > deadZone) add(if (secondary) 106 else 20)
+        }
+
     fun isControlAt(x: Float, y: Float) = hit(x,y) != null
 
-    private fun hit(x: Float, y: Float) =
-        controls.takeIf { controlsVisible }?.asReversed()?.firstOrNull { rect(it).contains(x, y) }
+    private fun hit(x: Float, y: Float): PadLayout.Control? {
+        if (!controlsVisible) return null
+        val ordered = controls.asReversed()
+        ordered.firstOrNull { rect(it).contains(x, y) }?.let { return it }
+        val fluid = !editing && touchSettings().mode() == TouchController.Mode.FLUID
+        if (!editing && (lightGun || system.dual()) &&
+            screens.lastOrNull()?.destination()?.contains(x.toDouble(), y.toDouble()) == true) return null
+        if (lightGun && !editing && !fluid) return null
+
+        val density = resources.displayMetrics.density
+        val minimumRadius = 16 * density
+        val fluidRadius = 56 * density
+        var closest: PadLayout.Control? = null
+        var distance = Float.POSITIVE_INFINITY
+        var closestDirection: PadLayout.Control? = null
+        var directionDistance = Float.POSITIVE_INFINITY
+        for (control in ordered) {
+            val bounds = rect(control)
+            val dx = abs(x - bounds.centerX())
+            val dy = abs(y - bounds.centerY())
+            val squared = dx * dx + dy * dy
+            if (dx <= max(minimumRadius, bounds.width() / 2) &&
+                dy <= max(minimumRadius, bounds.height() / 2) && squared < distance) {
+                closest = control
+                distance = squared
+            }
+            if (fluid && (control.kind() == PadLayout.Kind.DPAD || control.kind() == PadLayout.Kind.STICK) &&
+                touch.floatingOrigin(control.id()) == null &&
+                dx <= max(fluidRadius, bounds.width()) && dy <= max(fluidRadius, bounds.height()) &&
+                squared < directionDistance) {
+                closestDirection = control
+                directionDistance = squared
+            }
+        }
+        return closest ?: closestDirection
+    }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         parent?.requestDisallowInterceptTouchEvent(true)
@@ -244,8 +340,16 @@ class PadView(context: Context) : View(context) {
                 val i = event.actionIndex
                 val id = event.getPointerId(i)
                 val c = hit(event.getX(i), event.getY(i))
-                if (c != null) fingers[id] = c.id()
-                else if (
+                if (c != null) {
+                    if (touch.manages(c)) {
+                        val bounds = rect(c)
+                        touch.begin(id, controls.indexOf(c), c,
+                            TouchController.Point(event.getX(i), event.getY(i)),
+                            TouchController.Point(bounds.centerX(), bounds.centerY()),
+                            bounds.width() / 2, bounds.height() / 2,
+                            18 * resources.displayMetrics.density)
+                    } else fingers[id] = c.id()
+                } else if (
                     stylus == null &&
                         screens.isNotEmpty() &&
                         (lightGun || screens
@@ -257,15 +361,16 @@ class PadView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_POINTER_UP,
             MotionEvent.ACTION_UP -> {
-                val id = event.getPointerId(event.actionIndex)
-                fingers.remove(id)
-                onKeys("finger:$id", emptySet())
+                val i = event.actionIndex
+                val id = event.getPointerId(i)
+                touch.end(id, TouchController.Point(event.getX(i), event.getY(i)))
+                if (fingers.remove(id) != null) onKeys("finger:$id", emptySet())
                 if (stylus == id) {
                     stylus = null
                     if(lightGun) onLightGun(-1f,-1f,false) else onStylus(-10f,-10f)
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    release()
+                    releaseLegacyPointers()
                     performClick()
                     parent?.requestDisallowInterceptTouchEvent(false)
                 }
@@ -283,6 +388,8 @@ class PadView(context: Context) : View(context) {
             )
                 continue
             val id = event.getPointerId(i)
+            if (event.actionMasked == MotionEvent.ACTION_MOVE)
+                touch.move(id, TouchController.Point(event.getX(i), event.getY(i)))
             val c = controls.firstOrNull { it.id() == fingers[id] }
             if (c != null) {
                 val r = rect(c)
@@ -293,18 +400,13 @@ class PadView(context: Context) : View(context) {
                         onAnalog(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
                         analog = true
                     }
-                    PadLayout.Kind.DPAD -> {
-                        val keys = mutableSetOf<Int>()
-                        if (x < -.25) keys += if (c.key() == 2) 105 else 21
-                        if (x > .25) keys += if (c.key() == 2) 107 else 22
-                        if (y < -.25) keys += if (c.key() == 2) 104 else 19
-                        if (y > .25) keys += if (c.key() == 2) 106 else 20
-                        onKeys("finger:$id", keys)
-                    }
+                    PadLayout.Kind.DPAD ->
+                        onKeys("finger:$id", directionKeys(c, x, y, .25f))
                     else ->
                         onKeys(
                             "finger:$id",
-                            if (r.contains(event.getX(i), event.getY(i))) setOf(c.key())
+                            if (r.contains(event.getX(i), event.getY(i)) ||
+                                hit(event.getX(i), event.getY(i))?.id() == c.id()) setOf(c.key())
                             else emptySet(),
                         )
                 }
@@ -316,11 +418,18 @@ class PadView(context: Context) : View(context) {
                 if(lightGun) onLightGun(p[0].toFloat(),p[1].toFloat(),true) else onStylus(p[0].toFloat(),p[1].toFloat())
             }
         }
-        if (!analog) onAnalog(0f, 0f)
+        if (!analog && !touch.hasAnalogPointer()) onAnalog(0f, 0f)
+        invalidate()
         return true
     }
 
     fun release() {
+        touch.clear()
+        releaseLegacyPointers()
+        invalidate()
+    }
+
+    private fun releaseLegacyPointers() {
         for (id in fingers.keys) onKeys("finger:$id", emptySet())
         fingers.clear()
         stylus = null

@@ -51,6 +51,7 @@ public final class MediaRegion {
  /** Only option keys and values advertised by the pinned cores are used. */
  public static Map<String,String> options(String core,Region region) {
   if(core.equals("beetle_saturn"))return region==null?Map.of():Map.of("beetle_saturn_region",region.title);
+  if(core.startsWith("segacd_") && region==null)return Map.of(); // Keep the regional BIOS profile's default.
   if(core.startsWith("segacd_") || Set.of("genesis_plus_gx","sms","gg","sg1000").contains(core))
    return Map.of("genesis_plus_gx_region_detect",region==null||region==Region.JAPAN_PAL?"auto":pal(region)?"pal":region==Region.JAPAN?"ntsc-j":"ntsc-u");
   if(core.equals("picodrive_32x"))return Map.of("picodrive_region",region==null?"Auto":region==Region.JAPAN_PAL?"Japan PAL":pal(region)?"Europe":region==Region.JAPAN?"Japan NTSC":"US");

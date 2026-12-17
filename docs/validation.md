@@ -603,3 +603,17 @@ Recent relaunch follow-up: standalone Play build/native probes/APK checks passed
 Generated Favorite export checks cover audio-first discs whose data publishes before audio, exact pending-audio frame counts, atomic track publication, and byte-preserving ISO extraction. ART/VFS checks run both MP3 and FLAC with data ready and audio absent, confirm nonblocking silence followed by real PCM once encoding completes, and verify successful background publication retains playback media. Cancellation covers reading, encoding, ZIP packaging, original-archive copying, destination publication, and restoring an existing game record after canceling at data readiness. These checks do not establish handset foreground-service, notification or navigation acceptance.
 
 Background Favorite conversion also runs under an Android-style symbolic alias for the trusted application files directory. The host canonicalizes that base before allocating its new output; a separate portable check confirms that an actual symlink at the output directory remains rejected.
+
+## Fluid Controls
+
+Portable tests cover floating origin and release, diagonal scaling, sensitivity and dead zones, independent pointers, immediate button-down reporting, ambiguous swipes, per-button autofire changes and state cleanup. The Termux build also runs a compiled host probe that checks short taps, pulse spacing and direction changes, independent autofire rates against 50 and 60 emulated frames per second, native analog, the Virtual Boy secondary D-pad, Atari 5200 keypad, N64 C buttons, reset and per-frame stepping through a synthetic core at 4× speed. Finger feel, overlay visibility and hardware disconnect behavior still need on-device checks.
+
+An Android view probe verified selection and persistence in both directions, touch origins beyond the artwork for the D-pad and analog stick, motion relative to the starting touch, and neutral input on release. It also verified button priority and DS stylus targeting. The debug APK build and native input probes passed using existing core binaries.
+
+CHD subchannel validation uses original generated Mode-1/audio sectors, valid Q
+records, an intentional Q CRC error, extra R-W bytes, and stored pregaps. The
+packaged native encoder produces CD-FLAC CHD and verifies its SHA-1. Genesis,
+PCE and PCSX CHD readers recover the exact encoded bytes on random hunk reads.
+Saturn checks raw sectors, raw P-W conversion, track transitions and stored
+pregaps. Opera checks data-sector addressing. These tests establish generated
+format compatibility. Retail-disc playback remains a separate device check.

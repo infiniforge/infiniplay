@@ -76,7 +76,7 @@ required. Folder remains the complete renderer; Play adds no replacement browser
 
 All external media and each CUE/TOC/CCD/M3U companion resolve and read through InfiniSelect; cores receive app-private prepared files only. Archive traversal remains Folder-owned. Recents retain the opened source/archive identity and original filename. Offline Favorites target the complete on-device copy, retaining the archive as a whole when an archive was selected. Old links resolve fresh source metadata before import. Engine choices persist per authoritative source in Play-owned `item-cores.json` across Recents/Favorites and can be changed with the file menu’s **Change emulation engine…** action; system defaults apply to items without a saved choice. Saves remain separated by core.
 
-CD import/preparation updates the modal indicator for source/companion resolution, archive-directory and descriptor reads, each data-file copy, audio-track inspection, NRG/TOC/CloneCD normalization and disc finalization. Known-length copies show a per-file byte total and percentage; stages without a measurable total use an indeterminate indicator. Updates are throttled during copying.
+CD import/preparation updates the modal indicator for source/companion resolution, archive-directory and descriptor reads, each data-file copy, NRG/TOC/CloneCD normalization and disc finalization. Known-length copies show a per-file byte total and percentage; stages without a measurable total use an indeterminate indicator. Updates are throttled during copying.
 
 Offline Favorites are copied to `Internal storage/infini/play/media/favorites/<id>/` through InfiniSelect’s caller-scoped media publication API and InfiniFolder. Every CUE/TOC/CCD/M3U reference is resolved through InfiniSelect and copied before the favorite link is created. Archives are copied whole for Favorites; the normal game-import archive traversal remains Folder-owned. If Folder is absent, the same gateway uses Play-private storage; no shared-storage permission or direct external filesystem backend is added. A matching current Folder build is required for shared publication.
 
@@ -97,3 +97,12 @@ Favorites preparation, copying and conversion expose Cancel in the progress wind
 Progress windows show the selected media filename without its final extension above the current step, track counter and per-track byte progress. The counter includes all data and audio tracks, for example Reading track 3 of 43 and Encoding track 3 of 43.
 
 Favorite transfer/conversion now runs in Play’s foreground data-sync service. An inline, nonmodal status card leaves browsing and game launch available, preserves filename/step/count/byte progress and offers Cancel. Data tracks are read and extracted before audio. Launch enables once all data outputs and the complete CUE timeline are ready; “Audio may be missing until the audio files are ready” sits beneath it. Audio publishes atomically; the shared playback queue returns silence for missing audio and begins serving decoded samples after each file completes. The service survives navigating into the isolated emulator Activity. Playback media remains in the normal private game cache after successful publication; cancellation/failure removes the job’s newly created media and restores its previous game record. Original-copy jobs enable Launch after their complete media set publishes. Android controls notification visibility and data-sync service time limits. Service/notification/navigation acceptance still requires handset testing.
+
+Open, Recents and Favorites use InfiniSelect positional access for seekable shortcuts, disc descriptors and disc data. Play reuses a prepared layout for each physical source of a disc, including its offline Favorite, and records Recents after the core runs.
+
+The Recents long-press menu includes **Remove from Recents**. This removes the
+selected history link through InfiniSelect. Games can be reopened from their
+source or Favorites.
+
+Play disables InfiniMedia queue actions through the embedded-browser public
+mediaQueueEnabled option. The updated Folder host applies this menu preference.

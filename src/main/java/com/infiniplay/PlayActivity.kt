@@ -19,6 +19,7 @@ class PlayActivity : Activity() {
     private var coreId = "quicknes"
     private var pendingGame: String? = null
     private var sessionRequest:SessionStartup.Request?=null
+    private var launchTrace: PlayDiagnostics.LaunchTrace? = null
     private var picking = "game"
     private var firmwareName = ""
     private var regionCheckedGame: String? = null
@@ -31,6 +32,7 @@ class PlayActivity : Activity() {
     private lateinit var loadingOverlay: LoadingOverlay
     private var cancelWork:(()->Unit)?=null
     private var currentCancellation:WorkCancellation?=null
+    private var openingListings: FolderStorage.ListingCache? = null
     private var loadingLabel = "Loading…"
     private var loadingMediaName:String?=null
     private var loadingCompleted: Long? = null
@@ -81,6 +83,7 @@ class PlayActivity : Activity() {
                 .getOrDefault(Console.NES)
         coreId = state?.getString("core") ?: "quicknes"
         pendingGame = state?.getString("pending")
+        launchTrace = PlayDiagnostics.LaunchTrace.read(state)
         restorePendingLaunch = pendingGame != null
         if (restorePendingLaunch) progress.beginSelection()
         picking = state?.getString("picking") ?: "game"
@@ -124,6 +127,7 @@ class PlayActivity : Activity() {
         root.addView(favoriteBanner)
         browser =
             EmbeddedFileBrowser(this).apply {
+                mediaQueueEnabled = false
                 selectLinkDocuments =
                     true // Play owns the system hint stored in its .iflink documents.
                 onSelected = { if (progress.beginSelection()) openSelection(it) }
@@ -181,7 +185,7 @@ class PlayActivity : Activity() {
     private fun showPage(next: String) {
         page = next
         browser.selectArchivesAsFiles = next != "open"
-        browser.fileActions = gameFileActions(next == "favorites")
+        browser.fileActions = gameFileActions(next == "favorites",next == "recents")
         work({
             if (next == "open") null
             else {
@@ -198,21 +202,22 @@ class PlayActivity : Activity() {
         }
     }
 
-    private fun gameFileActions(favorites: Boolean = page == "favorites") =
+    private fun gameFileActions(favorites: Boolean = page == "favorites", recents: Boolean = page == "recents") =
         listOf(
             SelectionAction("open_emulator", "Open in emulator"),
             SelectionAction("change_engine", "Change emulation engine…"),
             if (favorites) SelectionAction("remove_favorite", "Remove favorite")
             else SelectionAction("add_favorite", "Add to favorites"),
-        )
+        ) + if(recents) listOf(SelectionAction("remove_recent", "Remove from Recents")) else emptyList()
 
     private fun handleGameFileAction(action: String?, item: SelectionItem) {
         when (action) {
             null,
             "open_emulator" -> if (progress.beginSelection()) openSelection(item)
             "change_engine" -> changeItemEngine(item)
-            "add_favorite" -> openSelection(item, favorite = true, play = false)
-            "remove_favorite" -> openSelection(item, favorite = false, play = false)
+            "add_favorite" -> changeFavorite(item, true)
+            "remove_favorite" -> changeFavorite(item, false)
+            "remove_recent" -> removeRecent(item)
         }
     }
 
@@ -241,15 +246,18 @@ class PlayActivity : Activity() {
         val directory: FileShortcut? = null,
     )
 
-    private fun openSelection(
-        item: SelectionItem,
-        favorite: Boolean? = null,
-        play: Boolean = true,
-    ) {
-        if (favorite != null) {
-            changeFavorite(item, favorite)
-            return
-        }
+    private fun listingsForOpening(): FolderStorage.ListingCache =
+        openingListings ?: FolderStorage.ListingCache(this).also { openingListings = it }
+
+    private fun clearOpeningListings() {
+        openingListings?.close()
+        openingListings = null
+    }
+
+    private fun openSelection(item: SelectionItem, route: String = page) {
+        val trace = PlayDiagnostics.LaunchTrace.start(this, route)
+        launchTrace = trace
+        val listings = listingsForOpening()
         work(
             read@{
                 var selected = item
@@ -285,31 +293,36 @@ class PlayActivity : Activity() {
                     }
                 }
                 require(!selected.name.endsWith(".iflink", true)) { "Too many nested game links" }
+                trace?.event("debug.launch.resolved",
+                    "links=${seen.size} source_id=${PlayDiagnostics.sourceFingerprint(selected.authoritativeUri.toString())} scheme=${selected.authoritativeUri.scheme} name=${selected.name}")
                 val known = store.findGame(selected.authoritativeUri.toString())
-                val importer=MediaImport(this,::preparationProgress)
+                val importer=MediaImport(this, listings, ::preparationProgress)
                 val detected=if(known!=null && !importer.needsPreparation(known))
                     MediaSystem.fromFilename(known.file,known.system) else importer.identify(selected)
                 Opened(selected, store.successfulSystem(selected.authoritativeUri.toString()) ?: hint ?: known?.system, detected)
             },
-            label = "Opening ${item.name}…",mediaName=item.name,
+            label = "Opening ${item.name}…", mediaName = item.name,
+            cancellation = WorkCancellation(),
+            onFailure = { clearOpeningListings(); false },
         ) { opened ->
             val directory = opened.directory
             if (directory != null) {
+                clearOpeningListings()
                 progress.release()
                 page = "open"
                 browser.selectArchivesAsFiles = false
-                browser.fileActions = gameFileActions(false)
+                browser.fileActions = gameFileActions(false,false)
                 browser.sortByModified = false
                 browser.open(Uri.parse(directory.targetUri), directory.displayName)
             } else {
                 val detected = opened.detected ?: opened.hint
-                if (detected != null) finishOpening(opened.item, detected, favorite, play)
+                if (detected != null) finishOpening(opened.item, detected)
                 else {
                     val systems = com.infiniplay.core.Console.values()
                     AlertDialog.Builder(this)
                         .setTitle("System for ${opened.item.name}")
                         .setItems(systems.map { it.title }.toTypedArray()) { _, i ->
-                            finishOpening(opened.item, systems[i], favorite, play)
+                            finishOpening(opened.item, systems[i])
                         }
                         .setNegativeButton("Cancel") { _, _ -> cancelOpening() }
                         .setOnCancelListener { cancelOpening() }
@@ -326,7 +339,7 @@ class PlayActivity : Activity() {
             val source = link?.targetUri ?: item.authoritativeUri.toString()
             val known = store.findGame(source)
             val selected = known?.system ?: link?.system?.let { runCatching { Console.valueOf(it) }.getOrNull() }
-                ?: if(link==null) MediaImport(this,::preparationProgress).identify(item) else null
+                ?: if(link==null) MediaImport(this, progress = ::preparationProgress).identify(item) else null
             source to selected
         }) { (source, selected) ->
             fun choose(system: Console) {
@@ -344,6 +357,21 @@ class PlayActivity : Activity() {
                     .setItems(systems.map { it.title }.toTypedArray()) { _,index -> choose(systems[index]) }
                     .setNegativeButton("Cancel",null).show()
             }
+        }
+    }
+
+    private fun removeRecent(item:SelectionItem) {
+        work({
+            val link=readGameLink(item)
+            val selected=link.system?.let { runCatching { Console.valueOf(it) }.getOrNull() }
+                ?: store.successfulSystem(link.targetUri)
+                ?: store.findGame(link.targetUri)?.system
+                ?: MediaSystem.identify(link.displayName,byteArrayOf())
+                ?: error("The Recent item has no system metadata")
+            collections.removeRecent(link,selected)
+        }) {
+            browser.refresh()
+            Toast.makeText(this,"Removed from Recents",Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -366,9 +394,14 @@ class PlayActivity : Activity() {
             fun apply(system: Console) {
                 if(add) { addOfflineFavorite(link,system);return }
                 work({
+                    synchronized(PlayStore.favoriteLock) {
                     val offline=store.offlineFavorite(link.targetUri)
                     val target=offline?.let {FileShortcut(it.source,it.name,it.mime,it.system.name)} ?: link
                     collections.favorite(target, system, false)
+                    store.removeOfflineFavorite(link.targetUri,system) {
+                        FavoriteMedia(this) { _,_,_ -> }.removePersistent(it)
+                    }
+                    }
                 }) {
                     browser.refresh()
                     Toast.makeText(
@@ -424,14 +457,12 @@ class PlayActivity : Activity() {
                     message("Unable to start Favorite transfer",error.message ?: error.javaClass.simpleName)
                 }
             }
-            if(convertible) AlertDialog.Builder(this).setTitle("Favorite disc format")
-                .setItems(arrayOf("Copy original media", "Convert to MP3 + ISO + CUE ZIP", "Convert to FLAC + ISO + CUE ZIP")) {_,choice ->
-                    finish(when(choice) {
-                        1 -> com.infinifolder.audio.encode.CdAudioEncoder.Format.MP3
-                        2 -> com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC
-                        else -> null
-                    })
-                }
+            val needsChd=prepared?.subchannel!=null
+            val formats=if(needsChd)listOf(null,com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC)
+                else listOf(null,com.infinifolder.audio.encode.CdAudioEncoder.Format.MP3,com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC)
+            val formatLabels=if(needsChd)arrayOf("Original","FLAC (CHD)") else arrayOf("Original","MP3","FLAC")
+            if(convertible) AlertDialog.Builder(this).setTitle("Choose a format")
+                .setItems(formatLabels) {_,choice -> finish(formats[choice]) }
                 .setNegativeButton("Cancel") {_,_->worker.execute {prepared?.close()}}
                 .setOnCancelListener {worker.execute {prepared?.close()}}.show()
             else finish(null)
@@ -480,74 +511,69 @@ class PlayActivity : Activity() {
         val transfer=FavoriteTransfers.state ?: return
         transfer.game?.let {game ->
             if(!progress.beginSelection())return
+            launchTrace = PlayDiagnostics.LaunchTrace.start(this, "favorite-transfer")?.apply {
+                event("debug.launch.plan", "plan=transfer-ready game=${game.id} entry=${game.file} source_id=${PlayDiagnostics.sourceFingerprint(game.source)}")
+            }
             system=game.system;coreId=store.itemCore(game.source,system)
             pendingGame=game.id;regionCheckedGame=null;pendingRegion=null
-            collections.link("recents",game)
             launchPending();return
         }
         val target=transfer.target ?: return
         if(!progress.beginSelection())return
+        launchTrace = PlayDiagnostics.LaunchTrace.start(this, "favorite-transfer")
         work({InfiniSelect.requireSource(this,target.targetUri)},label="Opening ${target.displayName}…",mediaName=target.displayName) {source ->
             finishOpening(SelectionItem(source.contentUri,source.displayName ?: target.displayName,source.mimeType ?: target.mimeType,
-                source.sizeBytes,sourceReference=source.authoritativeUri.toString()),transfer.system,null,true)
+                source.sizeBytes,sourceReference=source.authoritativeUri.toString()),transfer.system)
         }
     }
 
     private fun finishOpening(
         item: SelectionItem,
         selected: com.infiniplay.core.Console,
-        favorite: Boolean?,
-        play: Boolean,
         allowEstimatedDisc:Boolean=false,
     ) {
+        val listings = listingsForOpening()
+        val trace = launchTrace
         work(
             {
-                collections.initialize(store.games())
                 val known=store.findGame(item.authoritativeUri.toString(),selected)
-                val importer=MediaImport(this,::preparationProgress)
-                val game=when {
-                    known==null -> importer.game(item,selected,allowEstimatedDisc).also {store.addGame(it)}
-                    known.source != item.authoritativeUri.toString() || importer.needsPreparation(known) ->
-                        importer.refresh(item,known,store,allowEstimatedDisc)
-                    else -> known
+                val importer=MediaImport(this, listings, ::preparationProgress)
+                val (game, plan) = when {
+                    known==null -> importer.game(item,selected,allowEstimatedDisc).also {store.addGame(it)} to "import"
+                    known.source != item.authoritativeUri.toString() ->
+                        importer.refresh(item,known,store,allowEstimatedDisc) to "source-change"
+                    importer.needsPreparation(known) -> importer.refresh(item,known,store,allowEstimatedDisc) to "refresh"
+                    else -> known to "reuse"
                 }
-                collections.directory("favorites", game.system)
-                collections.link("recents", game)
-                if (favorite == true) collections.link("favorites", game)
-                if (favorite == false) collections.removeFavorite(game)
+                trace?.event("debug.launch.plan",
+                    "plan=$plan game=${game.id} entry=${game.file} source_id=${PlayDiagnostics.sourceFingerprint(game.source)}")
                 game
             },
-            label = "Preparing ${item.name}…",mediaName=item.name,
+            label = "Opening ${item.name}…",mediaName=item.name,
+            cancellation = WorkCancellation(),
             onFailure = { error ->
                 if(error is MediaSources.EstimatedDisc) {
                     AlertDialog.Builder(this)
                         .setTitle("Numbered ISO/MP3 disc")
                         .setMessage("Found ${error.tracks.size} numbered tracks without a disc descriptor. Create an estimated layout with two-second gaps before audio tracks? Original track indices and gaps are unavailable, so timing may differ.\n\n"+error.tracks.take(8).joinToString("\n")+if(error.tracks.size>8)"\n…" else "")
-                        .setPositiveButton("Use estimated layout") { _, _ -> finishOpening(item,selected,favorite,play,true) }
+                        .setPositiveButton("Use estimated layout") { _, _ -> finishOpening(item,selected,true) }
                         .setNegativeButton("Cancel") { _, _ -> cancelOpening() }
                         .setOnCancelListener { cancelOpening() }.show()
                     true
-                } else false
+                } else {
+                    clearOpeningListings()
+                    false
+                }
             },
         ) { game ->
+            clearOpeningListings()
             system = game.system
             coreId = store.itemCore(game.source, system)
             incoming = null
-            if (play) {
-                pendingGame = game.id
-                regionCheckedGame = null
-                pendingRegion = null
-                launchPending()
-            } else {
-                progress.release()
-                browser.refresh()
-                Toast.makeText(
-                        this,
-                        if (favorite == true) "Added to favorites" else "Favorite removed",
-                        Toast.LENGTH_SHORT,
-                    )
-                    .show()
-            }
+            pendingGame = game.id
+            regionCheckedGame = null
+            pendingRegion = null
+            launchPending()
         }
     }
 
@@ -564,7 +590,8 @@ class PlayActivity : Activity() {
         if (uri == null || !progress.beginSelection()) return
         val result = Intent(data).setData(uri)
         StorageAccess.persist(this, result)
-        work({ InfiniSelect.readResult(this, result).items.single() }) { openSelection(it) }
+        val route = if (data?.action == Intent.ACTION_SEND) "android-share" else "android-view"
+        work({ InfiniSelect.readResult(this, result).items.single() }) { openSelection(it, route) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -687,24 +714,22 @@ class PlayActivity : Activity() {
                 onGeometry = {
                     val p =
                         resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-                    controls = store.layouts(system, p)
+                    controls = store.layouts(system, p, defaults(p))
                     if (width > 0 && height > 0)
                         screens =
-                            ScreenLayout.fit(
+                            ScreenLayout.fitWithFooter(
                                 system,
                                 width.toDouble(),
                                 height.toDouble(),
                                 p,
                                 store.gap(system),
+                                screenFooter(p),
                             )
                     invalidate()
                 }
                 onChanged = {
-                    store.saveLayout(
-                        system,
-                        resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE,
-                        controls,
-                    )
+                    val p = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                    store.saveLayout(system, p, controls, defaults(p))
                 }
             }
         box.addView(
@@ -719,8 +744,7 @@ class PlayActivity : Activity() {
         row.addView(
             PlayUi.button(this, "Reset") {
                 preview.controls =
-                    PadLayout.defaults(
-                        system,
+                    preview.defaults(
                         resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE,
                     )
                 preview.onChanged()
@@ -745,7 +769,7 @@ class PlayActivity : Activity() {
                 clientId = "infiniplay",
                 fileActions =
                     when (picking) {
-                        "game" -> gameFileActions(false)
+                        "game" -> gameFileActions(false,false)
                         "firmware" -> listOf(SelectionAction("use_firmware", "Use as firmware"))
                         else -> emptyList()
                     },
@@ -829,8 +853,26 @@ class PlayActivity : Activity() {
         if (request == 43 || request==44) {
             PlayDiagnostics.event("launch.return","result=$result mode=${if(request==44)"compatibility" else "isolated"}")
             val session=sessionRequest
+            session?.trace?.event("debug.launch.return", "result=$result mode=${if(request==44)"compatibility" else "isolated"}")
+            val restartGame = if (result == RESULT_OK) data?.getStringExtra("restartGame") else null
+            if (restartGame != null) {
+                sessionRequest = null
+                val game = store.games().firstOrNull { it.id == restartGame } ?: return
+                if (progress.handingOff()) progress.release()
+                if (!progress.beginSelection()) return
+                system = game.system
+                coreId = store.itemCore(game.source, system)
+                pendingGame = game.id
+                regionCheckedGame = null
+                pendingRegion = null
+                launchTrace = PlayDiagnostics.LaunchTrace.start(this, "reset")
+                restorePendingLaunch = true
+                resumePendingLaunch()
+                return
+            }
             if(request==43 && result!=RESULT_OK && session!=null && SessionStartup.canFallback(this,session)) {
                 PlayDiagnostics.event("launch.compatibility","Android canceled isolated process startup before attachment; game=${session.game} core=${session.core}")
+                SessionStartup.rememberCompatibility(this)
                 startActivityForResult(SessionStartup.intent(this,session,true),44)
             } else {
                 sessionRequest=null
@@ -857,7 +899,7 @@ class PlayActivity : Activity() {
             work({ InfiniSelect.readResult(this, data) }) { selected ->
                 when (selected.actionId) {
                     null,
-                    "open_emulator" -> openSelection(selected.items.single())
+                    "open_emulator" -> openSelection(selected.items.single(), "picker")
                     else -> {
                         progress.release()
                         handleGameFileAction(selected.actionId, selected.items.single())
@@ -871,7 +913,7 @@ class PlayActivity : Activity() {
         val expectedName = firmwareName
         work({
             val item = InfiniSelect.readResult(this, data).items.single()
-            val importer = MediaImport(this,::preparationProgress)
+            val importer = MediaImport(this, progress = ::preparationProgress)
             when (kind) {
                 "core" -> {
                     val source =
@@ -958,17 +1000,27 @@ class PlayActivity : Activity() {
                     return
                 }
         if (MediaRegion.supported(game.system) && regionCheckedGame != game.id) {
-            work({
-                MediaRegion.inspect(game.system,File(filesDir,"games/${game.id}"),File(filesDir,"games/${game.file}")) {file,offset,bytes -> RemoteMedia.readFully(this,file,offset,bytes)}
-            },label = "Checking media region…",mediaName=game.sourceName.ifBlank {game.name}) { detected ->
+            val forced = store.regionOverride(game.id)?.takeIf { it in MediaRegion.choices(game.system) }
+            val saved = if (game.system in CdLoading.systems) store.detectedDiscRegion(game) else null
+            if (forced != null || saved != null) {
                 regionCheckedGame = game.id
-                val forced=store.regionOverride(game.id)?.takeIf { it in MediaRegion.choices(game.system) }
-                pendingRegion = forced ?: detected.region() ?: store.mediaRegion(game.id)?.takeIf { it in MediaRegion.choices(game.system) }
-                regionDetail = if(forced!=null) "Manual override: ${forced.title}; ${detected.detail()}" else detected.detail()
-                PlayDiagnostics.event("media.region","game=${game.id} detected=${detected.region()} selected=$pendingRegion detail=$regionDetail")
-                launchPending()
+                pendingRegion = forced ?: saved
+                regionDetail = if (forced != null) "Manual override: ${forced.title}" else "Cached disc region: ${saved?.title}"
+            } else {
+                work({
+                    val detected = MediaRegion.inspect(game.system, File(filesDir, "games/${game.id}"),
+                        File(filesDir, "games/${game.file}")) { file, offset, bytes -> RemoteMedia.readFully(this, file, offset, bytes) }
+                    if (game.system in CdLoading.systems) detected.region()?.let { store.rememberDetectedDiscRegion(game, it) }
+                    detected
+                }, label = "Reading disc header…", mediaName = game.sourceName.ifBlank { game.name }) { detected ->
+                    regionCheckedGame = game.id
+                    pendingRegion = detected.region() ?: store.mediaRegion(game.id)?.takeIf { it in MediaRegion.choices(game.system) }
+                    regionDetail = detected.detail()
+                    PlayDiagnostics.event("media.region", "game=${game.id} detected=${detected.region()} selected=$pendingRegion detail=$regionDetail")
+                    launchPending()
+                }
+                return
             }
-            return
         }
         if (MediaRegion.requiresChoice(game.system) && pendingRegion == null) {
             val regions = MediaRegion.choices(game.system)
@@ -1020,16 +1072,20 @@ class PlayActivity : Activity() {
         }
         PlayDiagnostics.snapshot("launch",mapOf("game" to game.id,"name" to game.name,"system" to game.system.name,"core" to coreId,"region" to (pendingRegion?.name ?: ""),"region_detail" to regionDetail,"entry" to game.file,"directory" to game.id))
         PlayDiagnostics.event("launch.request","game=${game.name} system=${game.system} core=$coreId entry=${game.file}")
-        val missing = Firmware.missing(coreId, File(filesDir, "firmware/$coreId"),pendingRegion)
+        val firmwareDirectory = File(filesDir, "firmware/$coreId")
+        val missing = Firmware.missing(coreId, firmwareDirectory, pendingRegion)
         if (missing.isNotEmpty()) {
             PlayDiagnostics.event("firmware.missing","core=$coreId missing=${missing.map {it.name()}}")
             val next = missing.first()
+            val installed = File(firmwareDirectory, next.name())
+            val mismatch = runCatching { Firmware.segaCdRegionMismatch(next, installed) }.getOrNull()
+            if (mismatch != null) PlayDiagnostics.event("firmware.region_mismatch", "core=$coreId $mismatch")
             firmwareName = next.name()
             AlertDialog.Builder(this)
                 .setTitle("${next.name()} required")
                 .setMessage(
                     (pendingRegion?.let { "Media region: ${it.title}.\n\n" } ?: "") +
-                    "${next.description()} is missing or invalid. " +
+                    (mismatch?.let { "$it\n\n" } ?: "${next.description()} is missing or invalid. ") +
                     (if(next.entries().isNotEmpty()) "Required archive members: ${next.entries().joinToString()}.\n\n" else "") +
                     "Select your matching firmware file to continue launching ${game.name}."
                 )
@@ -1049,9 +1105,11 @@ class PlayActivity : Activity() {
             refreshLibrary()
             store.coreAttempt(game.source, coreId)
             PlayDiagnostics.event("launch.dispatch","game=${game.id} core=$coreId")
-            val session=SessionStartup.request(this,game.id,coreId,pendingRegion?.name)
+            val session=SessionStartup.request(this,game.id,coreId,pendingRegion?.name,launchTrace)
             sessionRequest=session
-            startActivityForResult(SessionStartup.intent(this,session),43)
+            val compatibility = SessionStartup.preferCompatibility(this)
+            if (compatibility) PlayDiagnostics.event("launch.compatibility.reuse", "game=${game.id}")
+            startActivityForResult(SessionStartup.intent(this,session,compatibility), if (compatibility) 44 else 43)
             pendingGame = null
         }
     }
@@ -1078,7 +1136,9 @@ class PlayActivity : Activity() {
                         if(cancellation?.cancelled==true && error !is FavoriteMedia.CleanupFailure) {
                             pendingGame=null;restorePendingLaunch=false;progress.release()
                             PlayDiagnostics.event("operation.cancelled",label)
-                            Toast.makeText(this,"Favorite operation canceled",Toast.LENGTH_SHORT).show()
+                            clearOpeningListings()
+                            launchTrace = null
+                            Toast.makeText(this,"Operation canceled",Toast.LENGTH_SHORT).show()
                         } else if(onFailure?.invoke(error)!=true) {
                         pendingGame = null
                         restorePendingLaunch = false
@@ -1100,6 +1160,8 @@ class PlayActivity : Activity() {
     }
 
     private fun cancelOpening() {
+        clearOpeningListings()
+        launchTrace = null
         restorePendingLaunch = false
         pendingGame = null
         regionCheckedGame = null
@@ -1159,6 +1221,7 @@ class PlayActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clearOpeningListings()
         FavoriteTransfers.unobserve(favoriteObserver)
         loadingOverlay.hide()
         currentCancellation?.request()
@@ -1185,6 +1248,7 @@ class PlayActivity : Activity() {
         out.putString("pending", pendingGame)
         out.putString("picking", picking)
         out.putString("firmware", firmwareName)
+        launchTrace?.write(out)
         super.onSaveInstanceState(out)
     }
 }

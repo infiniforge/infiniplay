@@ -85,5 +85,7 @@ public class CdDebugTest {
  @Test public void cdCoresNeverDefaultToWholeImageRamCaching() {
   assertEquals("disabled",CoreSettings.defaults("beetle_saturn").get("beetle_saturn_cdimagecache"));
   assertEquals("disabled",CoreSettings.defaults("pcecd").get("pce_fast_cdimagecache"));
+  assertEquals("232",CoreSettings.defaults("pcecd").get(CoreSettings.PCE_LAST_SCANLINE));
+  assertEquals("242",CoreSettings.pceCdLastScanline(false));
  }
 }

@@ -61,15 +61,48 @@ import subprocess
 subprocess.run(["python3",str(ROOT/"scripts/prepare-extra-cores.py")],check=True)
 subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
+# Advance exactly once per core frame, including frames batched by fast-forward.
+source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretrodroid.cpp'
+s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"')
+# Prefer the host's VFS header to the identically named libretro-common header.
+s=s.replace('#include "vfs/vfs.h"','#include "'+str(source.parent/'vfs/vfs.h')+'"')
+needle='    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();'
+assert s.count(needle)==1
+s=s.replace(needle, '''    for (size_t i = 0; i < frames * frameSpeed; i++) {
+        playTouchInput.advance();
+        core->retro_run();
+    }''')
+needle='    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);'
+assert s.count(needle)==1
+s=s.replace(needle, '    playTouchInput.setFps(system_av_info.timing.fps);\n'+needle)
+needle='void LibretroDroid::pause() {'
+assert s.count(needle)==1
+s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+needle='void LibretroDroid::resetGlobalVariables() {'
+assert s.count(needle)==1
+s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+needle='void LibretroDroid::destroy() {\n    std::lock_guard<std::mutex> lock(coreLock);'
+assert s.count(needle)==1
+s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+write(out/'libretrodroid.cpp',s)
+
+# A rejected Android output stream leaves emulation running with dropped samples.
+source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/audio.cpp'
+s=source.read_text()
+needle='    fifoBuffer->write(data, frames * 2);'
+assert s.count(needle)==1, 'Pinned host audio callback changed'
+s=s.replace(needle,'    if (fifoBuffer) fifoBuffer->write(data, frames * 2);')
+write(out/'audio.cpp',s)
+
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/input.cpp'
-s=source.read_text().replace('#include "input.h"','#include "input.h"\n#include "play_keyboard.h"\n#include "play_lightgun.h"')
+s=source.read_text().replace('#include "input.h"','#include "input.h"\n#include "play_keyboard.h"\n#include "play_lightgun.h"\n#include "play_touch_input.h"')
 s=s.replace('#include "../../libretro-common/include/libretro.h"','#include "../../libretro-common/include/libretro.h"\n#include "play_mouse.h"')
 needle='namespace libretrodroid {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+'\n\nstatic std::unordered_set<int> playKeyboardEvents;')
 needle='    if (port >= 4 || port < 0) return 0;'
 assert s.count(needle)==1
-s=s.replace(needle,'    if (device == RETRO_DEVICE_KEYBOARD)\n        return id < 512 && ((port < 4 && playKeyboard[port][id]) || playKeyboardEvents.count(id) > 0 || (id == RETROK_TILDE && playKeyboardEvents.count(RETROK_BACKQUOTE) > 0));\n    if (port >= 4) return 0;')
+s=s.replace(needle,'    if (device == RETRO_DEVICE_KEYBOARD)\n        return id < 512 && ((port < 4 && (playKeyboard[port][id] || (port == 0 && playTouchInput.pressed(2000 + id)))) || playKeyboardEvents.count(id) > 0 || (id == RETROK_TILDE && playKeyboardEvents.count(RETROK_BACKQUOTE) > 0));\n    if (port >= 4) return 0;')
 s=s.replace('    if (port >= 4) return 0;','    if (port >= 4) return 0;\n    if (device == RETRO_DEVICE_MOUSE) return (int16_t)playMouseRead(port,id);',1)
 keyboard='''static int playConvertAndroidToLibretroKeyboardKey(int keyCode) {
     if (keyCode >= AKEYCODE_A && keyCode <= AKEYCODE_Z)
@@ -136,6 +169,40 @@ s=s.replace(needle,'''void Input::onKeyEvent(unsigned int port, int action, int 
     int retroKeyCode = convertAndroidToLibretroKey(keyCode);''')
 # Retain app-owned light-gun translation and generated keyboard bridging.
 s=s.replace('    switch (device) {', 'if ((device & RETRO_DEVICE_MASK) == RETRO_DEVICE_LIGHTGUN) {\n        const auto& gun=playLightGuns[port];\n        const bool trigger=gun.pressed || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_A);\n        switch(id) {\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.x*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y: return gun.offscreen ? -32768 : (int16_t)std::lround((gun.y*2-1)*32767);\n          case RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN: return gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_TRIGGER: return trigger;\n          case RETRO_DEVICE_ID_LIGHTGUN_RELOAD: return trigger && gun.offscreen;\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_A: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_B);\n          case RETRO_DEVICE_ID_LIGHTGUN_AUX_B: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_X) || anyPressed(0,RETRO_DEVICE_ID_JOYPAD_Y);\n          case RETRO_DEVICE_ID_LIGHTGUN_START: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n          case RETRO_DEVICE_ID_LIGHTGUN_SELECT: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_SELECT);\n          case RETRO_DEVICE_ID_LIGHTGUN_PAUSE: return anyPressed(0,RETRO_DEVICE_ID_JOYPAD_START);\n                    default: return 0;\n        }\n    }\n    '+'switch (device) {',1)
+# Derive the reverse mapping from the pinned host instead of maintaining two key tables.
+pairs=re.findall(r'case (AKEYCODE_\w+):\s+return (RETRO_DEVICE_ID_JOYPAD_\w+);',s)
+assert len(pairs)==16
+reverse='static int playAndroidButton(unsigned id) {\n    switch (id) {\n'
+reverse+=''.join(f'        case {retro}: return {android};\n' for android,retro in pairs)
+reverse+='        default: return 0;\n    }\n}\n\n'
+marker='int16_t Input::getInputState('
+assert s.count(marker)==1
+s=s.replace(marker,reverse+marker)
+start=s.index('        case RETRO_DEVICE_JOYPAD: {')
+end=s.index('        case RETRO_DEVICE_ANALOG: {',start)
+joypad=s[start:end]
+body=joypad.removeprefix('        case RETRO_DEVICE_JOYPAD: {\n').removesuffix('        }\n\n')
+s=s[:start]+'''        case RETRO_DEVICE_JOYPAD: {
+            auto baseHeld = [&](unsigned id) -> bool {
+'''+''.join('    '+line if line.strip() else line for line in body.splitlines(keepends=True))+'''            };
+            const int key = playAndroidButton(id);
+            if (port == 0 && playTouchInput.steering(key)) {
+                const int opposite = convertAndroidToLibretroKey(playTouchInput.opposite(key));
+                return playTouchInput.direction(key, baseHeld(id), baseHeld(opposite));
+            }
+            return baseHeld(id);
+        }
+
+'''+s[end:]
+needle='return pads[port].pressedKeys.count(id) > 0;'
+assert s.count(needle)==1
+s=s.replace(needle,'return pads[port].pressedKeys.count(id) > 0 || (port == 0 && playTouchInput.pressed(playAndroidButton(id)));')
+for axis,positive,negative in [('X',1004,1003),('Y',1002,1001)]:
+    needle=f'return (int16_t) (pads[port].joypadRight{axis}Axis * MAX_RANGE_MOTION);'
+    assert s.count(needle)==1
+    s=s.replace(needle,f'''if (port == 0 && (playTouchInput.pressed({positive}) != playTouchInput.pressed({negative})))
+                                return playTouchInput.pressed({positive}) ? MAX_RANGE_MOTION : -MAX_RANGE_MOTION;
+                            '''+needle)
 write(out/'input.cpp',s)
 
 # PCSX consumes a generated version header; keep it out of the pinned checkout.

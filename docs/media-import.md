@@ -23,6 +23,12 @@ independent audio can continue through the shared session queue. The
 original archive URI stays the game/recents identity; the title comes
 from the selected member. Already imported games launch from their private copy.
 
+One InfiniSelect listing cache covers the current selection. Format detection, import
+and any estimated-layout confirmation reuse completed archive directory listings.
+Play clears the cache after import or cancellation. Disc descriptors are read into
+bounded memory for parsing and preparation, and a companion identified during a
+name search can be reused without reopening its source.
+
 Archive names must be safe relative paths. Symbolic links and unreadable selected
 members are rejected, as are missing/ambiguous case-insensitive sibling matches,
 path traversal and malformed descriptors. References require an exact match or
@@ -42,7 +48,7 @@ available. Only the selected ROM/disc and referenced companions are staged for
 the emulator, not a whole expanded archive. Play never stages an outer archive
 to manufacture random access.
 
-Provider handles close as soon as each track copy/inspection finishes. NRG handles
+Provider handles close as soon as each track preparation finishes. NRG handles
 close after normalization. A 99-track CUE therefore does not require 99 simultaneous
 remote/provider handles. Cancellation and failures close handles and remove partial
 private imports. Background audio reopens its entries through the same selector APIs.
@@ -64,39 +70,9 @@ remove incomplete working files; no partial game enters the library.
 New CD imports retain source references for encoded audio and data. PCM decoding is requested on demand; complete encoded-file and PCM-file downloads are not a prerequisite for launch. Legacy local working copies remain usable. Raw BINARY tracks remain byte exact;
 CHD files stay compressed and the core handles their on-demand reads.
 
-Classic 44.1 kHz stereo 16-bit PCM WAVE files play directly. Readers that
-expect raw CD audio receive a header-free, sector-padded window over the original
-WAVE payload, without decoding or a PCM cache. The linked Saturn,
-PC Engine CD and Sega CD readers also play compatible 44.1 kHz stereo Ogg Vorbis
-tracks directly using their own Tremor decoder. Other formats/rates/layouts use
-Sound's installed streaming decoders and a read-only positional WAVE view,
-normalized to CD PCM as blocks are requested. Sega CD receives a WAVE view;
-Saturn, PC Engine CD, PlayStation and 3DO receive raw PCM views so container
-headers never become audible samples. Sound pads the final partial CD
-sector with silence and preserves CUE INDEX/PREGAP timing. MOTOROLA audio uses
-explicit big-endian decoding; encoded files containing data tracks are rejected.
+Play uses available timing metadata to publish the disc layout. Sound decodes requested blocks and converts them to sector-padded 44.1 kHz stereo PCM. Sega CD receives a WAVE view. Saturn, PC Engine CD, PlayStation and 3DO receive raw PCM views. MOTOROLA audio uses explicit big-endian decoding. Encoded files containing data tracks still fail as invalid descriptors.
 
-The Android projection lives in Sound's `AudioPcmDescriptor`; it exposes
-app-owned decoded PCM, never a separate route to user storage. Play owns its
-session descriptors and cache lifetime. Its app-owned adapter exposes virtual PCM
-paths through the public Libretro VFS v3 protocol, using independent positional
-read cursors over borrowed descriptors. Ordinary disc files retain the host
-filesystem implementation. No proxy descriptor is reopened through `/proc`,
-which Android can deny. Unsupported VFS versions are rejected. At most two streaming audio decoders
-remain active, rather than one decoder per track. Frame-seekable decoders seek
-into the original encoded source; other streaming decoders fill a prefix cache.
-The cache may grow to the complete track if all of it is played, and is removed
-when the session closes. Abandoned session caches are cleaned on the next
-emulator-process start. Sound decoding failures remain explicit. The frontend intentionally emits
-temporary silence for pending audio, with a visible track-loading/error notice;
-see [shared CD loading](cd-loading.md).
-
-Some codecs do not report an exact decoded length. Sound counts their output
-once with bounded buffers and no PCM file, caches the exact frame count against
-encoded file size/mtime and decoder, then reopens for playback. This first check
-can still take time; the loader shows duration-check progress and the report logs
-it. Ordinary legacy decoders that buffer the complete encoded input/PCM are
-excluded from the CD streaming path. Unsupported codecs report a real error.
+The Libretro VFS exposes independent playback views. At most two streaming audio decoders remain active, and the session clears its PCM cache at close. Audio preparation and playback failures yield silence. For details on missing timing and pending playback, see [shared CD loading](cd-loading.md).
 
 Private boot descriptors use short flat filenames and relative filesystem links to the
 imported tracks; the original descriptors and encoded tracks are retained.
@@ -196,7 +172,7 @@ reads stay in InfiniSelect. Format semantics are documented in the
 
 CloneCD descriptors are now media candidates, including inside solid archives.
 Play reads CCD metadata through InfiniSelect, suppresses its IMG/SUB companions
-as independent candidates, and stages all three through the same selector APIs.
+as independent candidates, and resolves required companions through the same selector APIs.
 Vault's portable `CloneCd` API validates single-session v2/v3 tables, the matching
 2352-byte/96-byte sector counts, data modes and ordinary Q positions. It recovers
 stored pregaps and extra indices even when the CCD omits `[TRACK n]` sections,
@@ -204,13 +180,18 @@ then returns CUE metadata referencing the unchanged private IMG. The existing
 short boot-alias and playback VFS paths consume that CUE. No second image copy,
 audio transcoding, application archive reader or provider-URI constructor is added.
 
-The complete IMG/SUB pair is required. Multisession, scrambled data, CD-TEXT,
-four-channel audio, contradictory indices and invalid extents fail explicitly.
-Strict conversion also rejects nonstandard Q/R-W records. Sega CD/3DO cores
-have no raw-subchannel input in this frontend, so their explicit conversion mode
-counts skipped irregular Q and unmapped R-W sectors in `import.ccd.ready` while
-retaining the original SUB. This does not add CD+G, LibCrypt or raw-subchannel
-protection playback. Other cores retain strict conversion behavior.
+Normal full conversion requires the IMG/SUB pair and preserves indices recovered
+from SUB. For archived Sega CD sets, Play starts from the CCD table and positional
+IMG, keeping every declared index and leaving the SUB payload in the archive.
+Pregaps found only in SUB are omitted in this path. For 7z files, Folder opens the
+selected member through the index and batches compressed reads. Solid blocks may
+still need preceding bytes decoded. A blocked CloneCD metadata read can be
+canceled from the loading screen.
+
+Multisession, scrambled data, CD-TEXT, four-channel audio, contradictory indices
+and invalid extents remain errors. Strict full conversion rejects nonstandard
+Q/R-W records. Where full Sega CD or 3DO conversion allows them, diagnostics
+count skipped irregular Q and unmapped R-W sectors.
 
 Container diagnostics include a bounded member inventory. Optional same-basename
 CUE/TOC/CCD lookup distinguishes a missing companion from an ambiguous match;
@@ -256,7 +237,7 @@ All external media and each CUE/TOC/CCD/M3U companion resolve and read through I
 
 Offline Favorites are copied to `Internal storage/infini/play/media/favorites/<id>/` through InfiniSelect’s caller-scoped media publication API and InfiniFolder. Every CUE/TOC/CCD/M3U reference is resolved through InfiniSelect and copied before the favorite link is created. Archives are copied whole for Favorites; the normal game-import archive traversal remains Folder-owned. If Folder is absent, the same gateway uses Play-private storage; no shared-storage permission or direct external filesystem backend is added. A matching current Folder build is required for shared publication.
 
-For a supported single-BIN Mode-1/CDDA disc descriptor, adding a Favorite offers **FLAC ZIP**, **MP3 ZIP**, or **Keep original**. The ZIP contains ISO data, one encoded audio file per track and a rewritten CUE with rebased indices. FLAC preserves audio samples; MP3 is lossy (320 kbit/s) with encoder-delay/padding metadata. Unsupported layouts, including Mode-2 data that cannot safely become ISO, retain the original set. Source media is never rewritten. Removing a favorite only removes its link; copied media remains manageable in Folder. Engine choices are keyed by original source identity, including its offline-copy alias.
+For an eligible mixed-mode CUE/TOC or CloneCD layout, adding a Favorite offers **Original**, **MP3**, or **FLAC**. The converted STORE ZIP preserves data-sector bytes and modes, includes one encoded file per audio track and carries the original track numbering, rebased indexes and declared gaps into its CUE. FLAC preserves audio samples. MP3 uses 320 kbit/s with encoder-delay/padding metadata. CUE inputs can reference multiple data/audio files. Unsupported layouts retain the complete original set. SHA-256 fingerprints reuse identical completed media, including ROMs selected at different URIs. Removing the last system Favorite referencing a managed payload removes that payload. Older Favorites locate their media-session ownership through the scoped collection namespace before cleanup. Engine choices stay keyed by original source identity, including its offline-copy alias.
 
 Conversion choices are hidden for layouts already known to be unsupported. If validation or encoding discovers an incompatibility during conversion, Play shows a notification and publishes the complete original set instead; cancellation still cancels the operation. Failed conversion scratch is removed before that fallback.
 
@@ -264,6 +245,6 @@ Conversion choices are hidden for layouts already known to be unsupported. If va
 
 New CD imports keep CUE/TOC/CCD/M3U metadata locally and store authoritative leaf references in `.remote-media-v1.json`. Sparse private path scaffolds preserve the existing metadata parser/path contract; only explicitly required header metadata can be present, never a complete copied disc payload. Before core creation, the CD VFS maps referenced data paths to a callback that calls libinfiniselect `StorageAccess.openRandomAccess().readAt()` directly. Reference-backed data reads come from the source on demand without extracting it. Region checks request only the required header sectors through the same gateway. Sources that cannot supply positional handles fail explicitly.
 
-Vault supplies metadata-only TOC track windows (retaining MOTOROLA audio byte order) and NRG CUE text/track extents. Play passes these windows to InfiniSelect; it does not download normalized track files. CloneCD still reads its SUB metadata to recover indices and requests only the needed IMG mode headers. Sound owns decoded PCM caching and receives source ranges through InfiniSelect. Exact audio duration detection can require scanning formats without a usable duration/index.
+Vault supplies metadata-only TOC track windows (retaining MOTOROLA audio byte order) and NRG CUE text/track extents. Play passes these windows to InfiniSelect; it does not download normalized track files. CloneCD reads only the required IMG mode headers. Full conversion reads SUB to recover indices, and archived Sega CD startup uses the CCD's declared timing. Sound owns decoded PCM caching and receives source ranges through InfiniSelect. Audio decoding and any needed duration scan run after playback requests the track.
 
 Folder/Vault owns archive metadata, native ranges and bounded decompression range caches. RAR catalog listing no longer verifies every payload. Selected native-archive streams are bounded, cancelable, and report CRC/length failures before successful EOF. Compressed sequential/solid members may require decoding a preceding prefix for a distant read; evicted earlier ranges can require replay, and no complete decoded temporary file is created. No application archive parser or download cache is added to Play. Whole-archive copying remains the explicit offline-Favorite operation.

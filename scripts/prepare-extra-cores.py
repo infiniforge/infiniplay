@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Evaluate pinned upstream build manifests, then generate out-of-tree CMake sources/flags."""
 from pathlib import Path
-import subprocess,shlex
+import subprocess,shlex,re
 from importlib import util
 def write(path,text):
     if not path.is_file() or path.read_text()!=text:
@@ -223,6 +223,12 @@ static void picodrive_sc3000_poll_keyboard(void) {
             needle="        if (size > 0)\n        {\n          /* auto-detect CD hardware model */"
             assert text.count(needle)==1, 'Pinned CD BIOS load path changed'
             text=text.replace(needle,"        if (size > 0)\n        {\n          play_capture_cd_bios(scd.bootrom,(unsigned)size);\n          /* auto-detect CD hardware model */")
+            # An explicit video standard selects both CD video timing and its master clock.
+            clock = '  /* force PAL/NTSC master clock if requested */'
+            assert text.count(clock) == 1, 'Pinned CD clock setup changed'
+            text = text.replace(clock,
+                '  if ((system_hw == SYSTEM_MCD) && config.vdp_mode)\n'
+                '    system_clock = vdp_pal ? MCLOCK_PAL : MCLOCK_NTSC;\n\n' + clock)
             text='extern void play_capture_cd_bios(const unsigned char*,unsigned);\n'+text
             generated=OUT/'bios-loadrom.c';write(generated,text);patched.append(generated.resolve())
         elif source.name in ('system.c','vdp_ctrl.c'):
@@ -233,6 +239,37 @@ static void picodrive_sc3000_poll_keyboard(void) {
             if source.name=='system.c':
                 text+='\n__attribute__((visibility("default"))) int play_stereo_eye(void) { return (cart.special & HW_3D_GLASSES) ? ((work_ram[0x1ffb]&1) ? 0 : 1) : -1; }\n'
             generated=OUT/('stereo-'+source.name);write(generated,text);patched.append(generated.resolve())
+        else:patched.append(source)
+    sources=patched
+ if name=='saturn':
+    patched=[]
+    for source in sources:
+        if source.name=='CDAccess_CHD.c':
+            text=source.read_text()
+            needle='if (strcmp(subtype, "NONE"))'
+            assert text.count(needle)==1
+            text=text.replace(needle,'if (strcmp(subtype, "NONE") && strcmp(subtype, "RW") && strcmp(subtype, "RW_RAW"))')
+            needle='self->Tracks[self->NumTracks].SubchannelMode = 0;'
+            assert text.count(needle)==1
+            text=text.replace(needle,'self->Tracks[self->NumTracks].SubchannelMode = !strcmp(subtype, "RW") ? 1 : !strcmp(subtype, "RW_RAW") ? 2 : 0;')
+            needle='    switch(ct->DIFormat)'
+            assert text.count(needle)==1
+            text=text.replace(needle,'''    if (ct->SubchannelMode == 2)
+      memcpy(buf + 2352, self->hunkmem + hunkofs + 2352, 96);
+    else if (ct->SubchannelMode == 1) {
+      const uint8_t *sub = self->hunkmem + hunkofs + 2352;
+      memset(buf + 2352, 0, 96);
+      for (int channel = 0; channel < 8; channel++)
+        for (int bit = 0; bit < 96; bit++)
+          buf[2352 + bit] |= ((sub[channel * 12 + bit / 8] >> (7 - bit % 8)) & 1) << (7 - channel);
+    }
+
+'''+needle)
+            def local_include(match):
+                header=source.parent/match.group(1)
+                return '#include "'+str(header.resolve())+'"' if header.is_file() else match.group(0)
+            text=re.sub(r'#include "([^"]+)"',local_include,text)
+            generated=OUT/'saturn-chd-subchannels.c';write(generated,text);patched.append(generated.resolve())
         else:patched.append(source)
     sources=patched
  if name=='vecx':

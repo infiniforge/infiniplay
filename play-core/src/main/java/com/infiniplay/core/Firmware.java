@@ -1,5 +1,6 @@
 package com.infiniplay.core;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class Firmware {
@@ -84,6 +85,8 @@ public final class Firmware {
   }
   public static void validateFile(Required required, File file) {
     required.validate(file.isFile() ? file.length() : 0);
+    String mismatch = segaCdRegionMismatch(required, file);
+    if (mismatch != null) throw new IllegalArgumentException(mismatch);
     List<String> entries = required.entries();
     if (!entries.isEmpty())
       try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
@@ -98,6 +101,38 @@ public final class Firmware {
         throw new IllegalArgumentException("Unreadable BIOS archive", e);
       }
   }
+  /** Compare the selected slot with an unambiguous region in the private BIOS header. */
+  public static String segaCdRegionMismatch(Required required, File file) {
+    MediaRegion.Region expected = switch (required.name()) {
+      case "bios_CD_E.bin" -> MediaRegion.Region.EUROPE;
+      case "bios_CD_U.bin" -> MediaRegion.Region.USA;
+      case "bios_CD_J.bin" -> MediaRegion.Region.JAPAN;
+      default -> null;
+    };
+    if (expected == null || file.length() != 131072L) return null;
+    byte[] header = new byte[256];
+    try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+      input.seek(0x100);
+      input.readFully(header);
+    } catch (IOException error) {
+      throw new IllegalArgumentException("Unreadable Sega CD BIOS", error);
+    }
+    if (!new String(header, 0, 16, StandardCharsets.US_ASCII).startsWith("SEGA ")) return null;
+    // Some BIOS revisions include a separate numeric marker after the territory.
+    String area = new String(header, 0xf0, 16, StandardCharsets.US_ASCII)
+        .trim().toUpperCase(Locale.ROOT).replaceFirst(" +[0-9]+$", "");
+    MediaRegion.Region actual = switch (area) {
+      case "E", "EUR", "EUROPE" -> MediaRegion.Region.EUROPE;
+      case "U", "USA" -> MediaRegion.Region.USA;
+      case "J", "JAPAN" -> MediaRegion.Region.JAPAN;
+      default -> null;
+    };
+    if (actual == null || actual == expected) return null;
+    return "This BIOS identifies itself as " + actual.title + " ("
+        + (MediaRegion.pal(actual) ? "PAL" : "NTSC") + "). This slot requires "
+        + expected.title + " (" + (MediaRegion.pal(expected) ? "PAL" : "NTSC") + ").";
+  }
+
   public static List<Required> missing(String core, File directory) {
     return missing(core,directory,null);
   }

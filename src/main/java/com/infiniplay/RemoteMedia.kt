@@ -1,19 +1,18 @@
 package com.infiniplay
 
 import android.content.Context
-import android.os.ParcelFileDescriptor
-import android.system.Os
 import com.infinifolder.audio.AudioInput
 import com.infinifolder.audio.AudioBytes
 import io.github.gretchycat.infiniselect.*
 import org.json.JSONObject
 import java.io.*
 import java.util.LinkedHashMap
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 /** Private emulator path metadata. All external byte access remains in InfiniSelect. */
 internal object RemoteMedia {
@@ -43,14 +42,14 @@ internal object RemoteMedia {
         return null
     }
     /** Sparse private scaffolding lets existing metadata parsers keep their local path contract. */
-    fun prepare(node: MediaSources.Node, target: File, root: File): Boolean {
+    fun prepare(node: MediaSources.Node, target: File, root: File, trustSourceSize: Boolean = false): Boolean {
         val source=node.reference ?: return false
-        val device=node.device() ?: return false
-        require(device.size in 1..(4L*1024*1024*1024))
+        val size = node.size?.takeIf { trustSourceSize } ?: node.device()?.size ?: return false
+        require(size in 1..(4L*1024*1024*1024))
         target.parentFile!!.mkdirs()
-        RandomAccessFile(target,"rw").use { it.setLength(device.size) }
-        save(root,target,Reference(source,device.size,0,device.size))
-        PlayDiagnostics.event("media.range.ready","file=${target.name} bytes=${device.size} header=0; payload stays with InfiniSelect")
+        RandomAccessFile(target,"rw").use { it.setLength(size) }
+        save(root,target,Reference(source,size,0,size))
+        PlayDiagnostics.event("media.range.ready","file=${target.name} bytes=$size header=0; payload stays with InfiniSelect")
         return true
     }
     fun slice(context: Context, source: File, target: File, root: File, offset: Long, length: Long) {
@@ -65,116 +64,179 @@ internal object RemoteMedia {
         val ref=reference(file)
         if(ref==null) {RandomAccessFile(file,"r").use {it.seek(offset);it.readFully(bytes)};return}
         require(offset>=0 && offset<=ref.length-bytes.size)
-        val resolved=InfiniSelect.requireSource(context,ref.source)
-        require(resolved.sizeBytes==null || resolved.sizeBytes==ref.sourceSize) {"Source media changed size since preparation"}
-        StorageAccess.openRandomAccess(context,resolved.contentUri).use {input ->
-            var at=0
-            while(at<bytes.size) {val n=input.readAt(ref.offset+offset+at,bytes,at,bytes.size-at);if(n<=0)throw EOFException("Short source header");at+=n}
+        openSource(context, ref).use { input ->
+            var at = 0
+            while (at < bytes.size) {
+                val count = input.readAt(ref.offset + offset + at, bytes, at, bytes.size - at)
+                if (count <= 0) throw EOFException("Short source header")
+                at += count
+            }
         }
     }
-    fun hydrate(context: Context, file: File, offset: Long, length: Int) {
-        val ref=reference(file) ?: return
-        require(offset>=0 && length>=0 && offset<=ref.length-length)
-        val resolved=InfiniSelect.requireSource(context,ref.source)
-        require(resolved.sizeBytes==null || resolved.sizeBytes==ref.sourceSize) {"Source media changed size since preparation"}
-        StorageAccess.openRandomAccess(context,resolved.contentUri).use {input ->
-            val bytes=ByteArray(length);var at=0
-            while(at<length) {val n=input.readAt(ref.offset+offset+at,bytes,at,length-at);if(n<0)throw EOFException("Short source header");at+=n}
-            RandomAccessFile(file,"rw").use {it.seek(offset);it.write(bytes)}
-        }
-    }
-    fun open(context: Context, file: File): ParcelFileDescriptor? {
-        val ref=reference(file) ?: return null
-        val resolved=InfiniSelect.requireSource(context,ref.source)
-        require(resolved.sizeBytes==null || resolved.sizeBytes==ref.sourceSize) {"Source media changed size since preparation"}
-        val descriptor=StorageAccess.openReadWindow(context,resolved,ref.offset,ref.length)
-        PlayDiagnostics.event("media.range.open","file=${file.name} offset=${ref.offset} length=${ref.length}")
-        return descriptor
-    }
-    /** Bounded direct readers for native VFS files backed by InfiniSelect references. */
-    class RandomAccessReaders(private val context:Context, private val maxOpen:Int=4):Closeable {
-        private val sources=LinkedHashMap<String,RandomAccessSource>(maxOpen,0.75f,true)
-        private data class Pending(val path:String,val position:Long,val count:Int,val started:Long,
-            val reported:AtomicBoolean=AtomicBoolean())
-        private val pending=AtomicReference<Pending?>()
-        private var watchdog:ScheduledExecutorService?=null
-        init {require(maxOpen>0)}
 
-        @Synchronized fun read(path:String,ref:Reference,position:Long,data:ByteArray,length:Int):Int {
-            require(position>=0 && length>=0 && length<=data.size) {"Invalid virtual media read"}
-            if(position>=ref.length)return 0
-            val count=minOf(length.toLong(),ref.length-position).toInt()
-            if(count==0)return 0
-            startWatchdog()
-            val operation=Pending(File(path).name,position,count,System.nanoTime())
-            pending.set(operation)
+    fun openSource(context: Context, ref: Reference): RandomAccessSource {
+        val source = InfiniSelect.requireSource(context, ref.source)
+        require(source.sizeBytes == null || source.sizeBytes == ref.sourceSize) { "Source media changed size since preparation" }
+        val input = StorageAccess.openRandomAccess(context, source.contentUri)
+        try {
+            val size = input.size
+            require(size == null || size == ref.sourceSize) { "Random-access source changed size since preparation" }
+            return input
+        } catch (error: Throwable) {
+            runCatching { input.close() }.onFailure(error::addSuppressed)
+            throw error
+        }
+    }
+
+    /** Keeps the provider's blocking I/O off the core's threads. Only requested windows are retained. */
+    class RandomAccessReaders(
+        private val context: Context,
+        private val maxOpen: Int,
+        private val maxWindows: Int,
+        private val showWaiting: Boolean = false,
+        private val windowSize: Int = 64 * 1024,
+    ) : Closeable {
+        private data class Window(val reference: Reference, val offset: Long)
+
+        private val closed = AtomicBoolean()
+        private val worker = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "InfiniSelect disc reader").apply { isDaemon = true }
+        }
+        // Only the provider worker uses these handles.
+        private val sources = LinkedHashMap<String, RandomAccessSource>(maxOpen, 0.75f, true)
+        // The native caller uses these under the read monitor. Neither pause nor close needs it.
+        private val windows = LinkedHashMap<Window, ByteArray>(maxWindows, 0.75f, true)
+        private val dispatch = Any()
+        @Volatile private var pauseDeadline = Long.MAX_VALUE
+
+        fun limitWaitForPause() { pauseDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(750) }
+        fun resume() { pauseDeadline = Long.MAX_VALUE }
+
+        @Synchronized fun read(path: String, ref: Reference, position: Long, data: ByteArray, length: Int, into: Int = 0): Int {
+            require(position >= 0 && length >= 0 && into in 0..(data.size - length)) { "Invalid virtual media read" }
+            checkOpen()
+            if (position >= ref.length) return 0
+            val count = minOf(length.toLong(), ref.length - position).toInt()
+            var done = 0
+            while (done < count) {
+                val at = position + done
+                val offset = at / windowSize * windowSize
+                val window = Window(ref, offset)
+                val content = windows[window] ?: load(path, window).also {
+                    windows[window] = it
+                    if (windows.size > maxWindows) windows.entries.iterator().apply { next(); remove() }
+                }
+                val from = (at - offset).toInt()
+                val take = minOf(count - done, content.size - from)
+                content.copyInto(data, into + done, from, from + take)
+                done += take
+            }
+            return done
+        }
+
+        private fun checkOpen() {
+            if (closed.get()) throw InterruptedIOException("Disc reader was closed")
+        }
+
+        private fun load(path: String, window: Window): ByteArray {
+            val started = System.nanoTime()
+            val deadline = started + TimeUnit.SECONDS.toNanos(60)
+            val label = "file=${File(path).name} offset=${window.offset}"
+            val pending = synchronized(dispatch) {
+                checkOpen()
+                worker.submit(Callable { readWindow(path, window) })
+            }
+            var reported = false
             try {
-                val input=sources[ref.source] ?: open(path,ref)
-                val result=input.readAt(Math.addExact(ref.offset,position),data,0,count)
-                val elapsed=(System.nanoTime()-operation.started)/1_000_000
-                if(operation.reported.get())PlayDiagnostics.event("media.random-access.resumed",
-                    "file=${operation.path} offset=$position requested=$count returned=$result elapsed_ms=$elapsed")
-                else if(elapsed>=250)PlayDiagnostics.event("media.random-access.slow",
-                    "file=${operation.path} offset=$position requested=$count returned=$result elapsed_ms=$elapsed")
-                if(result<0)throw EOFException("Random-access source ended inside ${operation.path} at $position")
-                return result
-            } finally {pending.compareAndSet(operation,null)}
-        }
-
-        private fun startWatchdog() {
-            if(watchdog!=null)return
-            watchdog=Executors.newSingleThreadScheduledExecutor {task->Thread(task,"InfiniSelect random-read watch").apply {isDaemon=true}}
-                .also {executor->executor.scheduleAtFixedRate({
-                    val operation=pending.get()
-                    if(operation!=null) {
-                        val elapsed=(System.nanoTime()-operation.started)/1_000_000
-                        if(elapsed>=1000 && operation.reported.compareAndSet(false,true))
-                            PlayDiagnostics.event("media.random-access.wait",
-                                "file=${operation.path} offset=${operation.position} count=${operation.count} elapsed_ms=$elapsed")
+                while (true) {
+                    checkOpen()
+                    val now = System.nanoTime()
+                    val remaining = minOf(deadline, pauseDeadline) - now
+                    if (remaining <= 0) {
+                        close()
+                        throw InterruptedIOException("Timed out reading disc data")
                     }
-                },1,1,TimeUnit.SECONDS)}
+                    try {
+                        val bytes = pending.get(minOf(remaining, TimeUnit.MILLISECONDS.toNanos(100)), TimeUnit.NANOSECONDS)
+                        if (reported) PlayDiagnostics.event("media.random-access.resumed",
+                            "$label elapsed_ms=${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)}")
+                        return bytes
+                    } catch (_: TimeoutException) {
+                        if (!reported && now - started >= TimeUnit.SECONDS.toNanos(1)) {
+                            reported = true
+                            if (showWaiting) CdActivity.waitingForData = true
+                            PlayDiagnostics.event("media.random-access.wait", label)
+                        }
+                    }
+                }
+            } catch (error: ExecutionException) {
+                throw IOException("Unable to read disc data from ${File(path).name}", error.cause)
+            } finally {
+                if (reported && showWaiting) CdActivity.waitingForData = false
+                if (!pending.isDone) pending.cancel(true)
+            }
         }
 
-        private fun open(path:String,ref:Reference):RandomAccessSource {
-            val resolved=InfiniSelect.requireSource(context,ref.source)
-            require(resolved.sizeBytes==null || resolved.sizeBytes==ref.sourceSize) {"Source media changed size since preparation"}
-            val input=StorageAccess.openRandomAccess(context,resolved.contentUri)
+        private fun readWindow(path: String, window: Window): ByteArray {
+            checkOpen()
+            val ref = window.reference
+            val input = sources[ref.source] ?: open(path, ref)
+            val bytes = ByteArray(minOf(windowSize.toLong(), ref.length - window.offset).toInt())
+            var read = 0
+            while (read < bytes.size) {
+                checkOpen()
+                val got = input.readAt(Math.addExact(ref.offset, window.offset + read), bytes, read, bytes.size - read)
+                if (got <= 0) throw EOFException("Disc source ended inside ${File(path).name}")
+                read += got
+            }
+            return bytes
+        }
+
+        private fun open(path: String, ref: Reference): RandomAccessSource {
+            val input = openSource(context, ref)
             try {
-                require(input.size==null || input.size==ref.sourceSize) {"Random-access source changed size since preparation"}
-                sources[ref.source]=input
-                while(sources.size>maxOpen) {
-                    val eldest=sources.entries.iterator().next()
-                    sources.remove(eldest.key)?.close()
+                sources[ref.source] = input
+                if (sources.size > maxOpen) {
+                    val entries = sources.entries.iterator()
+                    val eldest = entries.next().value
+                    entries.remove()
+                    eldest.close()
                 }
                 PlayDiagnostics.event("media.random-access.open",
                     "file=${File(path).name} offset=${ref.offset} length=${ref.length} source_size=${ref.sourceSize}")
                 return input
-            } catch(error:Throwable) {
+            } catch (error: Throwable) {
+                sources.remove(ref.source)
                 input.close()
                 throw error
             }
         }
 
-        @Synchronized override fun close() {
-            watchdog?.shutdownNow();watchdog=null
-            pending.set(null)
-            sources.values.forEach {runCatching {it.close()}}
-            sources.clear()
+        override fun close() = synchronized(dispatch) {
+            if (!closed.compareAndSet(false, true)) return@synchronized
+            // A provider may still be in a kernel read. Release its handles on that same worker.
+            worker.execute {
+                sources.values.forEach { runCatching { it.close() } }
+                sources.clear()
+                synchronized(this) { windows.clear() }
+            }
+            worker.shutdown()
         }
+
     }
 
-    fun audioInput(context: Context, file: File, bigEndian: Boolean): AudioInput? {
-        val ref=reference(file) ?: return null
-        return object: AudioInput {
-            override val name=file.name+if(bigEndian)".cdda-be" else ""
-            override fun open(): AudioBytes {
-                val descriptor=checkNotNull(RemoteMedia.open(context,file))
-                return object: AudioBytes {
-                    override val size=ref.length
-                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
-                        Os.pread(descriptor.fileDescriptor,buffer,offset,length,position).let {if(it==0 && length>0)-1 else it}
-                    override fun close() = descriptor.close()
+    /** Decoder probes and playback borrow the same bounded positional reader. */
+    fun audioInput(file: File, bigEndian: Boolean, readers: RandomAccessReaders): AudioInput? {
+        val ref = reference(file) ?: return null
+        return object : AudioInput {
+            override val name = file.name + if (bigEndian) ".cdda-be" else ""
+            override fun open(): AudioBytes = object : AudioBytes {
+                override val size = ref.length
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                    val read = readers.read(name, ref, position, buffer, length, into = offset)
+                    return if (read == 0 && length > 0) -1 else read
                 }
+                override fun close() = Unit
             }
         }
     }

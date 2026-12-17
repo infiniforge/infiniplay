@@ -1,5 +1,7 @@
 package com.infiniplay.core;
 import java.util.*;
+import java.io.IOException;
+import org.infiniforge.vault.disc.CdrdaoToc;
 
 /** Stable entry selection; descriptor companions are never mistaken for separate games. */
 public final class ArchiveMedia {
@@ -25,10 +27,25 @@ public final class ArchiveMedia {
   return result;
  }
  public static String first(Collection<String> paths,Map<String,String> descriptors) {
+  return first(paths,descriptors,false);
+ }
+ public static String first(Collection<String> paths,Map<String,String> descriptors,boolean optionalAudio) {
   Set<String> companions=new HashSet<>();
-  for(var descriptor:descriptors.entrySet())
-   for(String ref:MediaManifest.references(descriptor.getKey(),descriptor.getValue()))
-    companions.add(resolve(paths,descriptor.getKey(),ref));
+  for(var descriptor:descriptors.entrySet()) {
+   String name=descriptor.getKey(),text=descriptor.getValue();
+   List<String> references=MediaManifest.references(name,text);
+   Set<String> audio=Set.of();
+   String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+   if(optionalAudio && Set.of("cue","toc").contains(ext)) {
+    try {
+     audio=CdrdaoToc.recognizes(text)?CueAudio.audioOnlySources(CdrdaoToc.parse(text)):CueAudio.audioOnlySectors(text).keySet();
+    } catch(IOException error) {throw new IllegalArgumentException(error.getMessage(),error);}
+   }
+   for(String ref:references) {
+    String member=audio.contains(ref)?find(paths,name,ref):resolve(paths,name,ref);
+    if(member!=null)companions.add(member);
+   }
+  }
   return paths.stream().filter(ArchiveMedia::playable).filter(p->!companions.contains(p))
    .filter(p->!p.toLowerCase(Locale.ROOT).endsWith(".m3u") ||
        MediaManifest.references(p,descriptors.getOrDefault(p,"")).stream().allMatch(ArchiveMedia::playable))

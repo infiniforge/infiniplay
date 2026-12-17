@@ -1,0 +1,2538 @@
+{
+  "consoles": {
+    "VECTREX": "vectrex",
+    "JAGUAR": "jaguar",
+    "THREEDO": "3do",
+    "SATURN": "saturn",
+    "ATARI2600": "atari2600",
+    "ATARI5200": "atari5200",
+    "ATARI7800": "atari7800",
+    "LYNX": "lynx",
+    "SG1000": "sg1000",
+    "SC3000": "sg1000",
+    "MASTERSYSTEM": "mastersystem",
+    "GAMEGEAR": "gamegear",
+    "NES": "nes",
+    "FDS": "nes",
+    "SNES": "snes",
+    "GB": "gb",
+    "GBA": "gba",
+    "PCE": "pce",
+    "PCECD": "pce",
+    "MEGADRIVE": "genesis",
+    "SEGACD": "genesis",
+    "SEGA32X": "genesis6",
+    "NEOGEO": "neogeo",
+    "NGP": "ngp",
+    "NGPC": "ngpc",
+    "WONDERSWAN": "wonderswan",
+    "WONDERSWANCOLOR": "wonderswancolor",
+    "N64": "n64",
+    "PSX": "psx",
+    "PSP": "psp",
+    "DS": "ds",
+    "THREEDS": "3ds"
+  },
+  "profiles": {
+    "vectrex": {
+      "model": "MB Vectrex analog controller",
+      "source": "GCE - Milton Bradley/Vectrex",
+      "sourceLayoutSha256": "8c5a57837a20c7b68f7195cd3a46c60679558c96f696bff2e614f15072f16847",
+      "referenceCredit": "- [vectrex-controller.jpg](vectrex-controller.jpg) — Vectrex controller — Wolfgang Robel — [source page](https://www.wolfgangrobel.de/vectrex/vecctrl.htm)\n",
+      "controls": {
+        "stick": {
+          "svg": "vectrex/stick-cap.svg",
+          "x": 220.877458,
+          "y": 195.15885,
+          "width": 36.308623,
+          "height": 36.308623,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "1": {
+          "svg": "vectrex/button-1.svg",
+          "x": 434.19062,
+          "y": 127.080182,
+          "width": 75.642965,
+          "height": 69.591528,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "2": {
+          "svg": "vectrex/button-2.svg",
+          "x": 559.757943,
+          "y": 127.080182,
+          "width": 75.642965,
+          "height": 69.591528,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "3": {
+          "svg": "vectrex/button-3.svg",
+          "x": 685.325265,
+          "y": 127.080182,
+          "width": 75.642965,
+          "height": 69.591528,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "4": {
+          "svg": "vectrex/button-4.svg",
+          "x": 810.892587,
+          "y": 127.080182,
+          "width": 75.642965,
+          "height": 69.591528,
+          "rotation": 0,
+          "zIndex": 5
+        }
+      }
+    },
+    "jaguar": {
+      "model": "Atari Jaguar standard 3-button keypad controller",
+      "source": "Atari/Jaguar",
+      "sourceLayoutSha256": "a49511d999f120fb79cada0e09b7117dbca6ef0fc6b06c6670a8aa35609b58aa",
+      "referenceCredit": "- [jaguar-controller.jpg](jaguar-controller.jpg) — Folge 95: Syndicate (1993) - Nerdwelten Podcast — [source page](https://nerdweltenpodcast.com/2020/12/18/folge-95-syndicate-1993/)\n",
+      "controls": {
+        "A": {
+          "svg": "jaguar/button-a.svg",
+          "x": 737.963888,
+          "y": 70.156771,
+          "width": 116.50051,
+          "height": 80.759136,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "jaguar/button-b.svg",
+          "x": 669.755158,
+          "y": 134.545812,
+          "width": 112.953656,
+          "height": 83.21465,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "jaguar/button-c.svg",
+          "x": 599.909419,
+          "y": 205.210056,
+          "width": 123.048548,
+          "height": 82.12331,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "PAUSE": {
+          "svg": "jaguar/pause.svg",
+          "x": 418.918919,
+          "y": 206.860707,
+          "width": 46.777547,
+          "height": 53.014553,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "OPTION": {
+          "svg": "jaguar/option.svg",
+          "x": 490.644491,
+          "y": 206.860707,
+          "width": 46.777547,
+          "height": 53.014553,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "dpad": {
+          "svg": "jaguar/dpad.svg",
+          "x": 177.754678,
+          "y": 101.871102,
+          "width": 148.648649,
+          "height": 125.779626,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "1": {
+          "svg": "jaguar/key-1.svg",
+          "x": 345.114345,
+          "y": 409.56341,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "2": {
+          "svg": "jaguar/key-2.svg",
+          "x": 468.814969,
+          "y": 409.56341,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "3": {
+          "svg": "jaguar/key-3.svg",
+          "x": 593.555094,
+          "y": 409.56341,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "4": {
+          "svg": "jaguar/key-4.svg",
+          "x": 345.114345,
+          "y": 487.525988,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "5": {
+          "svg": "jaguar/key-5.svg",
+          "x": 468.814969,
+          "y": 487.525988,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 10
+        },
+        "6": {
+          "svg": "jaguar/key-6.svg",
+          "x": 593.555094,
+          "y": 487.525988,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "7": {
+          "svg": "jaguar/key-7.svg",
+          "x": 345.114345,
+          "y": 565.488565,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "8": {
+          "svg": "jaguar/key-8.svg",
+          "x": 468.814969,
+          "y": 565.488565,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 13
+        },
+        "9": {
+          "svg": "jaguar/key-9.svg",
+          "x": 593.555094,
+          "y": 565.488565,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 14
+        },
+        "*": {
+          "svg": "jaguar/key-star.svg",
+          "x": 345.114345,
+          "y": 645.530146,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 15
+        },
+        "0": {
+          "svg": "jaguar/key-0.svg",
+          "x": 468.814969,
+          "y": 645.530146,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 16
+        },
+        "#": {
+          "svg": "jaguar/key-pound.svg",
+          "x": 593.555094,
+          "y": 645.530146,
+          "width": 67.567568,
+          "height": 20.790021,
+          "rotation": 0,
+          "zIndex": 17
+        }
+      }
+    },
+    "3do": {
+      "model": "Panasonic FZ-JP2X",
+      "source": "3DO Company and licensed makers/3DO Interactive Multiplayer",
+      "sourceLayoutSha256": "0d75a6d2766abc227e0f8d2dcaa0b6825a386c041a6246c47e61c4069d3cc2cd",
+      "referenceCredit": "- [3do-controller.jpg](3do-controller.jpg) — Panasonic 3DO controller — Konsolenkost — [source page](https://image.konsolenkost.de/item/images/4000906/full/4000906-1-3DO--original-Controller-Pad-FZ-JP2X-Pa_1.jpg)\n",
+      "controls": {
+        "A": {
+          "svg": "3do/button-a.svg",
+          "x": 677.983539,
+          "y": 247.942387,
+          "width": 75.102881,
+          "height": 75.102881,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "3do/button-b.svg",
+          "x": 756.17284,
+          "y": 175.925926,
+          "width": 76.131687,
+          "height": 79.218107,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "3do/button-c.svg",
+          "x": 844.650206,
+          "y": 128.600823,
+          "width": 76.131687,
+          "height": 75.102881,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "P": {
+          "svg": "3do/button-p.svg",
+          "x": 550.411523,
+          "y": 212.962963,
+          "width": 50.411523,
+          "height": 16.460905,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X": {
+          "svg": "3do/button-x.svg",
+          "x": 397.119342,
+          "y": 215.020576,
+          "width": 53.497942,
+          "height": 15.432099,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "3do/dpad.svg",
+          "x": 130.658436,
+          "y": 141.975309,
+          "width": 165.63786,
+          "height": 165.63786,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "saturn": {
+      "model": "Sega Saturn model 1 control pad",
+      "source": "Sega/Saturn",
+      "sourceLayoutSha256": "97c9b23abaf227c14ae8c561858193b2a79ffac0a5612bd275bda9b6686d6861",
+      "referenceCredit": "- [saturn-controller.jpg](saturn-controller.jpg) — Buy Saturn Official Controller (Model 2) (Black) Saturn Australia — [source page](https://www.fullyretro.com/product/saturn-official-controller-model-2%2C49396169)\n",
+      "controls": {
+        "A": {
+          "svg": "saturn/button-a.svg",
+          "x": 641.447368,
+          "y": 376.096491,
+          "width": 82.236842,
+          "height": 82.236842,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "saturn/button-b.svg",
+          "x": 746.710526,
+          "y": 311.403509,
+          "width": 81.140351,
+          "height": 82.236842,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C": {
+          "svg": "saturn/button-c.svg",
+          "x": 860.745614,
+          "y": 269.736842,
+          "width": 81.140351,
+          "height": 82.236842,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "saturn/button-x.svg",
+          "x": 622.807018,
+          "y": 277.412281,
+          "width": 59.210526,
+          "height": 58.114035,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "saturn/button-y.svg",
+          "x": 709.429825,
+          "y": 221.491228,
+          "width": 60.307018,
+          "height": 59.210526,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Z": {
+          "svg": "saturn/button-z.svg",
+          "x": 804.824561,
+          "y": 180.921053,
+          "width": 61.403509,
+          "height": 58.114035,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "saturn/start.svg",
+          "x": 469.298246,
+          "y": 396.929825,
+          "width": 73.464912,
+          "height": 28.508772,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "saturn/dpad.svg",
+          "x": 146.929825,
+          "y": 234.649123,
+          "width": 172.149123,
+          "height": 173.245614,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "atari2600": {
+      "model": "Atari CX40",
+      "source": "Atari/2600",
+      "sourceLayoutSha256": "e154c01cf4907429aa348020a6964004bdd00e949fbe1974f955e59f84269b76",
+      "referenceCredit": "- [cx40-joystick.jpg](cx40-joystick.jpg) — Atari CX40 joystick — Wikimedia Commons — [source page](https://commons.wikimedia.org/wiki/File:Atari_CX40_Joystick.jpg)\n",
+      "controls": {
+        "dpad": {
+          "svg": "atari2600/joystick-handle.svg",
+          "x": 389.275705,
+          "y": 409.292035,
+          "width": 180.411802,
+          "height": 201.928806,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "FIRE": {
+          "svg": "atari2600/fire.svg",
+          "x": 475.663717,
+          "y": 90.707965,
+          "width": 131.637168,
+          "height": 137.168142,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "atari5200": {
+      "model": "Atari 5200 standard analog controller",
+      "source": "Atari/5200",
+      "sourceLayoutSha256": "adf9caf450f7e1826a62f51553e9e1ff3e73de694b4229f2d62c973a60346652",
+      "referenceCredit": "- [5200-controller.png](5200-controller.png) — Atari 5200 controller icon — Kodi/IWF1 — [source page](https://iwf1.com/kodi/game.controller.atari.5200)\n",
+      "controls": {
+        "stick": {
+          "svg": "atari5200/stick-cap.svg",
+          "x": 358.552632,
+          "y": 342.105263,
+          "width": 279.605263,
+          "height": 276.315789,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "atari5200/start.svg",
+          "x": 141.447368,
+          "y": 82.236842,
+          "width": 200.657895,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "PAUSE": {
+          "svg": "atari5200/pause.svg",
+          "x": 404.605263,
+          "y": 82.236842,
+          "width": 200.657895,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "RESET": {
+          "svg": "atari5200/reset.svg",
+          "x": 664.473684,
+          "y": 82.236842,
+          "width": 200.657895,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "key_1": {
+          "svg": "atari5200/key-1.svg",
+          "x": 213.815789,
+          "y": 1447.368421,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "key_2": {
+          "svg": "atari5200/key-2.svg",
+          "x": 417.763158,
+          "y": 1447.368421,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "key_3": {
+          "svg": "atari5200/key-3.svg",
+          "x": 625.0,
+          "y": 1447.368421,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "key_4": {
+          "svg": "atari5200/key-4.svg",
+          "x": 213.815789,
+          "y": 1638.157895,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "key_5": {
+          "svg": "atari5200/key-5.svg",
+          "x": 417.763158,
+          "y": 1638.157895,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "key_6": {
+          "svg": "atari5200/key-6.svg",
+          "x": 625.0,
+          "y": 1638.157895,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "key_7": {
+          "svg": "atari5200/key-7.svg",
+          "x": 213.815789,
+          "y": 1828.947368,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 10
+        },
+        "key_8": {
+          "svg": "atari5200/key-8.svg",
+          "x": 417.763158,
+          "y": 1828.947368,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "key_9": {
+          "svg": "atari5200/key-9.svg",
+          "x": 625.0,
+          "y": 1828.947368,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "key_*": {
+          "svg": "atari5200/key-star.svg",
+          "x": 213.815789,
+          "y": 2023.026316,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 13
+        },
+        "key_0": {
+          "svg": "atari5200/key-0.svg",
+          "x": 417.763158,
+          "y": 2023.026316,
+          "width": 161.184211,
+          "height": 128.289474,
+          "rotation": 0,
+          "zIndex": 14
+        }
+      }
+    },
+    "atari7800": {
+      "model": "RetroGameBoyz Rainbow Atari 7800-compatible pad (older design)",
+      "source": "Atari/7800",
+      "sourceLayoutSha256": "c449a66e6304217efecf0464c09318f5a0983064dfc8adcfaa72854a9265359e",
+      "referenceCredit": "- [proline-controller.png](proline-controller.png) — Original controller? - Atari 7800 - AtariAge Forums — [source page](https://forums.atariage.com/topic/319750-original-controller/)",
+      "controls": {
+        "1": {
+          "svg": "atari7800/button-b.svg",
+          "x": 674.121406,
+          "y": 260.915868,
+          "width": 83.067093,
+          "height": 80.937167,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "atari7800/button-a.svg",
+          "x": 790.202343,
+          "y": 254.526092,
+          "width": 82.00213,
+          "height": 82.00213,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "atari7800/dpad.svg",
+          "x": 116.080937,
+          "y": 188.498403,
+          "width": 184.238552,
+          "height": 166.134185,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "lynx": {
+      "model": "Atari Lynx I",
+      "source": "Atari/Lynx",
+      "sourceLayoutSha256": "c79e7043c3ecdb60d1b42f06e1184dab426040542b98c424e411fd93edf48d59",
+      "referenceCredit": "- [lynx-handheld.png](lynx-handheld.png) — Atari Lynx — flat front view — [source page](https://media.gamemedium.com/Atari-Lynx-Flat-Front-main-md.png)\n",
+      "controls": {
+        "A": {
+          "svg": "lynx/button-a-lower.svg",
+          "x": 898.0,
+          "y": 318.0,
+          "width": 47.0,
+          "height": 44.0,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "lynx/button-b-lower.svg",
+          "x": 826.0,
+          "y": 309.0,
+          "width": 45.0,
+          "height": 43.0,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "OPTION 1": {
+          "svg": "lynx/option-1.svg",
+          "x": 744.0,
+          "y": 139.0,
+          "width": 36.0,
+          "height": 10.0,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "OPTION 2": {
+          "svg": "lynx/option-2.svg",
+          "x": 744.0,
+          "y": 249.0,
+          "width": 36.0,
+          "height": 11.0,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "PAUSE": {
+          "svg": "lynx/pause.svg",
+          "x": 744.0,
+          "y": 195.0,
+          "width": 36.0,
+          "height": 10.0,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "dpad": {
+          "svg": "lynx/dpad.svg",
+          "x": 125.0,
+          "y": 149.0,
+          "width": 96.0,
+          "height": 94.0,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "sg1000": {
+      "model": "Sega SG-1000 SJ-152 Joypad (raised center reference)",
+      "source": "Sega/SG-1000",
+      "sourceLayoutSha256": "3d7e8b3b6b8831ebfb5ad2e432f1822d967ab0f2063dec4d8554a633b87e9a16",
+      "referenceCredit": "- [sg-1000-sj152.jpg](sg-1000-sj152.jpg) — Buy Joypad (SJ-152) - Used / Loose (SG 1000 Japanese import) - nin-nin-game.com — [source page](https://www.nin-nin-game.com/en/sg-1000/182361-joypad-sj-152-sg1000-used-loose-en.html)\n",
+      "controls": {
+        "1": {
+          "svg": "sg1000/button-one.svg",
+          "x": 599.348534,
+          "y": 201.954397,
+          "width": 102.605863,
+          "height": 99.348534,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "sg1000/button-two.svg",
+          "x": 775.2443,
+          "y": 201.954397,
+          "width": 102.605863,
+          "height": 99.348534,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "sg1000/dpad.svg",
+          "x": 120.521173,
+          "y": 70.032573,
+          "width": 232.899023,
+          "height": 232.899023,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "mastersystem": {
+      "model": "Sega Mark III SJ-152 Joypad",
+      "source": "Sega/Mark III - Master System",
+      "sourceLayoutSha256": "2b6c87599136f69dccb19ae2dc2adab676f251ae0ed956188966719f82e384f1",
+      "referenceCredit": "- [mark-iii-sj152.png](mark-iii-sj152.png) — Sega Mark III SJ-152 controller — RetroMagaz — [source page](https://retromagaz.com/product/geympad-drotoviy-sega-mark-iii-sj-152-tan-1m-bu)\n",
+      "controls": {
+        "1": {
+          "svg": "mastersystem/button-one.svg",
+          "x": 604.651163,
+          "y": 218.023256,
+          "width": 97.383721,
+          "height": 98.837209,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "mastersystem/button-two.svg",
+          "x": 780.523256,
+          "y": 218.023256,
+          "width": 100.290698,
+          "height": 100.290698,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "mastersystem/dpad.svg",
+          "x": 119.186047,
+          "y": 82.848837,
+          "width": 234.011628,
+          "height": 236.918605,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gamegear": {
+      "model": "Sega Game Gear (blue supplied unit)",
+      "source": "Sega/Game Gear",
+      "sourceLayoutSha256": "1ceb6692efa7819407d0f7d21924f3d36c5466ab785fc31ed40464c6a4ab61c4",
+      "referenceCredit": "- [game-gear.jpg](game-gear.jpg) — Sega Game Gear front photo — KCU Universal — [source page](https://kcuniversal.net/video-gaming/video-gaming-reviews/sega-game-gear)\n",
+      "controls": {
+        "1": {
+          "svg": "gamegear/button-one.svg",
+          "x": 815.673289,
+          "y": 213.024283,
+          "width": 54.083885,
+          "height": 50.772627,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "gamegear/button-two.svg",
+          "x": 892.935982,
+          "y": 157.836645,
+          "width": 51.87638,
+          "height": 49.668874,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "START": {
+          "svg": "gamegear/start.svg",
+          "x": 833.762571,
+          "y": 71.927888,
+          "width": 33.725779,
+          "height": 53.654648,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "gamegear/dpad.svg",
+          "x": 38.631347,
+          "y": 152.317881,
+          "width": 112.582781,
+          "height": 112.582781,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "nes": {
+      "model": "Nintendo NES rectangular controller",
+      "source": "Nintendo/Famicom - NES",
+      "sourceLayoutSha256": "459129092427b26c01e943ab3942f21124ba90ab6843d2380914c9e64fb6f668",
+      "referenceCredit": "- [nes-controller.jpg](nes-controller.jpg) — Masayuki Uemura on How the NES Controller Came About \\| Nintendo Life — [source page](https://www.nintendolife.com/news/2015/10/masayuki_uemura_on_how_the_nes_controller_came_about)\n",
+      "controls": {
+        "A": {
+          "svg": "nes/button-a.svg",
+          "x": 789.194915,
+          "y": 263.771186,
+          "width": 85.805085,
+          "height": 85.805085,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "B": {
+          "svg": "nes/button-b.svg",
+          "x": 658.898305,
+          "y": 263.771186,
+          "width": 85.805085,
+          "height": 85.805085,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "start": {
+          "svg": "nes/start.svg",
+          "x": 489.40678,
+          "y": 291.313559,
+          "width": 76.271186,
+          "height": 29.661017,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "select": {
+          "svg": "nes/select.svg",
+          "x": 358.050847,
+          "y": 291.313559,
+          "width": 78.389831,
+          "height": 29.661017,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "nes/dpad.svg",
+          "x": 88.983051,
+          "y": 174.788136,
+          "width": 167.372881,
+          "height": 166.313559,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "snes": {
+      "model": "Nintendo Super Nintendo PAL controller",
+      "source": "Nintendo/Super Famicom - SNES",
+      "sourceLayoutSha256": "404a89e0fc5d7096514ce4ed0cd04b5e4984b4efc412bc3fa2506b3e9f94dcbb",
+      "referenceCredit": "- [snes-controller.png](snes-controller.png) — 30 Jahre Super Nintendo Entertainment System - Retro-Review - game2gether — [source page](https://game2gether.de/hardware/super-nintendo-entertainment-system-retro-review/)\n",
+      "controls": {
+        "A": {
+          "svg": "snes/button-a.svg",
+          "x": 844.700944,
+          "y": 182.581322,
+          "width": 74.501574,
+          "height": 74.501574,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "snes/button-b.svg",
+          "x": 751.311647,
+          "y": 257.082896,
+          "width": 74.501574,
+          "height": 74.501574,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "snes/button-x.svg",
+          "x": 750.262329,
+          "y": 109.129066,
+          "width": 74.501574,
+          "height": 73.452256,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y": {
+          "svg": "snes/button-y.svg",
+          "x": 653.725079,
+          "y": 181.532004,
+          "width": 75.550892,
+          "height": 75.550892,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "start": {
+          "svg": "snes/start.svg",
+          "x": 481.200558,
+          "y": 225.017692,
+          "width": 67.466407,
+          "height": 55.982763,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "select": {
+          "svg": "snes/select.svg",
+          "x": 372.105942,
+          "y": 225.017692,
+          "width": 67.466407,
+          "height": 55.982763,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "dpad": {
+          "svg": "snes/dpad.svg",
+          "x": 125.92533,
+          "y": 138.172636,
+          "width": 165.077378,
+          "height": 169.383745,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gb": {
+      "model": "Nintendo Game Boy DMG-01",
+      "source": "Nintendo/Game Boy family",
+      "sourceLayoutSha256": "f4e3c6c9fc1d7109c56f056244e7d98ee94b76c84fb75fe093082aec6c9c3d9b",
+      "referenceCredit": "- [game-boy.jpg](game-boy.jpg) — 01. Original Gameboy dmg-01 (fat gameboy) – Geek Inventory — [source page](https://www.geekinventory.co.nz/products/original-gameboy-dmg-01-fat-gameboy)\n",
+      "controls": {
+        "A": {
+          "svg": "gb/button-a.svg",
+          "x": 801.208534,
+          "y": 978.565483,
+          "width": 125.24664,
+          "height": 120.429461,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "gb/button-b.svg",
+          "x": 640.314774,
+          "y": 1054.676902,
+          "width": 120.429461,
+          "height": 124.283204,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "gb/start.svg",
+          "x": 479.421014,
+          "y": 1303.24331,
+          "width": 108.868233,
+          "height": 70.330805,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "select": {
+          "svg": "gb/select.svg",
+          "x": 306.966025,
+          "y": 1303.24331,
+          "width": 108.868233,
+          "height": 70.330805,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "gb/dpad.svg",
+          "x": 83.240844,
+          "y": 970.033296,
+          "width": 238.623751,
+          "height": 238.623751,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gba": {
+      "model": "Nintendo Game Boy Advance AGB-001",
+      "source": "Nintendo/Game Boy Advance family",
+      "sourceLayoutSha256": "00de091e2d809c9e0ac9315317d0083ff1a172842f11790aae2a4fec34320229",
+      "referenceCredit": "- [game-boy-advance.jpg](game-boy-advance.jpg) — Game Boy Advance Consoles \\| Buy GBA & GBA SP Systems — [source page](https://www.gamersgoretro.com/collections/game-boy-advance-consoles)\n",
+      "controls": {
+        "A": {
+          "svg": "gba/button-a.svg",
+          "x": 885.207101,
+          "y": 210.650888,
+          "width": 55.621302,
+          "height": 53.254438,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "gba/button-b.svg",
+          "x": 792.899408,
+          "y": 241.420118,
+          "width": 55.621302,
+          "height": 53.254438,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "gba/start.svg",
+          "x": 183.431953,
+          "y": 372.781065,
+          "width": 27.218935,
+          "height": 27.218935,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "select": {
+          "svg": "gba/select.svg",
+          "x": 183.431953,
+          "y": 426.035503,
+          "width": 27.218935,
+          "height": 27.218935,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "gba/dpad.svg",
+          "x": 66.272189,
+          "y": 189.349112,
+          "width": 124.260355,
+          "height": 118.343195,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "pce": {
+      "model": "NEC PC Engine TurboPad",
+      "source": "Hudson Soft - NEC/PC Engine - TurboGrafx-16",
+      "sourceLayoutSha256": "25191baf860f1483964457e6504942c140236879145cf235233d442c8e08cef8",
+      "referenceCredit": "- [pc-engine-turbopad.jpg](pc-engine-turbopad.jpg) — Buy PC Engine Turbo Pad Grey/Orange - used / loose (PC Engine HuCard Japanese import) - nin-nin-game.com — [source page](https://www.nin-nin-game.com/en/pc-engine-hu-card/75747-pc-engine-turbo-pad-grey-orange-pce-used-loose-en.html)\n",
+      "controls": {
+        "I": {
+          "svg": "pce/button-i.svg",
+          "x": 828.089888,
+          "y": 321.348315,
+          "width": 71.910112,
+          "height": 73.033708,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "II": {
+          "svg": "pce/button-ii.svg",
+          "x": 711.235955,
+          "y": 321.348315,
+          "width": 71.910112,
+          "height": 73.033708,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "SELECT": {
+          "svg": "pce/select.svg",
+          "x": 404.494382,
+          "y": 346.067416,
+          "width": 69.662921,
+          "height": 19.101124,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "RUN": {
+          "svg": "pce/run.svg",
+          "x": 526.966292,
+          "y": 346.067416,
+          "width": 69.662921,
+          "height": 19.101124,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "pce/dpad.svg",
+          "x": 71.910112,
+          "y": 229.213483,
+          "width": 173.033708,
+          "height": 174.157303,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "genesis": {
+      "model": "Supplied Trigger three-button Genesis-compatible pad",
+      "source": "Sega/Genesis - Mega Drive:3-button",
+      "sourceLayoutSha256": "536f405a850dac7c01e87edd104f347fb4d54502de0217ee11b4b95c5d71cd0b",
+      "referenceCredit": "- [genesis-3-button.jpg](genesis-3-button.jpg) — Sega Genesis 3-button controller — DKOldies image — [source page](https://cdn11.bigcommerce.com/s-ymgqt/images/stencil/original/products/47196/71640/genesis_3_button__84858.1741978578.jpg?c=2)\n- [genesis-6-button.jpg](genesis-6-button.jpg) — Sega Genesis 6-button controller — The Video Game Company — [source page](https://www.thevideogamecompany.com/products/sega-genesis-6-button-controller-gamepad-mk-1653)\n",
+      "controls": {
+        "A": {
+          "svg": "genesis/button-a.svg",
+          "x": 634.279476,
+          "y": 299.126638,
+          "width": 91.703057,
+          "height": 91.703057,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "genesis/button-b.svg",
+          "x": 734.716157,
+          "y": 247.816594,
+          "width": 91.703057,
+          "height": 89.519651,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "genesis/button-c.svg",
+          "x": 837.336245,
+          "y": 204.148472,
+          "width": 90.611354,
+          "height": 91.703057,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "start": {
+          "svg": "genesis/start.svg",
+          "x": 673.216885,
+          "y": 124.090247,
+          "width": 85.516739,
+          "height": 52.765648,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "genesis/dpad.svg",
+          "x": 144.104803,
+          "y": 200.873362,
+          "width": 176.855895,
+          "height": 176.855895,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "START": {
+          "svg": "genesis/start.svg",
+          "x": 673.216885,
+          "y": 124.090247,
+          "width": 85.516739,
+          "height": 52.765648,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "genesis6": {
+      "model": "Sega Mega Drive six-button control pad",
+      "source": "Sega/Genesis - Mega Drive:6-button",
+      "sourceLayoutSha256": "029afa96b602b697dacefb068cad1065c654e13c3d0ba5a0f9d06e5e61ee82c6",
+      "referenceCredit": "- [genesis-3-button.jpg](genesis-3-button.jpg) — Sega Genesis 3-button controller — DKOldies image — [source page](https://cdn11.bigcommerce.com/s-ymgqt/images/stencil/original/products/47196/71640/genesis_3_button__84858.1741978578.jpg?c=2)\n- [genesis-6-button.jpg](genesis-6-button.jpg) — Sega Genesis 6-button controller — The Video Game Company — [source page](https://www.thevideogamecompany.com/products/sega-genesis-6-button-controller-gamepad-mk-1653)\n",
+      "controls": {
+        "A": {
+          "svg": "genesis6/button-a.svg",
+          "x": 641.59292,
+          "y": 318.584071,
+          "width": 75.221239,
+          "height": 70.79646,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "genesis6/button-b.svg",
+          "x": 740.412979,
+          "y": 268.436578,
+          "width": 73.746313,
+          "height": 72.271386,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C": {
+          "svg": "genesis6/button-c.svg",
+          "x": 842.182891,
+          "y": 237.463127,
+          "width": 72.271386,
+          "height": 72.271386,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "genesis6/button-x.svg",
+          "x": 628.318584,
+          "y": 215.339233,
+          "width": 54.572271,
+          "height": 57.522124,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "genesis6/button-y.svg",
+          "x": 710.914454,
+          "y": 169.616519,
+          "width": 57.522124,
+          "height": 57.522124,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Z": {
+          "svg": "genesis6/button-z.svg",
+          "x": 796.460177,
+          "y": 144.542773,
+          "width": 57.522124,
+          "height": 57.522124,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "genesis6/start.svg",
+          "x": 461.651917,
+          "y": 227.138643,
+          "width": 75.221239,
+          "height": 22.123894,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "genesis6/dpad.svg",
+          "x": 154.867257,
+          "y": 163.716814,
+          "width": 187.315634,
+          "height": 182.890855,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "neogeo": {
+      "model": "SNK Neo Geo AES arcade controller",
+      "source": "SNK/Neo Geo AES",
+      "sourceLayoutSha256": "8011aff76941614be43b6e745d430107a1f67721813f42e9970dc60466d1f2b7",
+      "referenceCredit": "- [neo-geo-aes-arcade-stick.webp](neo-geo-aes-arcade-stick.webp) — Neo Geo AES - Konsole 10V + Original Arcade Stick + Zubehör (JAP Version) (gebraucht) \\| Konsolenkost — [source page](https://www.konsolenkost.de/neo-geo-aes-konsole-inkl-original-arcade-stick-zubehoer-gebraucht_1036671_34577/)\n",
+      "controls": {
+        "dpad": {
+          "svg": "neogeo/joystick-ball.svg",
+          "x": 198.958333,
+          "y": 194.791667,
+          "width": 94.791667,
+          "height": 102.083333,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "neogeo/button-a.svg",
+          "x": 523.958333,
+          "y": 315.625,
+          "width": 80.208333,
+          "height": 79.166667,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "neogeo/button-b.svg",
+          "x": 578.125,
+          "y": 228.125,
+          "width": 79.166667,
+          "height": 77.083333,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "neogeo/button-c.svg",
+          "x": 650.0,
+          "y": 152.083333,
+          "width": 78.125,
+          "height": 79.166667,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "D": {
+          "svg": "neogeo/button-d.svg",
+          "x": 735.416667,
+          "y": 94.791667,
+          "width": 79.166667,
+          "height": 78.125,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "START": {
+          "svg": "neogeo/start.svg",
+          "x": 531.25,
+          "y": 71.875,
+          "width": 62.5,
+          "height": 27.083333,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "SELECT": {
+          "svg": "neogeo/select.svg",
+          "x": 400.0,
+          "y": 73.958333,
+          "width": 60.416667,
+          "height": 25.0,
+          "rotation": 0,
+          "zIndex": 5
+        }
+      }
+    },
+    "ngp": {
+      "model": "SNK Neo Geo Pocket monochrome",
+      "source": "SNK/Neo Geo Pocket",
+      "sourceLayoutSha256": "e68f6cf271c2f53171dc0928e78f0f997c6c1886e8047710ab5e64873c05c240",
+      "referenceCredit": "- [neo-geo-pocket.jpg](neo-geo-pocket.jpg) — File:Neo Geo Pocket Flat Front.jpg - Wikimedia Commons — [source page](https://commons.wikimedia.org/wiki/File%3ANeo_Geo_Pocket_Flat_Front.jpg)",
+      "controls": {
+        "dpad": {
+          "svg": "ngp/thumbstick.svg",
+          "x": 100.310238,
+          "y": 173.733195,
+          "width": 94.105481,
+          "height": 97.207859,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "ngp/button-a.svg",
+          "x": 784.901758,
+          "y": 226.47363,
+          "width": 69.286453,
+          "height": 67.218201,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "ngp/button-b.svg",
+          "x": 889.348501,
+          "y": 150.98242,
+          "width": 69.286453,
+          "height": 68.252327,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "OPTION": {
+          "svg": "ngp/option.svg",
+          "x": 916.235781,
+          "y": 50.672182,
+          "width": 26.88728,
+          "height": 28.955533,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "ngpc": {
+      "model": "SNK Neo Geo Pocket Color",
+      "source": "SNK/Neo Geo Pocket Color",
+      "sourceLayoutSha256": "a659231cddb9f4b65af3f47b575bb044a56a16b69b30949aa3b9f2ca86c78249",
+      "referenceCredit": "- [neo-geo-pocket-color.jpg](neo-geo-pocket-color.jpg) — Neo Geo Pocket Color Handheld Console (Carbon Black) - Neo Geo Pocket  – A & C Games — [source page](https://acgamesonline.com/products/neo-geo-pocket-color-handheld-console-neo-geo-pocket-color-pre-owned)\n",
+      "controls": {
+        "dpad": {
+          "svg": "ngpc/thumbstick.svg",
+          "x": 94.202899,
+          "y": 213.250518,
+          "width": 94.202899,
+          "height": 99.378882,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "ngpc/button-a.svg",
+          "x": 783.643892,
+          "y": 229.813665,
+          "width": 54.865424,
+          "height": 55.900621,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "ngpc/button-b.svg",
+          "x": 879.917184,
+          "y": 162.52588,
+          "width": 54.865424,
+          "height": 55.900621,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "OPTION": {
+          "svg": "ngpc/option.svg",
+          "x": 887.163561,
+          "y": 52.795031,
+          "width": 26.915114,
+          "height": 28.985507,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "wonderswan": {
+      "model": "Bandai WonderSwan SW-001",
+      "source": "Bandai/WonderSwan",
+      "sourceLayoutSha256": "b90a028d0f3a21b97d70b857a6e8b921afc2db33ed16badec175794719c1c9ab",
+      "referenceCredit": "- [wonderswan-handheld.jpg](wonderswan-handheld.jpg) — JUNK WonderSwan Console Not working SW-001 Frozen Mint 29004824279 Bandai ws \\| eBay — [source page](https://www.ebay.com/itm/364262965485)\n",
+      "controls": {
+        "A": {
+          "svg": "wonderswan/a.svg",
+          "x": 898.401826,
+          "y": 389.079148,
+          "width": 59.931507,
+          "height": 71.347032,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "B": {
+          "svg": "wonderswan/b.svg",
+          "x": 839.421613,
+          "y": 446.156773,
+          "width": 70.395738,
+          "height": 58.980213,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "START": {
+          "svg": "wonderswan/start.svg",
+          "x": 474.885845,
+          "y": 513.69863,
+          "width": 53.652968,
+          "height": 20.547945,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "X1": {
+          "svg": "wonderswan/x1.svg",
+          "x": 125.951294,
+          "y": 369.101979,
+          "width": 71.347032,
+          "height": 58.980213,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X2": {
+          "svg": "wonderswan/x2.svg",
+          "x": 186.834094,
+          "y": 412.861492,
+          "width": 58.028919,
+          "height": 70.395738,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X3": {
+          "svg": "wonderswan/x3.svg",
+          "x": 133.561644,
+          "y": 469.939117,
+          "width": 70.395738,
+          "height": 57.077626,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X4": {
+          "svg": "wonderswan/x4.svg",
+          "x": 84.094368,
+          "y": 413.812785,
+          "width": 57.077626,
+          "height": 70.395738,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "Y1": {
+          "svg": "wonderswan/y1.svg",
+          "x": 109.7793,
+          "y": 87.519026,
+          "width": 72.298326,
+          "height": 60.882801,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "Y2": {
+          "svg": "wonderswan/y2.svg",
+          "x": 172.564688,
+          "y": 133.181126,
+          "width": 59.931507,
+          "height": 72.298326,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y3": {
+          "svg": "wonderswan/y3.svg",
+          "x": 116.438356,
+          "y": 193.112633,
+          "width": 72.298326,
+          "height": 58.028919,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y4": {
+          "svg": "wonderswan/y4.svg",
+          "x": 66.019787,
+          "y": 135.083714,
+          "width": 59.931507,
+          "height": 72.298326,
+          "rotation": 0,
+          "zIndex": 3
+        }
+      }
+    },
+    "wonderswancolor": {
+      "model": "Bandai WonderSwan Color WSC-001",
+      "source": "Bandai/WonderSwan Color",
+      "sourceLayoutSha256": "f8716b63b88457a97f43dbf214b6170a9db9831f121d6dac3a994f835ef7ec17",
+      "referenceCredit": "- [wonderswan-color-handheld.jpg](wonderswan-color-handheld.jpg) — WonderSwan Color Console PEARL PINK WSC-001 Boxed Bandai 0200146970 ws \\| eBay — [source page](https://www.ebay.com/itm/303200223190)\n",
+      "controls": {
+        "A": {
+          "svg": "wonderswancolor/a.svg",
+          "x": 910.774411,
+          "y": 375.140292,
+          "width": 36.47587,
+          "height": 49.102132,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "B": {
+          "svg": "wonderswancolor/b.svg",
+          "x": 853.956229,
+          "y": 429.854097,
+          "width": 49.803591,
+          "height": 37.177329,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "START": {
+          "svg": "wonderswancolor/start.svg",
+          "x": 415.263749,
+          "y": 496.071829,
+          "width": 49.382716,
+          "height": 19.079686,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "X1": {
+          "svg": "wonderswancolor/x1.svg",
+          "x": 111.81257,
+          "y": 346.380471,
+          "width": 51.20651,
+          "height": 35.774411,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X2": {
+          "svg": "wonderswancolor/x2.svg",
+          "x": 169.332211,
+          "y": 387.766554,
+          "width": 37.177329,
+          "height": 49.803591,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X3": {
+          "svg": "wonderswancolor/x3.svg",
+          "x": 113.215488,
+          "y": 443.181818,
+          "width": 50.505051,
+          "height": 35.774411,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X4": {
+          "svg": "wonderswancolor/x4.svg",
+          "x": 69.023569,
+          "y": 387.065095,
+          "width": 37.878788,
+          "height": 49.102132,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "Y1": {
+          "svg": "wonderswancolor/y1.svg",
+          "x": 109.708193,
+          "y": 72.109989,
+          "width": 51.20651,
+          "height": 37.177329,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "Y2": {
+          "svg": "wonderswancolor/y2.svg",
+          "x": 166.526375,
+          "y": 114.197531,
+          "width": 37.878788,
+          "height": 51.20651,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y3": {
+          "svg": "wonderswancolor/y3.svg",
+          "x": 110.409652,
+          "y": 171.015713,
+          "width": 51.20651,
+          "height": 37.878788,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y4": {
+          "svg": "wonderswancolor/y4.svg",
+          "x": 65.516274,
+          "y": 114.197531,
+          "width": 38.580247,
+          "height": 51.20651,
+          "rotation": 0,
+          "zIndex": 3
+        }
+      }
+    },
+    "n64": {
+      "model": "Nintendo 64 NUS-005",
+      "source": "Nintendo/Nintendo 64",
+      "sourceLayoutSha256": "d7751c47afe442d574933d273ff477a0a3b258ad6dc464477209cdd17d80bdef",
+      "referenceCredit": "- [nintendo-64-controller.jpg](nintendo-64-controller.jpg) — Nintendo 64 controller — A&C Games — [source page](https://acgamesonline.com/products/nintendo-64-controller-black-solid-color-official-n64-colour)\n",
+      "controls": {
+        "stick": {
+          "svg": "n64/analog-stick.svg",
+          "x": 432.124352,
+          "y": 499.481865,
+          "width": 101.554404,
+          "height": 99.481865,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "n64/button-a.svg",
+          "x": 721.243523,
+          "y": 363.73057,
+          "width": 81.865285,
+          "height": 81.865285,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "n64/button-b.svg",
+          "x": 646.632124,
+          "y": 289.119171,
+          "width": 81.865285,
+          "height": 80.829016,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "start": {
+          "svg": "n64/start.svg",
+          "x": 447.668394,
+          "y": 298.445596,
+          "width": 76.683938,
+          "height": 76.683938,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C↑": {
+          "svg": "n64/c-up.svg",
+          "x": 810.362694,
+          "y": 175.129534,
+          "width": 61.139896,
+          "height": 61.139896,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C↓": {
+          "svg": "n64/c-down.svg",
+          "x": 810.362694,
+          "y": 296.373057,
+          "width": 62.176166,
+          "height": 62.176166,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "C←": {
+          "svg": "n64/c-left.svg",
+          "x": 748.186528,
+          "y": 233.160622,
+          "width": 61.139896,
+          "height": 62.176166,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "C→": {
+          "svg": "n64/c-right.svg",
+          "x": 871.502591,
+          "y": 236.26943,
+          "width": 62.176166,
+          "height": 63.212435,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "n64/dpad.svg",
+          "x": 89.831606,
+          "y": 226.42487,
+          "width": 160.297927,
+          "height": 160.297927,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "psx": {
+      "model": "Sony PlayStation DualShock SCPH-1200",
+      "source": "Sony/PlayStation",
+      "sourceLayoutSha256": "6e089d4bc71c298af2a9050558bb4ac7cbf2d6b5665c1dfc0a8d22fd5cdad871",
+      "referenceCredit": "- [playstation-dualshock.jpg](playstation-dualshock.jpg) — Original Sony PlayStation 1 Controller (Dualshock) Grau PS1 \\| Konsolenbude.de: Spiele, Konsolen und Zubehör — [source page](https://www.konsolenbude.de/PlayStation/Original-Sony-PlayStation-1-Controller-Dualshock-Grau-PS1.html)\n",
+      "controls": {
+        "□": {
+          "svg": "psx/square.svg",
+          "x": 684.652278,
+          "y": 189.448441,
+          "width": 69.544365,
+          "height": 71.942446,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "△": {
+          "svg": "psx/triangle.svg",
+          "x": 772.182254,
+          "y": 112.709832,
+          "width": 70.743405,
+          "height": 70.743405,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "○": {
+          "svg": "psx/circle.svg",
+          "x": 858.513189,
+          "y": 188.2494,
+          "width": 70.743405,
+          "height": 71.942446,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "×": {
+          "svg": "psx/cross.svg",
+          "x": 773.381295,
+          "y": 272.182254,
+          "width": 70.743405,
+          "height": 71.942446,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "start": {
+          "svg": "psx/start.svg",
+          "x": 570.460705,
+          "y": 215.632372,
+          "width": 47.522957,
+          "height": 30.463434,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "psx/select.svg",
+          "x": 390.88729,
+          "y": 214.628297,
+          "width": 37.170264,
+          "height": 28.776978,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "psx/dpad.svg",
+          "x": 112.290655,
+          "y": 143.738668,
+          "width": 165.721082,
+          "height": 166.939619,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "psp": {
+      "model": "Sony PlayStation Portable PSP-1000",
+      "source": "Sony/PlayStation Portable - PSP",
+      "sourceLayoutSha256": "14cc6b1974ab64b9cfcd5ddc2f6ed6eaf676d747f223d24b502ebb3efb0cfabd",
+      "referenceCredit": "- [psp.jpg](psp.jpg) — Sony PSP 2000 Slim Black Console — [source page](https://www.electronicsflip.com/store.php/electronicsflip/pd10526273/sony-psp-2000-slim-black-console)\n",
+      "controls": {
+        "stick": {
+          "svg": "psp/analog-nub.svg",
+          "x": 82.400814,
+          "y": 284.842319,
+          "width": 64.089522,
+          "height": 64.089522,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "□": {
+          "svg": "psp/square.svg",
+          "x": 811.80061,
+          "y": 158.697864,
+          "width": 47.812818,
+          "height": 46.795524,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "△": {
+          "svg": "psp/triangle.svg",
+          "x": 871.820956,
+          "y": 102.746694,
+          "width": 45.77823,
+          "height": 45.77823,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "○": {
+          "svg": "psp/circle.svg",
+          "x": 927.772126,
+          "y": 158.697864,
+          "width": 47.812818,
+          "height": 46.795524,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "×": {
+          "svg": "psp/cross.svg",
+          "x": 871.820956,
+          "y": 217.700916,
+          "width": 45.77823,
+          "height": 45.77823,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "start": {
+          "svg": "psp/start.svg",
+          "x": 756.739573,
+          "y": 377.288911,
+          "width": 47.049847,
+          "height": 23.524924,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "select": {
+          "svg": "psp/select.svg",
+          "x": 690.615463,
+          "y": 377.288911,
+          "width": 50.228891,
+          "height": 23.524924,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "dpad": {
+          "svg": "psp/dpad.svg",
+          "x": 37.639878,
+          "y": 110.885046,
+          "width": 144.328586,
+          "height": 145.600203,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "ds": {
+      "model": "Nintendo DSi",
+      "source": "Nintendo/Nintendo DS family",
+      "sourceLayoutSha256": "4f4dd0745c66fca7e5246b12b5d03c6dfb8da9a556282257a8c22f7bf73ca82a",
+      "referenceCredit": "- [nintendo-dsi.jpg](nintendo-dsi.jpg) — Nintendo DSi - Pokémon Central Wiki — [source page](https://wiki.pokemoncentral.it/Nintendo_DSi)\n",
+      "controls": {
+        "A": {
+          "svg": "ds/button-a.svg",
+          "x": 913.705584,
+          "y": 676.395939,
+          "width": 53.299492,
+          "height": 53.299492,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "ds/button-b.svg",
+          "x": 857.86802,
+          "y": 730.964467,
+          "width": 52.030457,
+          "height": 53.299492,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "ds/button-x.svg",
+          "x": 857.86802,
+          "y": 620.558376,
+          "width": 52.030457,
+          "height": 53.299492,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "ds/button-y.svg",
+          "x": 802.030457,
+          "y": 676.395939,
+          "width": 53.299492,
+          "height": 53.299492,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "ds/start.svg",
+          "x": 799.492386,
+          "y": 878.172589,
+          "width": 30.456853,
+          "height": 30.456853,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "select": {
+          "svg": "ds/select.svg",
+          "x": 799.492386,
+          "y": 935.279188,
+          "width": 30.456853,
+          "height": 30.456853,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "dpad": {
+          "svg": "ds/dpad.svg",
+          "x": 57.106599,
+          "y": 657.1489,
+          "width": 132.191201,
+          "height": 132.191201,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "3ds": {
+      "model": "Nintendo New 3DS (colored face-button reference)",
+      "source": "Nintendo/Nintendo 3DS family",
+      "sourceLayoutSha256": "ecd3f6256476481a76ac344c674d2b52fd1e3f65488fbd392a4fec654a7004f0",
+      "referenceCredit": "- [nintendo-3ds.jpg](nintendo-3ds.jpg) — NEW Nintendo 3DS Black System Model Console kisekae Japan Import \\| eBay — [source page](https://www.ebay.com/itm/123369915009)\n",
+      "controls": {
+        "stick": {
+          "svg": "3ds/circle-pad.svg",
+          "x": 65.168539,
+          "y": 629.213483,
+          "width": 101.123596,
+          "height": 103.370787,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "3ds/button-a.svg",
+          "x": 915.730337,
+          "y": 713.483146,
+          "width": 49.438202,
+          "height": 49.438202,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "B": {
+          "svg": "3ds/button-b.svg",
+          "x": 858.426966,
+          "y": 766.292135,
+          "width": 49.438202,
+          "height": 49.438202,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "3ds/button-x.svg",
+          "x": 858.426966,
+          "y": 659.550562,
+          "width": 49.438202,
+          "height": 49.438202,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "Y": {
+          "svg": "3ds/button-y.svg",
+          "x": 802.247191,
+          "y": 713.483146,
+          "width": 49.438202,
+          "height": 49.438202,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "start": {
+          "svg": "3ds/start.svg",
+          "x": 803.370787,
+          "y": 892.134831,
+          "width": 29.213483,
+          "height": 29.213483,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "select": {
+          "svg": "3ds/select.svg",
+          "x": 803.370787,
+          "y": 951.685393,
+          "width": 29.213483,
+          "height": 29.213483,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "dpad": {
+          "svg": "3ds/dpad.svg",
+          "x": 52.902622,
+          "y": 794.101124,
+          "width": 126.404494,
+          "height": 127.574906,
+          "rotation": 0,
+          "zIndex": 1
+        }
+      }
+    },
+    "sc3000-keyboard": {
+      "model": "Sega SC-3000 export rubber keyboard (accented legends)",
+      "source": "Sega/SC-3000",
+      "sourceLayoutSha256": "0ff9559e6f584d34a96f0329a24e5af23724140aebd8472c1047d354c1520bd1",
+      "referenceCredit": "- [sc-3000-keyboard.jpg](sc-3000-keyboard.jpg) — SEGA SC-3000 Flash Cartridge — [source page](https://elephantflea.pw/2021/08/sega-sc-3000-flash-cartridge)",
+      "controls": {
+        "key-1": {
+          "svg": "sc3000-keyboard/key-1.svg",
+          "x": 91.185531,
+          "y": 236.105818,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "key-2": {
+          "svg": "sc3000-keyboard/key-2.svg",
+          "x": 143.288713,
+          "y": 235.113377,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "key-3": {
+          "svg": "sc3000-keyboard/key-3.svg",
+          "x": 195.888116,
+          "y": 234.120935,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "key-4": {
+          "svg": "sc3000-keyboard/key-4.svg",
+          "x": 247.991298,
+          "y": 233.624714,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "key-5": {
+          "svg": "sc3000-keyboard/key-5.svg",
+          "x": 300.09448,
+          "y": 232.632273,
+          "width": 38.209,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "key-6": {
+          "svg": "sc3000-keyboard/key-6.svg",
+          "x": 352.693883,
+          "y": 231.639831,
+          "width": 37.712779,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "key-7": {
+          "svg": "sc3000-keyboard/key-7.svg",
+          "x": 404.797066,
+          "y": 230.647389,
+          "width": 37.216559,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "key-8": {
+          "svg": "sc3000-keyboard/key-8.svg",
+          "x": 456.404027,
+          "y": 230.151169,
+          "width": 37.216559,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "key-9": {
+          "svg": "sc3000-keyboard/key-9.svg",
+          "x": 508.507209,
+          "y": 229.158727,
+          "width": 37.216559,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "key-0": {
+          "svg": "sc3000-keyboard/key-0.svg",
+          "x": 560.11417,
+          "y": 228.166286,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "key-minus": {
+          "svg": "sc3000-keyboard/key-minus.svg",
+          "x": 611.721132,
+          "y": 227.173844,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 10
+        },
+        "key-caret": {
+          "svg": "sc3000-keyboard/key-caret.svg",
+          "x": 663.824314,
+          "y": 226.181402,
+          "width": 38.705221,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "key-sterling": {
+          "svg": "sc3000-keyboard/key-sterling.svg",
+          "x": 714.430894,
+          "y": 225.609756,
+          "width": 39.634146,
+          "height": 29.471545,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "key-q": {
+          "svg": "sc3000-keyboard/key-q.svg",
+          "x": 116.989012,
+          "y": 288.705221,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 13
+        },
+        "key-w": {
+          "svg": "sc3000-keyboard/key-w.svg",
+          "x": 169.588415,
+          "y": 287.712779,
+          "width": 37.712779,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 14
+        },
+        "key-e": {
+          "svg": "sc3000-keyboard/key-e.svg",
+          "x": 222.684038,
+          "y": 286.720338,
+          "width": 37.712779,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 15
+        },
+        "key-r": {
+          "svg": "sc3000-keyboard/key-r.svg",
+          "x": 275.283441,
+          "y": 286.224117,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 16
+        },
+        "key-t": {
+          "svg": "sc3000-keyboard/key-t.svg",
+          "x": 327.882844,
+          "y": 285.231676,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 17
+        },
+        "key-y": {
+          "svg": "sc3000-keyboard/key-y.svg",
+          "x": 380.482247,
+          "y": 283.743013,
+          "width": 37.216559,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 18
+        },
+        "key-u": {
+          "svg": "sc3000-keyboard/key-u.svg",
+          "x": 432.585429,
+          "y": 282.750572,
+          "width": 37.712779,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 19
+        },
+        "key-i": {
+          "svg": "sc3000-keyboard/key-i.svg",
+          "x": 484.688612,
+          "y": 282.254351,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 20
+        },
+        "key-o": {
+          "svg": "sc3000-keyboard/key-o.svg",
+          "x": 536.791794,
+          "y": 281.261909,
+          "width": 37.712779,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 21
+        },
+        "key-p": {
+          "svg": "sc3000-keyboard/key-p.svg",
+          "x": 588.894976,
+          "y": 280.765689,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 22
+        },
+        "key-at": {
+          "svg": "sc3000-keyboard/key-at.svg",
+          "x": 641.494379,
+          "y": 279.277026,
+          "width": 38.209,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 23
+        },
+        "key-left-bracket": {
+          "svg": "sc3000-keyboard/key-left-bracket.svg",
+          "x": 694.093782,
+          "y": 278.780805,
+          "width": 38.705221,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 24
+        },
+        "key-a": {
+          "svg": "sc3000-keyboard/key-a.svg",
+          "x": 129.394531,
+          "y": 342.793286,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 25
+        },
+        "key-s": {
+          "svg": "sc3000-keyboard/key-s.svg",
+          "x": 182.490155,
+          "y": 341.800845,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 26
+        },
+        "key-d": {
+          "svg": "sc3000-keyboard/key-d.svg",
+          "x": 235.585779,
+          "y": 340.808403,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 27
+        },
+        "key-f": {
+          "svg": "sc3000-keyboard/key-f.svg",
+          "x": 288.681402,
+          "y": 339.815962,
+          "width": 38.209,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 28
+        },
+        "key-g": {
+          "svg": "sc3000-keyboard/key-g.svg",
+          "x": 340.784585,
+          "y": 338.82352,
+          "width": 38.209,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 29
+        },
+        "key-h": {
+          "svg": "sc3000-keyboard/key-h.svg",
+          "x": 394.376429,
+          "y": 338.327299,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 30
+        },
+        "key-j": {
+          "svg": "sc3000-keyboard/key-j.svg",
+          "x": 446.975832,
+          "y": 336.838637,
+          "width": 37.712779,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 31
+        },
+        "key-k": {
+          "svg": "sc3000-keyboard/key-k.svg",
+          "x": 499.575235,
+          "y": 336.342416,
+          "width": 37.712779,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 32
+        },
+        "key-l": {
+          "svg": "sc3000-keyboard/key-l.svg",
+          "x": 551.678417,
+          "y": 335.349975,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 33
+        },
+        "key-semicolon": {
+          "svg": "sc3000-keyboard/key-semicolon.svg",
+          "x": 604.27782,
+          "y": 334.357533,
+          "width": 38.705221,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 34
+        },
+        "key-colon": {
+          "svg": "sc3000-keyboard/key-colon.svg",
+          "x": 657.869665,
+          "y": 333.365091,
+          "width": 38.705221,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 35
+        },
+        "key-right-bracket": {
+          "svg": "sc3000-keyboard/key-right-bracket.svg",
+          "x": 711.461509,
+          "y": 332.868871,
+          "width": 38.209,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 36
+        },
+        "key-z": {
+          "svg": "sc3000-keyboard/key-z.svg",
+          "x": 153.70935,
+          "y": 396.881352,
+          "width": 38.705221,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 37
+        },
+        "key-x": {
+          "svg": "sc3000-keyboard/key-x.svg",
+          "x": 206.308753,
+          "y": 395.88891,
+          "width": 38.705221,
+          "height": 30.765689,
+          "rotation": 0,
+          "zIndex": 38
+        },
+        "key-c": {
+          "svg": "sc3000-keyboard/key-c.svg",
+          "x": 259.900597,
+          "y": 394.896468,
+          "width": 38.705221,
+          "height": 30.765689,
+          "rotation": 0,
+          "zIndex": 39
+        },
+        "key-v": {
+          "svg": "sc3000-keyboard/key-v.svg",
+          "x": 312.996221,
+          "y": 393.904027,
+          "width": 38.209,
+          "height": 30.765689,
+          "rotation": 0,
+          "zIndex": 40
+        },
+        "key-b": {
+          "svg": "sc3000-keyboard/key-b.svg",
+          "x": 367.084286,
+          "y": 392.911585,
+          "width": 38.209,
+          "height": 30.765689,
+          "rotation": 0,
+          "zIndex": 41
+        },
+        "key-n": {
+          "svg": "sc3000-keyboard/key-n.svg",
+          "x": 419.683689,
+          "y": 391.919144,
+          "width": 38.209,
+          "height": 30.269468,
+          "rotation": 0,
+          "zIndex": 42
+        },
+        "key-m": {
+          "svg": "sc3000-keyboard/key-m.svg",
+          "x": 472.779313,
+          "y": 390.926702,
+          "width": 37.712779,
+          "height": 30.765689,
+          "rotation": 0,
+          "zIndex": 43
+        },
+        "key-comma": {
+          "svg": "sc3000-keyboard/key-comma.svg",
+          "x": 525.378716,
+          "y": 390.430481,
+          "width": 38.209,
+          "height": 29.277026,
+          "rotation": 0,
+          "zIndex": 44
+        },
+        "key-period": {
+          "svg": "sc3000-keyboard/key-period.svg",
+          "x": 577.978119,
+          "y": 389.43804,
+          "width": 38.705221,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 45
+        },
+        "key-slash": {
+          "svg": "sc3000-keyboard/key-slash.svg",
+          "x": 631.569963,
+          "y": 388.941819,
+          "width": 38.209,
+          "height": 29.773247,
+          "rotation": 0,
+          "zIndex": 46
+        },
+        "key-unmarked": {
+          "svg": "sc3000-keyboard/key-unmarked.svg",
+          "x": 66.056911,
+          "y": 291.666667,
+          "width": 34.552846,
+          "height": 27.439024,
+          "rotation": 0,
+          "zIndex": 48
+        },
+        "key-control": {
+          "svg": "sc3000-keyboard/key-control.svg",
+          "x": 68.089431,
+          "y": 344.512195,
+          "width": 43.699187,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 49
+        },
+        "key-shift-left": {
+          "svg": "sc3000-keyboard/key-shift-left.svg",
+          "x": 73.170732,
+          "y": 403.455285,
+          "width": 60.97561,
+          "height": 25.406504,
+          "rotation": 0,
+          "zIndex": 50
+        },
+        "key-shift-right": {
+          "svg": "sc3000-keyboard/key-shift-right.svg",
+          "x": 740.853659,
+          "y": 388.211382,
+          "width": 61.99187,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 51
+        },
+        "key-carriage-return": {
+          "svg": "sc3000-keyboard/key-carriage-return.svg",
+          "x": 764.227642,
+          "y": 279.471545,
+          "width": 35.569106,
+          "height": 79.268293,
+          "rotation": 0,
+          "zIndex": 52
+        },
+        "key-graph": {
+          "svg": "sc3000-keyboard/key-graph.svg",
+          "x": 181.910569,
+          "y": 452.235772,
+          "width": 33.536585,
+          "height": 28.455285,
+          "rotation": 0,
+          "zIndex": 53
+        },
+        "key-eng-diers": {
+          "svg": "sc3000-keyboard/key-eng-diers.svg",
+          "x": 243.902439,
+          "y": 452.235772,
+          "width": 34.552846,
+          "height": 28.455285,
+          "rotation": 0,
+          "zIndex": 54
+        },
+        "key-space": {
+          "svg": "sc3000-keyboard/key-space.svg",
+          "x": 316.056911,
+          "y": 448.170732,
+          "width": 250.0,
+          "height": 29.471545,
+          "rotation": 0,
+          "zIndex": 55
+        },
+        "key-home-clear": {
+          "svg": "sc3000-keyboard/key-home-clear.svg",
+          "x": 598.577236,
+          "y": 448.170732,
+          "width": 36.585366,
+          "height": 27.439024,
+          "rotation": 0,
+          "zIndex": 56
+        },
+        "key-delete": {
+          "svg": "sc3000-keyboard/key-delete.svg",
+          "x": 661.585366,
+          "y": 449.186992,
+          "width": 34.552846,
+          "height": 25.406504,
+          "rotation": 0,
+          "zIndex": 57
+        },
+        "key-break": {
+          "svg": "sc3000-keyboard/key-break.svg",
+          "x": 788.617886,
+          "y": 227.642276,
+          "width": 35.569106,
+          "height": 24.390244,
+          "rotation": 0,
+          "zIndex": 58
+        },
+        "key-cursor-up": {
+          "svg": "sc3000-keyboard/key-cursor-up.svg",
+          "x": 863.821138,
+          "y": 279.471545,
+          "width": 37.601626,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 60
+        },
+        "key-cursor-left": {
+          "svg": "sc3000-keyboard/key-cursor-left.svg",
+          "x": 839.430894,
+          "y": 334.349593,
+          "width": 38.617886,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 61
+        },
+        "key-cursor-right": {
+          "svg": "sc3000-keyboard/key-cursor-right.svg",
+          "x": 894.308943,
+          "y": 334.349593,
+          "width": 37.601626,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 62
+        },
+        "key-cursor-down": {
+          "svg": "sc3000-keyboard/key-cursor-down.svg",
+          "x": 868.902439,
+          "y": 388.211382,
+          "width": 37.601626,
+          "height": 26.422764,
+          "rotation": 0,
+          "zIndex": 63
+        }
+      }
+    }
+  }
+}

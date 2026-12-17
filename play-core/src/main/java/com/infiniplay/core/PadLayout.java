@@ -8,14 +8,17 @@ public final class PadLayout {
       String id, String label, Kind kind, int key, int color, double x, double y, double size) {
     public Control {
       if (id == null || label == null || kind == null || !Double.isFinite(x) || !Double.isFinite(y)
-          || !Double.isFinite(size) || x < 0 || x > 1 || y < 0 || y > 1 || size < .035 || size > .6)
+          || !Double.isFinite(size) || x < 0 || x > 1 || y < 0 || y > 1 || size <= 0 || size > 1)
         throw new IllegalArgumentException("Invalid control");
     }
     public Control move(double x, double y) {
       return new Control(id, label, kind, key, color, clamp(x), clamp(y), size);
     }
     public Control resize(double size) {
-      return new Control(id, label, kind, key, color, x, y, Math.max(.035, Math.min(.6, size)));
+      return new Control(id, label, kind, key, color, x, y, Math.max(Math.min(.035, this.size), Math.min(Math.max(.6, this.size), size)));
+    }
+    public Control withSize(double size) {
+      return new Control(id, label, kind, key, color, x, y, size);
     }
     private static double clamp(double n) {
       if (!Double.isFinite(n))

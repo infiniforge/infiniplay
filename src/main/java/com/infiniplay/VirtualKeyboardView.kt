@@ -1,18 +1,28 @@
 package com.infiniplay
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Picture
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import kotlin.math.roundToInt
 
 /** Compact multi-touch keyboard for computer peripherals and console expansion keyboards. */
 internal class VirtualKeyboardView(
     context: Context,
+    sc3000: Boolean,
     private val send: (action: Int, keyCode: Int) -> Unit,
 ) : LinearLayout(context) {
     private data class Key(val label: String, val code: Int, val weight: Float = 1f)
+    private val artwork = ControllerArtwork(context.assets)
     private val activePointers = mutableMapOf<String, Int>()
     private val owners = mutableMapOf<Int, MutableSet<String>>()
 
@@ -24,6 +34,15 @@ internal class VirtualKeyboardView(
             cornerRadius = dp(9).toFloat()
             setStroke(dp(1), 0x663c4655)
         }
+        val surfaces = if (sc3000) artwork.surfaces("sc3000-keyboard") else emptyMap()
+        if (surfaces.isEmpty()) {
+            addStandardKeyboard()
+        } else {
+            addView(MeasuredKeys(surfaces), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    private fun addStandardKeyboard() {
         val rows = listOf(
             (1..8).map { key("F$it", KeyEvent.KEYCODE_F1 + it - 1) },
             listOf(
@@ -68,40 +87,108 @@ internal class VirtualKeyboardView(
                 weightSum = specs.sumOf { it.weight.toDouble() }.toFloat()
             }
             specs.forEach { spec ->
-                val button = Button(context).apply {
-                    text = spec.label
-                    textSize = 10f
-                    isAllCaps = false
-                    minWidth = 0
-                    minHeight = 0
-                    setPadding(dp(1), 0, dp(1), 0)
-                    contentDescription = spec.label
+                row.addView(keyButton(spec).apply {
                     layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, spec.weight).apply {
                         setMargins(dp(1), dp(1), dp(1), dp(1))
                     }
-                    setOnTouchListener { view, event ->
-                        val pointer = event.getPointerId(event.actionIndex)
-                        val owner = view.hashCode().toString() + ":" + pointer
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
-                                press(owner, spec.code)
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
-                                release(owner)
-                            MotionEvent.ACTION_CANCEL ->
-                                activePointers.keys.filter { it.startsWith(view.hashCode().toString() + ":") }
-                                    .toList().forEach(::release)
-                        }
-                        true
-                    }
-                }
-                row.addView(button)
+                })
             }
             addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }
     }
 
+    private fun keyButton(spec: Key, surface: ControllerArtwork.Surface? = null) =
+        Button(context).apply {
+            text = if (surface == null) spec.label else ""
+            textSize = 10f
+            isAllCaps = false
+            minWidth = 0
+            minHeight = 0
+            setPadding(dp(1), 0, dp(1), 0)
+            contentDescription = spec.label
+            background = object : Drawable() {
+                override fun draw(canvas: Canvas) {
+                    val picture: Picture = surface?.let(artwork::picture)
+                        ?: artwork.fallback("pill", 0xff3c4655.toInt()) ?: return
+                    val state = canvas.save()
+                    if (isPressed) canvas.scale(.92f, .92f, bounds.exactCenterX(), bounds.exactCenterY())
+                    canvas.drawPicture(picture, bounds)
+                    canvas.restoreToCount(state)
+                }
+
+                override fun setAlpha(alpha: Int) = Unit
+                override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+                @Deprecated("Deprecated by Android")
+                override fun getOpacity() = PixelFormat.TRANSLUCENT
+            }
+            setOnClickListener {
+                val owner = "${id}:click"
+                press(owner, spec.code)
+                release(owner)
+            }
+            setOnTouchListener { view, event ->
+                val prefix = "${view.hashCode()}:"
+                val owner = prefix + event.getPointerId(event.actionIndex)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> press(owner, spec.code)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> release(owner)
+                    MotionEvent.ACTION_CANCEL -> activePointers.keys.filter { it.startsWith(prefix) }.forEach(::release)
+                }
+                view.isPressed = activePointers.keys.any { it.startsWith(prefix) }
+                view.invalidate()
+                true
+            }
+        }
+
+    private inner class MeasuredKeys(surfaces: Map<String, ControllerArtwork.Surface>) : ViewGroup(context) {
+        private val keys = surfaces.entries.sortedBy { it.value.zIndex }.associate { (id, surface) ->
+            val label = if (id == "key-unmarked") "Function" else id.removePrefix("key-").replace('-', ' ')
+            keyButton(Key(label, sc3000KeyCode(id)), surface) to surface.bounds
+        }
+        private val leftEdge = keys.values.minOf { it.x() }
+        private val topEdge = keys.values.minOf { it.y() }
+        private val span = keys.values.maxOf { it.right() } - leftEdge
+        private val rise = keys.values.maxOf { it.bottom() } - topEdge
+
+        init {
+            keys.keys.forEach { addView(it, ViewGroup.LayoutParams(0, 0)) }
+        }
+
+        private fun scale(width: Int, height: Int) = minOf(width / span, height / rise)
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = View.MeasureSpec.getSize(widthMeasureSpec)
+            val height = View.MeasureSpec.getSize(heightMeasureSpec)
+            val scale = scale(width, height)
+            keys.forEach { (view, box) ->
+                view.measure(
+                    View.MeasureSpec.makeMeasureSpec((box.width() * scale).roundToInt(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec((box.height() * scale).roundToInt(), View.MeasureSpec.EXACTLY),
+                )
+            }
+            setMeasuredDimension(width, height)
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val scale = scale(width, height)
+            val x = (width - span * scale) / 2
+            val y = (height - rise * scale) / 2
+            keys.forEach { (view, box) ->
+                val l = (x + (box.x() - leftEdge) * scale).roundToInt()
+                val t = (y + (box.y() - topEdge) * scale).roundToInt()
+                view.layout(l, t, l + view.measuredWidth, t + view.measuredHeight)
+            }
+        }
+    }
+
     fun releaseAll() {
         activePointers.keys.toList().forEach(::release)
+        fun clearPressed(view: View) {
+            view.isPressed = false
+            view.invalidate()
+            if (view is ViewGroup) for (i in 0 until view.childCount) clearPressed(view.getChildAt(i))
+        }
+        clearPressed(this)
     }
 
     private fun press(owner: String, keyCode: Int) {

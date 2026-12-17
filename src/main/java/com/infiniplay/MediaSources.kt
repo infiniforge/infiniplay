@@ -4,16 +4,27 @@ import android.content.Context
 import com.infinifolder.archive.ArchiveFormats
 import com.infinifolder.archive.BlockDevice
 import com.infinifolder.archive.BlockDeviceInputStream
-import com.infinifolder.archive.ContentUriBlockDevice
 import android.net.Uri
 import android.os.SystemClock
 import com.infiniplay.core.*
 import com.infiniplay.core.Console
 import io.github.gretchycat.infiniselect.*
 import java.io.*
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Owns InfiniSelect access handles for one import/probe. Container storage stays in Folder. */
-internal class MediaSources(private val context: Context, item: SelectionItem, private val allowEstimatedDisc:Boolean=false, private val progress:(String,Long?,Long?)->Unit={_,_,_->}) : Closeable {
+internal class MediaSources(
+    private val context: Context,
+    item: SelectionItem,
+    private val allowEstimatedDisc: Boolean = false,
+    private val listings: FolderStorage.ListingCache? = null,
+    private val progress: (String, Long?, Long?) -> Unit = { _, _, _ -> },
+) : Closeable {
     interface Node : Closeable {
         override fun close() {}
         val name: String
@@ -31,8 +42,8 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
     private var container: Container? = null
     var estimatedDisc=false;private set
     class EstimatedDisc(val tracks:List<String>):IOException("Numbered ISO/MP3 set needs layout confirmation")
-    fun entry(system:Console?=null, probe:Boolean=false): Node {
-        val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry(probe) else root
+    fun entry(system:Console?=null, probe:Boolean=false, optionalAudio:Boolean=probe): Node {
+        val selected=if(isArchive(root.name)) (container ?: Container().also {container=it}).entry(probe,optionalAudio) else root
         val loose=NumberedDisc.firstIso(selected.name) && (system in CdLoading.systems || allowEstimatedDisc)
         val required=system!=null && MediaSystem.needsDiscManifest(system,selected.name)
         if(!required && !loose)return selected
@@ -41,22 +52,16 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         for(extension in listOf("cue","CUE","toc","TOC","ccd","CCD")) {
             var descriptor:Node?=null
             try {
-                descriptor=selected.relative("$stem.$extension")
-                require(descriptor.size==null || descriptor.size!!<=1024*1024) {"Disc descriptor exceeds 1 MiB"}
-                val text=descriptor.open().use {input ->
-                    val out=ByteArrayOutputStream();val buffer=ByteArray(8192)
-                    while(out.size()<=1024*1024) {
-                        val n=input.read(buffer,0,minOf(buffer.size,1024*1024+1-out.size()))
-                        if(n<0)break
-                        if(n==0)throw IOException("Disc descriptor read made no progress")
-                        out.write(buffer,0,n)
-                    }
-                    require(out.size()<=1024*1024) {"Disc descriptor exceeds 1 MiB"}
-                    out.toString("UTF-8")
+                val companion = selected.relative("$stem.$extension")
+                descriptor = companion
+                val bytes = readDescriptor(companion)
+                MediaManifest.references(companion.name, String(bytes, Charsets.UTF_8))
+                PlayDiagnostics.event("disc.companion","selected=" + selected.name + " descriptor=" + companion.name)
+                return object : Node by companion {
+                    override val size = bytes.size.toLong()
+                    override fun device(): BlockDevice? = null
+                    override fun open(): InputStream = ByteArrayInputStream(bytes)
                 }
-                MediaManifest.references(descriptor.name,text)
-                PlayDiagnostics.event("disc.companion","selected=" + selected.name + " descriptor=" + descriptor.name)
-                return descriptor
             } catch(error:FileNotFoundException) {missing=error}
               finally {descriptor?.close()}
         }
@@ -92,7 +97,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         var listing:FolderStorage.Listing
         do {
             if(Thread.currentThread().isInterrupted)throw InterruptedIOException("Import cancelled")
-            listing=FolderStorage.list(context,Uri.parse(parent))
+            listing=listDirectory(Uri.parse(parent))
             if(listing.loading) {
                 require(SystemClock.elapsedRealtime()<deadline) {listing.notice ?: "Disc directory listing timed out"}
                 Thread.sleep(100)
@@ -106,8 +111,12 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
             MediaManifest.path(it.name)
         }
     }
+    private fun listDirectory(directory: Uri): FolderStorage.Listing =
+        listings?.list(directory) ?: FolderStorage.list(context, directory)
+
     private fun borrow(dev: BlockDevice) = object: BlockDevice by dev { override fun close() {} }
-    private inner class Direct(private val source: ResolvedSource, private val path: String? = null, private val siblings: ((String) -> Node)? = null): Node {
+    private inner class Direct(private val source: ResolvedSource, private val path: String? = null,
+        private val ownedHandles: MutableList<Closeable> = handles, private val siblings: ((String) -> Node)? = null): Node {
         override val name = path ?: MediaManifest.path((source.displayName ?: "game.rom").substringAfterLast('/').substringAfterLast('\\'))
         override val reference get() = source.authoritativeUri.toString()
         override val size get() = source.sizeBytes
@@ -116,16 +125,27 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         override fun device(): BlockDevice? {
             if(!attempted) {
                 attempted=true
-                val descriptor=try { StorageAccess.openDescriptor(context,source.contentUri,false) }
-                    catch(error:Exception) {throw IOException("Cannot open selected source $name through InfiniSelect",error)}
-                if(descriptor!=null) {
-                    try {
-                        if(StorageAccess.seekable(descriptor)==StorageAccess.Support.SUPPORTED) {
-                            val dev=ContentUriBlockDevice(descriptor,true)
-                            PlayDiagnostics.event("source.positional","file=$name bytes=${dev.size}")
-                            if(dev.size>0) {opened=dev;handles.add(dev)} else dev.close()
-                        } else {PlayDiagnostics.event("source.sequential","file=$name");descriptor.close()}
-                    } catch(error:Exception) {PlayDiagnostics.event("source.descriptor.failed","file=$name ${error.message}");descriptor.close()}
+                val reader = StorageAccess.openRandomAccessOrNull(context, source.contentUri)
+                if (reader == null) {
+                    PlayDiagnostics.event("source.sequential", "file=$name")
+                } else {
+                    val length = try { reader.size ?: source.sizeBytes }
+                        catch (error: Throwable) { reader.close(); throw error }
+                    if (length == null || length <= 0) reader.close()
+                    else {
+                        val device = object : BlockDevice {
+                            override val size: Long = checkNotNull(length)
+                            override val isReadOnly = true
+                            override fun readAt(offset: Long, buffer: ByteArray, dstOffset: Int, length: Int): Int =
+                                reader.readAt(offset, buffer, dstOffset, length).coerceAtLeast(0)
+                            override fun writeAt(offset: Long, buffer: ByteArray, srcOffset: Int, length: Int) =
+                                throw IOException("Selected source is read-only")
+                            override fun close() = reader.close()
+                        }
+                        PlayDiagnostics.event("source.positional", "file=$name bytes=${device.size}")
+                        opened = device
+                        ownedHandles.add(device)
+                    }
                 }
             }
             return opened?.let(::borrow)
@@ -139,9 +159,15 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
         override fun close() {
             val dev=opened ?: return
             opened=null;attempted=false
-            handles.remove(dev)
+            ownedHandles.remove(dev)
             try {dev.close()} finally {PlayDiagnostics.event("source.closed","file=$name retained=${handles.size}")}
         }
+        fun readCloneDescriptor(): ByteArray = readCloneMetadata(name) {
+            // The read worker owns the handle. Cancelling an import never waits on close of a
+            // descriptor whose provider is still blocked inside pread.
+            Direct(source, path, mutableListOf()).use(::readDescriptorPayload)
+        }
+
         override fun relative(reference: String): Node {
             siblings?.let { return it(reference) }
             progress("Resolving companion $reference…",null,null)
@@ -170,7 +196,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
                 progress("Reading archive directory ${prefix.ifEmpty { "/" }}…",null,null)
                 do {
                     if(Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
-                    listing = FolderStorage.list(context, uri)
+                    listing = listDirectory(uri)
                     if(listing.loading) {
                         require(SystemClock.elapsedRealtime() < deadline) { listing.notice ?: "Container listing timed out" }
                         Thread.sleep(100)
@@ -201,7 +227,7 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
             val prefix=path.substringBeforeLast('/',"").let {if(it.isEmpty())"" else "$it/"}
             return entries.keys.filter {it.startsWith(prefix) && '/' !in it.removePrefix(prefix)}
         }
-        fun entry(probe:Boolean=false): Node {
+        fun entry(probe:Boolean,optionalAudio:Boolean): Node {
             val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
             if(probe && descriptors.size==1 && entries.keys.all { path ->
@@ -211,29 +237,14 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
             var descriptorBytes = 0L
             val texts = descriptors.associateWith { path ->
                 progress("Reading archive descriptor $path…",null,null)
-                val bytes = member(path).use { node ->
-                    require(node.size == null || node.size!! <= 1024*1024) { "Manifest is too large" }
-                    node.open().use { input ->
-                        val out = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while(out.size() <= 1024*1024) {
-                            if(Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
-                            val n = input.read(buffer, 0, minOf(buffer.size, 1024*1024 + 1 - out.size()))
-                            if(n < 0) break
-                            if(n == 0) throw IOException("Source read made no progress")
-                            out.write(buffer, 0, n)
-                        }
-                        out.toByteArray()
-                    }
-                }
-                require(bytes.size <= 1024*1024) { "Manifest is too large" }
+                val bytes = descriptorCache[path] ?: member(path).use(::readDescriptor)
                 descriptorBytes += bytes.size
                 require(descriptorBytes <= 8*1024*1024) { "Container descriptors exceed 8 MiB" }
                 descriptorCache[path]=bytes
                 String(bytes, Charsets.UTF_8)
             }
             PlayDiagnostics.event("container.inventory",entries.keys.take(64).joinToString(" | ").take(4096))
-            val selected = ArchiveMedia.first(entries.keys, texts)
+            val selected = ArchiveMedia.first(entries.keys, texts, optionalAudio)
             PlayDiagnostics.event("container.selected", "selected=$selected members=${entries.size}")
             return member(selected)
         }
@@ -264,6 +275,49 @@ internal class MediaSources(private val context: Context, item: SelectionItem, p
     companion object {
         const val ESTIMATED_SUFFIX=".play-iso-mp3.cue"
         fun isArchive(name: String)=ArchiveFormats.isArchive(name) && !ArchiveFormats.isDiscImage(name) && !ArchiveFormats.isPlaylist(name)
+        private val cloneReaders = ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, SynchronousQueue()) { task ->
+            Thread(task, "CloneCD metadata read").apply { isDaemon = true }
+        }
+
+        fun <T> readCloneMetadata(name: String, read: () -> T): T {
+            val future = try { cloneReaders.submit(Callable {
+                PlayDiagnostics.event("clonecd.read.begin", "file=$name")
+                read().also { PlayDiagnostics.event("clonecd.read.done", "file=$name") }
+            }) } catch (error: RejectedExecutionException) {
+                throw IOException("Storage is still responding to earlier CloneCD reads. Try opening the disc again when those reads finish.", error)
+            }
+            try { return future.get() }
+            catch (error: InterruptedException) {
+                future.cancel(true)
+                Thread.currentThread().interrupt()
+                throw InterruptedIOException("CloneCD metadata read canceled").apply { initCause(error) }
+            } catch (error: ExecutionException) {
+                throw (error.cause ?: error)
+            }
+        }
+
+        fun readDescriptor(source: Node): ByteArray =
+            if (source is Direct && source.name.endsWith(".ccd", true)) source.readCloneDescriptor()
+            else readDescriptorPayload(source)
+
+        private fun readDescriptorPayload(source: Node): ByteArray {
+            val limit = 1024 * 1024
+            require((source.size ?: 0) <= limit) { "Disc descriptor exceeds 1 MiB" }
+            return source.open().use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (out.size() <= limit) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedIOException("Import cancelled")
+                    val count = input.read(buffer, 0, minOf(buffer.size, limit + 1 - out.size()))
+                    if (count < 0) break
+                    if (count == 0) throw IOException("Source read made no progress")
+                    out.write(buffer, 0, count)
+                }
+                require(out.size() in 1..limit) { "Disc descriptor must contain 1 byte to 1 MiB" }
+                out.toByteArray()
+            }
+        }
+
         fun copyBounded(source: Node,target: File,limit: Long, progress:(Long,Long?)->Unit={_,_->}): Long {
             require(source.size==null || source.size!!<=limit) {"File exceeds the import limit"}
             target.parentFile!!.mkdirs()

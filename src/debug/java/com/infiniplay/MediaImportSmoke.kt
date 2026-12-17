@@ -23,6 +23,9 @@ object MediaImportSmoke {
     override fun getApplicationContext():Context=this
     override fun getFilesDir()=File(work,"files").apply {mkdirs()}
     override fun getCacheDir()=File(work,"cache").apply {mkdirs()}
+    override fun getApplicationInfo()=android.content.pm.ApplicationInfo(super.getApplicationInfo()).apply {
+     nativeLibraryDir=File(args[2]).parentFile!!.absolutePath
+    }
    }
    val context=FolderRelaySmoke(privateContext,work)
    PlayDiagnostics.nativeCapture(context)
@@ -66,10 +69,9 @@ object MediaImportSmoke {
    val largeGame=importer.game(gatewayItem(largeCue),Console.THREEDO)
    val largePrivate=File(context.filesDir,"games/${largeGame.id}/large-disc.iso")
    check(largePrivate.length()==largeData.length() && android.system.Os.stat(largePrivate.absolutePath).st_blocks*512<65536) {"Disc was downloaded before launch"}
-   RemoteMedia.open(context,largePrivate)!!.use {descriptor ->
-    val tail=ByteArray(32);check(android.system.Os.pread(descriptor.fileDescriptor,tail,0,32,largeData.length()-32)==32)
-    check(tail.contentEquals(ByteArray(32){(it*13).toByte()}))
-   }
+   val tail=ByteArray(32)
+   RemoteMedia.readFully(context, largePrivate, largeData.length()-32, tail)
+   check(tail.contentEquals(ByteArray(32){(it*13).toByte()}))
    check(android.system.Os.stat(largePrivate.absolutePath).st_blocks*512<65536) {"Random read materialized a private disc"}
    io.github.gretchycat.infiniselect.StorageAccess.openReadWindow(context,context.selectedContent(largeData),largeData.length()-32,16).use {window ->
     check(window.statSize==16L)
@@ -109,15 +111,27 @@ object MediaImportSmoke {
     val link=offlineCopier.publish(favorite,Console.THREEDO,null)
     check(link.targetUri.contains("/infini/play/media/favorites/"))
     PlayCollections(context).favorite(link,Console.THREEDO,true)
+    val shortcutFile = File(work, "offline-disc.iflink").apply { writeText(link.encode()) }
+    val fromLink = io.github.gretchycat.infiniselect.FileShortcut.read(context, context.selectedContent(shortcutFile))
+    check(fromLink.targetUri == link.targetUri)
+    val store = PlayStore(context)
+    val original = importer.game(gatewayItem(cue), Console.THREEDO).also(store::addGame)
+    store.offlineFavorite(original.source, PlayStore.OfflineFavorite(link.targetUri, link.displayName, link.mimeType, Console.THREEDO))
     context.deniedPrefix=loose
     try {
-     val source=io.github.gretchycat.infiniselect.InfiniSelect.requireSource(context,link.targetUri)
+     val source=io.github.gretchycat.infiniselect.InfiniSelect.requireSource(context,fromLink.targetUri)
      val local=SelectionItem(source.contentUri,source.displayName ?: link.displayName,sourceReference=source.authoritativeUri.toString())
-     val reopened=importer.game(local,Console.THREEDO)
+     val reopened = importer.refresh(local, original, store)
+     check(reopened.id == original.id && reopened.file != original.file)
      check(File(context.filesDir,"games/${reopened.file}").isFile)
+     val opens = context.opens
+     val switchedBack = importer.refresh(gatewayItem(cue), reopened, store)
+     check(switchedBack.file == original.file)
+     check(importer.refresh(local, switchedBack, store).file == reopened.file)
+     check(context.opens == opens) { "Switching between already prepared sources read media again" }
     }finally {context.deniedPrefix=null}
    }
-   evidence.appendText("PASS scoped offline publication and Favorite reimport while the original source is unavailable\n")
+   evidence.appendText("PASS positional .iflink read, offline Favorite opens without the original, and switching sources reuses both plans and the game ID\n")
    FavoriteMedia(context) {_,_,_->}.prepare(gatewayItem(toc),Console.THREEDO).use {favorite ->
     check(favorite.files.toSet()==setOf(toc.name,track.name))
    }
@@ -127,6 +141,39 @@ object MediaImportSmoke {
    context.deniedName=null
    check(looseOriginals.all {(file,bytes) -> file.readBytes().contentEquals(bytes)}) {"External disc source was modified"}
    evidence.appendText("PASS loose CUE/TOC and literal companion filenames through InfiniSelect; denied companion fails visibly\n")
+   val degraded=File(work,"degraded.zip").apply {
+    java.util.zip.ZipOutputStream(outputStream()).use {zip ->
+     val descriptor="FILE \"game.bin\" BINARY\n TRACK 01 MODE1/2352\n INDEX 01 00:00:00\n"+
+         "FILE \"missing.mp3\" MP3\n TRACK 02 AUDIO\n INDEX 01 00:01:00\n"+
+         "FILE \"corrupt.wav\" WAVE\n TRACK 03 AUDIO\n INDEX 01 00:00:00\n"
+     val data=ByteArray(2352*32) { it.toByte() }
+     for((name,bytes) in listOf("game.cue" to descriptor.toByteArray(),"game.bin" to data,"corrupt.wav" to ByteArray(128){42})) {
+      zip.putNextEntry(java.util.zip.ZipEntry(name));zip.write(bytes);zip.closeEntry()
+     }
+    }
+   }
+   val degradedGame=importer.game(item(degraded),Console.SEGACD)
+   CdAudioSession.prepare(context,File(context.filesDir,"games/"+degradedGame.file),rawPcm=true).use {session ->
+    session.registerNativeFiles()
+    val refs=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText())
+    check(refs.size==3 && session.entry.readText().contains("INDEX 01 00:01:00"))
+    val files=refs.map {File(session.entry.parentFile,it)}
+    check(probeData(files[0].absolutePath)!!.contentEquals(ByteArray(32){it.toByte()}))
+    check(files[1].length()==76L*2352)
+    check(files.drop(1).all {probeData(it.absolutePath)!!.all {byte->byte==0.toByte()}})
+   }
+   evidence.appendText("PASS missing and corrupt archived audio become silent sectors; data and CUE indices remain readable\n")
+   val silentToc=File(loose,"missing-audio.toc").apply {
+    writeText("CD_ROM\nTRACK MODE1_RAW\nDATAFILE \""+track.name+"\"\nTRACK AUDIO\nFILE \"missing.raw\" 0 00:01:00\n")
+   }
+   val tocGame=importer.game(gatewayItem(silentToc),Console.THREEDO)
+   CdAudioSession.prepare(context,File(context.filesDir,"games/"+tocGame.file),rawPcm=true).use {session ->
+    session.registerNativeFiles()
+    val refs=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText())
+    check(refs.size==2)
+    check(probeData(File(session.entry.parentFile,refs.last()).absolutePath)!!.all {it==0.toByte()})
+   }
+   evidence.appendText("PASS TOC audio keeps its declared window when the source is missing\n")
    val mixed=File(work,"mixed").apply {mkdirs()}
    val mixedBytes=ByteArray((32+75)*2352)
    for(sector in 0 until 32) {
@@ -142,7 +189,8 @@ object MediaImportSmoke {
    favoriteCopier.prepare(gatewayItem(mixedCue),Console.THREEDO).use {favorite ->
     check(favorite.convertible)
     check(RemoteMedia.reference(File(favorite.root,"mixed.bin"))!=null)
-    java.io.RandomAccessFile(mixedBin,"rw").use {it.seek(15);it.write(2)}
+    File(favorite.root,favorite.entry).appendText("UNSUPPORTED\n")
+    favorite.optimizationEntry=null
     var notified=false
     favoriteCopier.export(favorite,com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC,unavailable={notified=true}).use {fallback ->
      check(notified && fallback.entry=="mixed.cue" && fallback.files.size==2) {"Conversion failure did not retain the complete original set"}
@@ -166,7 +214,7 @@ object MediaImportSmoke {
      try {
       favoriteCopier.export(favorite,format,liveDirectory=liveRoot,onDataReady={cue,audio ->
        check(audio.size==1 && audio.single().number()==2)
-       check(File(liveRoot,"track01.iso").isFile && !File(liveRoot,audio.single().path()).exists())
+       check(File(liveRoot,"track01.bin").isFile && !File(liveRoot,audio.single().path()).exists())
        CdLoading.saveExternal(liveRoot,audio.map {CdLoading.Track(it.path(),it.number(),1,it.frames(),false,false)})
        val session=CdAudioSession.prepare(context,cue,rawPcm=true,cdSystem=true);playing=session;session.registerNativeFiles()
        val refs=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText())
@@ -176,8 +224,26 @@ object MediaImportSmoke {
        check(android.os.SystemClock.elapsedRealtime()-before<500) {"Pending audio blocked gameplay"}
       }).use {export ->
        check(export.mime=="application/zip")
+       java.util.zip.ZipFile(export.files.single().second).use { zip ->
+        for(entry in zip.entries())check(entry.method==java.util.zip.ZipEntry.STORED)
+        check(zip.getInputStream(zip.getEntry("track01.bin")).use { it.readBytes() }
+         .contentEquals(mixedBytes.copyOfRange(0,32*2352)))
+       }
        val imported=importer.game(item(export.files.single().second),Console.THREEDO)
-       check(File(context.filesDir,"games/${imported.file}").isFile)
+       val convertedEntry=File(context.filesDir,"games/${imported.file}")
+       check(convertedEntry.isFile)
+       CdAudioSession.prepare(context,convertedEntry,rawPcm=true,cdSystem=true).use { converted ->
+        converted.registerNativeFiles()
+        val dataPath=File(converted.entry.parentFile,"data1.bin").absolutePath
+        check(probeVfs(dataPath,converted.entry.absolutePath,args[2],true)==null) {
+         "Converted raw data failed native Sega CD/PCE CD/Saturn VFS checks"
+        }
+        val expected=mixedBytes.copyOfRange(2352*17,2352*17+32)
+        val sector=ByteArray(32)
+        check(converted.readPrivate(dataPath,2352L*17,sector,sector.size)==sector.size)
+        check(sector.contentEquals(expected))
+       }
+       playing!!.registerNativeFiles()
        val deadline=android.os.SystemClock.elapsedRealtime()+10000
        var pcm=probeData(audioPath)!!
        while(pcm.all {it==0.toByte()} && android.os.SystemClock.elapsedRealtime()<deadline) {Thread.sleep(20);pcm=probeData(audioPath)!!}
@@ -189,8 +255,39 @@ object MediaImportSmoke {
      } finally {playing?.close();liveRoot.parentFile!!.deleteRecursively()}
     }
     check(favoriteSteps.any {it=="Reading track 2 of 2"} && favoriteSteps.any {it=="Encoding track 2 of 2"})
-    evidence.appendText("PASS $extension ISO/audio/CUE ZIP export, early silent VFS playback, ready audio activation and source preservation\n")
+    evidence.appendText("PASS $extension raw-sector/audio/CUE STORE ZIP export, early silent VFS playback, ready audio activation and source preservation\n")
    }
+   val duplicateA=File(File(work,"duplicate-sources").apply {mkdirs()},"duplicate-a.nes").apply {writeBytes(File(work,"fixture.nes").readBytes())}
+   val duplicateB=File(work,"duplicate-sources/duplicate-b.nes").apply {writeBytes(duplicateA.readBytes())}
+   val offlineStore=PlayStore(context)
+   var shared:PlayStore.OfflineFavorite?=null
+   val beforeDuplicate=context.publications
+   for ((index,source) in listOf(duplicateA,duplicateB).withIndex()) {
+    val copier=FavoriteMedia(context) {_,_,_->}
+    copier.prepare(gatewayItem(source),Console.NES).use { prepared ->
+     val target=copier.publish(prepared,Console.NES,null)
+     val record=checkNotNull(copier.published)
+     offlineStore.offlineFavorite(prepared.source,record)
+     if(index==0)shared=record else check(record.source==shared!!.source)
+     check(target.targetUri==record.source)
+    }
+   }
+   check(context.publications==beforeDuplicate+1) { "Identical ROMs published duplicate local copies" }
+   check(offlineStore.matchingOfflineFavorite(checkNotNull(shared).contentHash)!=null)
+   context.deniedPrefix=duplicateA.parentFile
+   try {
+    val local=io.github.gretchycat.infiniselect.InfiniSelect.requireSource(context,checkNotNull(shared).source)
+    check(io.github.gretchycat.infiniselect.StorageAccess.openRead(context,local.contentUri).use {it.readBytes()}
+      .contentEquals(duplicateA.readBytes()))
+   } finally {context.deniedPrefix=null}
+   // A second system's favorite keeps the shared persistent payload alive.
+   val third=File(work,"duplicate-sources/duplicate-c.sms").apply {writeBytes(duplicateA.readBytes())}
+   offlineStore.offlineFavorite(Uri.fromFile(third).toString(),checkNotNull(shared).copy(system=Console.MASTERSYSTEM))
+   check(offlineStore.removeOfflineFavorite(Uri.fromFile(duplicateA).toString(),Console.NES)==null)
+   val released=checkNotNull(offlineStore.removeOfflineFavorite(Uri.fromFile(third).toString(),Console.MASTERSYSTEM))
+   favoriteCopier.removePersistent(released)
+   check(!offlineStore.favoriteReferenced(released.source))
+   evidence.appendText("PASS identical ROMs share one persistent copy; offline reads succeed and last-reference removal releases payload\n")
    val backgroundPrepared=favoriteCopier.prepare(gatewayItem(mixedCue),Console.THREEDO)
    val aliasedFiles=File(work,"android-private-files-alias")
    java.nio.file.Files.createSymbolicLink(aliasedFiles.toPath(),context.filesDir.canonicalFile.toPath())
@@ -349,6 +446,26 @@ object MediaImportSmoke {
    check(runCatching {importer.game(item(archives.listFiles()!!.first()),Console.NES)}.isFailure) {"Unsafe provider entry accepted"}
    context.malformed=false
    evidence.appendText("PASS InfiniSelect container listings/opaque entry URIs, loading retry, unsafe-name rejection; no client archive parser\n")
+   val cachedItem = item(File(archives, "stored.zip"))
+   val listingCache = io.github.gretchycat.infiniselect.FolderStorage.ListingCache(context)
+   listingCache.use { cache ->
+    context.nextListingLoading = true
+    check(cache.list(cachedItem.authoritativeUri).loading)
+    val afterIncomplete = context.listings
+    val scoped = MediaImport(context, cache)
+    check(scoped.identify(cachedItem) == Console.NES)
+    val afterProbe = context.listings
+    check(afterProbe > afterIncomplete) { "The incomplete listing was reused" }
+    val game = scoped.game(cachedItem, Console.NES)
+    check(context.listings == afterProbe) { "Import requested archive listings already read during identification" }
+    check(File(context.filesDir, "games/" + game.file).readBytes().contentEquals(rom))
+   }
+   check(runCatching { listingCache.list(cachedItem.authoritativeUri) }.isFailure)
+   val beforeNewLoad = context.listings
+   io.github.gretchycat.infiniselect.FolderStorage.ListingCache(context).use {
+    check(!it.list(cachedItem.authoritativeUri).loading && context.listings > beforeNewLoad)
+   }
+   evidence.appendText("PASS InfiniSelect per-item listings: partial response retries, identification and import share listings, new load fetches fresh data\n")
    val nrg=File(work,"original.nrg")
    val original=nrg.readBytes()
    val nrgGame=importer.game(item(nrg),Console.THREEDO)
@@ -358,8 +475,14 @@ object MediaImportSmoke {
    check(original.contentEquals(nrg.readBytes()))
    evidence.appendText("PASS direct positional NRG; source preserved and complete NRG staging avoided\n")
    val numberedArchive=File(work,"numbered.zip")
-   check(runCatching {importer.game(item(numberedArchive),Console.SEGACD)}.exceptionOrNull() is MediaSources.EstimatedDisc)
-   val numberedGame=importer.game(item(numberedArchive),Console.SEGACD,true)
+   val numberedGame = io.github.gretchycat.infiniselect.FolderStorage.ListingCache(context).use { cache ->
+    val scoped = MediaImport(context, cache)
+    check(runCatching {scoped.game(item(numberedArchive),Console.SEGACD)}.exceptionOrNull() is MediaSources.EstimatedDisc)
+    val afterProposal = context.listings
+    scoped.game(item(numberedArchive), Console.SEGACD, true).also {
+     check(context.listings == afterProposal) { "Estimated-layout confirmation re-listed the selected archive" }
+    }
+   }
    val numberedEntry=File(context.filesDir,"games/${numberedGame.file}")
    check(numberedEntry.readText().contains("TRACK 03 AUDIO") && numberedEntry.readText().contains("PREGAP 00:02:00"))
    check(CdLoading.load(context,numberedEntry)==null) {"New media created a whole-file background download plan"}
@@ -369,15 +492,64 @@ object MediaImportSmoke {
     check(file.isFile && RemoteMedia.reference(file)!=null)
     check(android.system.Os.stat(file.absolutePath).st_blocks*512<65536)
    }
-   CdAudioSession.prepare(context,numberedEntry,allowVorbis=true,rawPcm=false).use {session ->
+   CdAudioSession.prepare(context,numberedEntry,rawPcm=false).use {session ->
     check(session.entry.readText().contains("TRACK 03 AUDIO"))
    }
    evidence.appendText("PASS numbered ISO/MP3: explicit consent, estimated CUE, metadata-only import, direct source ranges and on-demand audio\n")
    val cloneArchive=File(work,"clonecd.7z")
-   val cloneGame=importer.game(item(cloneArchive),Console.SEGACD)
+   val cloneCopier=FavoriteMedia(context) {_,_,_->}
+   cloneCopier.prepare(item(cloneArchive),Console.SEGACD).use { prepared ->
+    check(prepared.convertible) { "CloneCD audio optimization was not offered" }
+    var fallback=false
+    cloneCopier.export(prepared,com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC,
+     unavailable={fallback=true}).use { exported ->
+     check(!fallback && exported.mime=="application/zip")
+     java.util.zip.ZipFile(exported.files.single().second).use { zip ->
+      val cue=zip.getInputStream(zip.getEntry("disc.cue")).bufferedReader().use {it.readText()}
+      check(cue.contains("INDEX 00 00:00:00") && cue.contains("INDEX 01 00:02:00"))
+      check(zip.getEntry("track01.bin").method==java.util.zip.ZipEntry.STORED)
+     }
+    }
+   }
+   evidence.appendText("PASS CloneCD FLAC optimization uses SUB timing and preserves stored pregap in a STORE ZIP\n")
+   val extraDescriptor=File(work,"clonecd-extra").listFiles()!!.single {it.extension=="ccd"}
+   val extraCopier=FavoriteMedia(context) {_,_,_->}
+   extraCopier.prepare(gatewayItem(extraDescriptor),Console.SEGACD).use { prepared ->
+    check(prepared.subchannel!=null && prepared.optimizationUnavailable==null)
+    var notice=""
+    extraCopier.export(prepared,com.infinifolder.audio.encode.CdAudioEncoder.Format.MP3,
+     unavailable={notice=it}).use { exported ->
+     check(exported.entry.endsWith(".chd") && notice.startsWith("Using lossless CHD"))
+     check(exported.files.single().second.length()>124)
+     val imported=importer.game(item(exported.files.single().second),Console.SEGACD)
+     check(File(context.filesDir,"games/${imported.file}").extension=="chd")
+    }
+   }
+   evidence.appendText("PASS extra CloneCD subchannel data automatically selects verified FLAC CHD after MP3 selection\n")
+   val beforeChdCancel=context.cacheDir.listFiles().orEmpty().filter {it.name.startsWith("favorite-")}.map {it.name}.toSet()
+   val chdCancelCopier=FavoriteMedia(context) { step,_,_ ->
+    if(step.startsWith("chdman"))throw java.io.InterruptedIOException("Cancel native CHD fixture")
+   }
+   val canceledChd=runCatching {
+    chdCancelCopier.prepare(gatewayItem(extraDescriptor),Console.SEGACD).use { prepared ->
+     chdCancelCopier.export(prepared,com.infinifolder.audio.encode.CdAudioEncoder.Format.FLAC).use { error("CHD cancellation missed") }
+    }
+   }.exceptionOrNull()
+   check(canceledChd is java.io.InterruptedIOException)
+   check(beforeChdCancel==context.cacheDir.listFiles().orEmpty().filter {it.name.startsWith("favorite-")}.map {it.name}.toSet())
+   evidence.appendText("PASS native CHD cancellation removes all incomplete scratch and output\n")
+
+   val cloneGame = try {
+    context.deniedMemberExtension = ".sub"
+    importer.game(item(cloneArchive), Console.SEGACD)
+   } finally { context.deniedMemberExtension = null }
+   val fullClone = importer.game(item(cloneArchive), Console.THREEDO)
+   check(File(context.filesDir, "games/${fullClone.file}").readText().contains("INDEX 00 00:04:00"))
    val cloneEntry=File(context.filesDir,"games/"+cloneGame.file)
    check(cloneEntry.extension=="cue" && cloneEntry.readText().contains("TRACK 02 AUDIO"))
-   check(cloneEntry.readText().contains("INDEX 00 00:04:00"))
+   check(cloneEntry.readText().contains("INDEX 01 00:06:00"))
+   check(!cloneEntry.readText().contains("INDEX 00 00:04:00"))
+   check(File(context.filesDir, "games/${cloneGame.id}").walkTopDown().none { it.extension.equals("sub", true) })
    val region=com.infiniplay.core.MediaRegion.inspect(Console.SEGACD,File(context.filesDir,"games/${cloneGame.id}"),cloneEntry) {file,offset,bytes -> RemoteMedia.readFully(context,file,offset,bytes)}
    check(region.region()==com.infiniplay.core.MediaRegion.Region.EUROPE)
    check(com.infiniplay.core.MediaRegion.core("segacd_us",region.region())=="segacd_eu")
@@ -390,41 +562,69 @@ object MediaImportSmoke {
    regionalStore.regionOverride(cloneGame.id,null)
    check(PlayStore(context).regionOverride(cloneGame.id)==null && PlayStore(context).mediaRegion(cloneGame.id)==null)
    evidence.appendText("PASS imported media region: European security header, CD Europe profile and per-game choices and explicit-override/Auto persistence\n")
-   CdAudioSession.prepare(context,cloneEntry,allowVorbis=true,rawPcm=true).use {session ->
+   CdAudioSession.prepare(context,cloneEntry,rawPcm=true).use {session ->
     val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
     val image=File(session.entry.parentFile,ref)
     session.registerNativeFiles()
     val failure=probeVfs(image.absolutePath,session.entry.absolutePath,args[2],true)
     check(failure==null) {"CloneCD through runtime VFS failed: $failure"}
    }
-   evidence.appendText("PASS solid CloneCD archive: descriptor-first IMG/SUB import, stored pregap, boot header through actual CD reader/VFS\n")
+   evidence.appendText("PASS solid CloneCD archive: Sega CD launches from CCD and positional IMG with SUB unavailable; full conversion preserves SUB pregaps\n")
+   val blocked = java.util.concurrent.CountDownLatch(1)
+   val release = java.util.concurrent.CountDownLatch(1)
+   val canceled = java.util.concurrent.atomic.AtomicBoolean()
+   val read = Thread {
+    try {
+     MediaSources.readCloneMetadata("blocked.ccd") {
+      blocked.countDown()
+      val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+      while (release.count > 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
+       try { release.await(50, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {}
+      }
+     }
+    } catch (_: java.io.InterruptedIOException) {
+     canceled.set(true)
+    }
+   }
+   read.start()
+   try {
+    check(blocked.await(2, java.util.concurrent.TimeUnit.SECONDS))
+    read.interrupt()
+    read.join(1000)
+    check(!read.isAlive && canceled.get() && release.count == 1L)
+   } finally {
+    release.countDown()
+    read.join(2000)
+   }
+   evidence.appendText("PASS CloneCD import cancellation returns while the provider read is still stalled\n")
    for(cue in File(work,"audio").listFiles()!!.filter {it.extension=="cue"}.sortedBy {it.name}) {
     // Archive-contained cues use the same app loading path while keeping relative reads through InfiniSelect.
     val archive=File(work,"audio-archives/${cue.name}.zip")
     val game=importer.game(item(archive),Console.PSX)
     val imported=File(context.filesDir,"games/${game.file}")
     check(!imported.readText().contains(".cdda/track.wav")) {"Import still performs a full PCM conversion"}
-    for(raw in listOf(false,true))CdAudioSession.prepare(context,imported,allowVorbis=true,rawPcm=raw).use { session ->
+    for (raw in listOf(false, true)) {
+     val opensBefore = context.opens
+     CdAudioSession.prepare(context, imported, rawPcm = raw).use { session ->
+     check(context.opens == opensBefore) { "CD startup opened an optional audio source: ${cue.name}" }
      val runtime=session.entry.readText()
      val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,runtime).single()
      val track=File(session.entry.parentFile,ref)
-     val native=cue.name.startsWith("native-") && CdLoading.load(context,imported)==null
-     val caches=session.entry.parentFile!!.listFiles()!!.filter {it.extension=="cache"}
-     if(native) {
-      check(caches.isEmpty()) {"Native audio allocated a PCM cache"}
-      if(cue.name.contains("ogg"))check(runtime.contains(" OGG"))
+     check(session.entry.parentFile!!.listFiles()!!.none {it.extension=="cache"}) {"Audio decoded before a game read"}
+     session.registerNativeFiles()
+     if(track.name.startsWith("silent")) {
+      check(probeData(track.absolutePath)!!.all {it==0.toByte()})
+      check(cue.name.substringBeforeLast('.') !in setOf("wav","native-wav","flac","long-flac","mp3")) {
+       "A track with known timing was muted: "+cue.name
+      }
      } else {
-      check(caches.all {it.length()<100000}) {"Complete PCM prepared before reads: ${cue.name}"}
-     }
-     if(!native || (raw && cue.name.contains("native-wav"))) {
       check(!track.exists()) {"PCM file was eagerly materialized"}
       if(raw)check(runtime.contains(" BINARY"))
-      session.registerNativeFiles()
       val failure=probeVfs(track.absolutePath,session.entry.absolutePath,args[2],raw)
-      check(failure==null) {"Native VFS probe failed for ${cue.name}, raw=$raw: $failure"}
-      if(!native)check(session.entry.parentFile!!.listFiles()!!.any {it.extension=="cache" && it.length()>=44}) {"No on-demand read reached the Sound cache"}
+      check(failure==null) {"Native VFS probe failed for "+cue.name+", raw="+raw+": "+failure}
      }
-     evidence.appendText("PASS CD audio ${cue.name} raw=$raw\n")
+     evidence.appendText("PASS CD audio ${cue.name} raw=$raw starts without opening its audio source\n")
+     }
     }
    }
    // Cached pre-queue imports use the same nonblocking PCM reader after their aliases are prepared.
@@ -439,30 +639,31 @@ object MediaImportSmoke {
     check(probeVfs(File(session.entry.parentFile,ref).absolutePath,session.entry.absolutePath,args[2],true)==null)
    }
    evidence.appendText("PASS cached encoded audio uses the shared nonblocking reader without reimport\n")
-   for(label in listOf("native-wav","native-ogg")) {
-    val nativeGame=importer.game(item(File(work,"audio-archives/$label.cue.zip")),Console.PSX)
-    val root=File(context.filesDir,"games/${nativeGame.id}")
-    File(root,CdLoading.NAME).delete()
-    val entry=File(context.filesDir,"games/${nativeGame.file}")
-    CdAudioSession.prepare(context,entry,allowVorbis=true).use {session ->
-     session.registerNativeFiles()
-     val ref=com.infiniplay.core.MediaManifest.references(session.entry.name,session.entry.readText()).single()
-     val original=com.infiniplay.core.MediaManifest.references(entry.name,entry.readText()).single()
-     val expected=ByteArray(32);RemoteMedia.readFully(context,File(entry.parentFile,original),0,expected)
-     check(probeData(File(session.entry.parentFile,ref).absolutePath)!!.contentEquals(expected))
-     check(CdTrackReads.session==null && session.entry.parentFile!!.listFiles()!!.none {it.extension=="cache"})
-    }
-   }
-   evidence.appendText("PASS ready native WAVE/Vorbis remain byte-exact without PCM caches and use tracked disc reads\n")
    MediaHandleSmoke.verify(context,work,evidence)
    CdRelocationSmoke.verify(context,evidence)
    PlayDiagnostics.nativeCapture(context)
+   val history=PlayCollections(context)
+   val historyLink=history.link("recents",nrgGame)
+   val historySource=io.github.gretchycat.infiniselect.InfiniSelect.requireSource(context,historyLink.toString())
+   val recent=io.github.gretchycat.infiniselect.FileShortcut.read(context,historySource.contentUri)
+   history.removeRecent(recent,nrgGame.system)
+   check(nrg.exists() && File(context.filesDir,"games/${nrgGame.file}").exists())
+   evidence.appendText("PASS Remove from Recents uses the collection contract and preserves game data\n")
+   val trace = PlayDiagnostics.LaunchTrace("debug-probe", "recents", android.os.SystemClock.elapsedRealtime())
+   val request = SessionStartup.request(context, nrgGame.id, "segacd_us", null, trace)
+   for (compatibility in listOf(false, true)) {
+    val intent = SessionStartup.intent(context, request, compatibility)
+    check(PlayDiagnostics.LaunchTrace.read(intent.extras) == trace)
+   }
+   check(PlayDiagnostics.sourceFingerprint(nrgGame.source) != PlayDiagnostics.sourceFingerprint(numberedGame.source))
+   evidence.appendText("PASS launch diagnostic route and ID carry across the normal and compatibility session intents\n")
    PlayDiagnostics.snapshot("launch",mapOf("directory" to nrgGame.id,"entry" to nrgGame.file,"core" to "segacd_us","system" to "SEGACD"))
    PlayDiagnostics.event("privacy.probe","sftp://privateuser:VERY_PRIVATE_VALUE@example.com/game?access_token=VERY_PRIVATE_VALUE")
    val report=PlayDiagnostics.createReport(context).readText()
    check(report.contains("InfiniPlay debug report"))
    check(report.contains("Firmware segacd_us"))
    check(report.contains("Native core logging started"))
+   check(report.contains("launch=debug-probe route=recents"))
    check(!report.contains("VERY_PRIVATE_VALUE") && !report.contains("privateuser"))
    check(report.length<2000000)
    evidence.appendText("PASS bounded debug report, firmware metadata, persistent native log and credential redaction\n")

@@ -42,9 +42,10 @@ The selected Sega CD region does not change the system-wide preferred core.
 Existing per-game/core saves remain at their current paths; switching regional
 core IDs retains those files but uses that profile's existing save directory.
 
-Validation still checks firmware sizes, not authenticity or all possible BIOS
-revisions. Supply the requested region's BIOS; renaming a different-region BIOS
-does not convert it. No proprietary firmware is shipped or downloaded.
+Sega CD checks the region field of the installed and newly selected BIOS files.
+An unambiguous territory that differs from the requested slot prompts for a
+replacement. Unknown and multi-region headers can still use their selected slot.
+InfiniPlay does not ship or download firmware.
 
 Implementation references: the pinned cores' `genesis/core/loadrom.c`,
 `saturn/disc.c`, `saturn/mednafen/ss/ss.c`, `pcsx/libpcsxcore/misc.c` and
@@ -76,12 +77,21 @@ selects automatic CD hardware plus the required regional timing.
 | Atari 2600, Atari 7800, N64 | The pinned cores already select region from their own cartridge metadata/databases | Keep native detection; these core revisions expose no matching frontend region override. The host option reset still applies. |
 | Atari 5200, Lynx, GB/GBC, GBA, Neo Geo Pocket/Color, WonderSwan/Color, Virtual Boy, PC Engine/CD, PSP, DS, CHIP-8 variants | Existing fixed hardware, native identification or region-free/HLE behavior | No invented PAL variant or additional geographic BIOS requirement. Existing firmware requirements remain. |
 
-European Mega-CD uses PAL hardware; Japanese Mega-CD uses NTSC. Japan PAL is
+For Sega CD, open the pause menu and choose **Video standard**. **Auto (BIOS)**
+uses PAL for a Europe BIOS slot and NTSC for a North America or Japan slot.
+**PAL (50 Hz)** and **NTSC (60 Hz)** override video timing and the master clock
+independently of region and BIOS. The per-game setting applies after reset or
+relaunch. **Reset game** saves battery-backed memory, closes the running
+session and boots the prepared game through its firmware with fresh region
+and timing settings.
+
+European Mega-CD uses PAL hardware. Japanese Mega-CD uses NTSC. Japan PAL is
 an independent region/TV combination exposed by PicoDrive, not the ordinary
 Japanese Mega-CD profile. Geographic region, video timing, language and BIOS
 identity are separate facts; an unknown header is not classified from its name.
 
-The pause menu's **Region** action stores a per-game override for the next launch.
+The pause menu's **Region** action stores a per-game override for the next reset
+or launch.
 **Auto** removes that override and the old manual fallback. An explicit override
 wins over automatic detection; without one, the detected region wins over the
 remembered unknown-media choice. Media requiring a region decision asks before
@@ -92,7 +102,8 @@ header probes operate only on private imported copies.
 
 Debug reports add firmware SHA-1 and CRC32 alongside the previous hashes. The
 Genesis adapter logs its actual machine-region register, PAL/NTSC mode, loaded
-BIOS-region tag and the loaded BIOS CRC32 in source byte order. Comparing that
+BIOS-region tag, loaded BIOS CRC32 in source byte order, master clock, mount
+status and track count. Comparing that
 CRC with the selected private file distinguishes a stale/different loaded BIOS
 from a requested-region mismatch. This is diagnostic metadata, not a BIOS dump
 or proof that an unknown BIOS revision matches its filename.
@@ -112,8 +123,8 @@ Add generated tests for the launch gate and actual native region where possible.
 Regional policy must not introduce a public-storage reader or modify upstream
 checkouts.
 
-There is currently no hash-to-capabilities BIOS catalog. Raw firmware checks size;
-Neo Geo also checks the selected regional ZIP members. Hashes identify the bytes
+Firmware validation checks sizes and the Sega CD territory field. Neo Geo also
+checks the selected regional ZIP members. Hashes identify the bytes
 for diagnostics and do not certify region-free behavior. Firmware identity,
 known supported territories and emulated video timing must remain separate in
 any future catalog. Unknown modified BIOSes must remain unverified rather than

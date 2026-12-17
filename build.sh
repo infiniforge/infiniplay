@@ -23,7 +23,9 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     python3 scripts/test-nrg-import.py
     python3 scripts/test-cd-boot.py
     python3 scripts/test-cd-regions.py
+    python3 scripts/test-chd-subchannels.py
     python3 scripts/test-region-host.py
+    python3 scripts/test-touch-host.py
     python3 scripts/test-sms-fm.py
     python3 scripts/test-lightgun-host.py
     python3 scripts/test-lightgun-cores.py
@@ -31,5 +33,6 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     python3 scripts/test-native-cores.py
     python3 scripts/test-profile-cores.py
 fi
-cp build/outputs/apk/debug/*.apk InfiniPlay-debug.apk
-python3 scripts/verify-apk.py
+PLAY_APK=build/outputs/apk/debug/InfiniPlay-debug.apk
+python3 scripts/verify-apk.py "$PLAY_APK"
+cp "$PLAY_APK" InfiniPlay-debug.apk

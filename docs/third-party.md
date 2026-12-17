@@ -23,6 +23,7 @@ InfiniPlay's application code and LibretroDroid-derived host are GPL-3.0-or-late
 | libretro-common contributors | Pinned source inside respective upstream checkouts | Per-file notices in each `libretro-common` tree |
 | libinfiniselect / libinfinistream, InfiniForge contributors | `libraries/` pins in [dependencies.lock.json](../dependencies.lock.json) | Respective library `LICENSE` files |
 | LLVM libc++ (Termux packaging only) | [LLVM llvm-project/libcxx](https://github.com/llvm/llvm-project/tree/main/libcxx) | Apache-2.0 with LLVM exceptions and retained legacy MIT notices, included in app notices |
+| AndroidSVG 1.4, Paul LeBeau | [BigBadaboom/androidsvg](https://github.com/BigBadaboom/androidsvg) | Apache-2.0, Maven artifact license and packaged application notices |
 | AndroidX, Kotlin and coroutine libraries | Google Maven / Maven Central declarations in Gradle files | Apache-2.0 and respective dependency notices |
 
 [third-party.lock.json](../third-party.lock.json) records exact direct native source commits. Each upstream gitlink pins its nested source. App-owned FCEUmm and PCE CD adapters expose standard disk callbacks without modifying those upstream checkouts. `scripts/prepare-native.py` creates the documented final-pass compositor patch in the ignored build tree. The standard suite SVG icon compositor is checked in; the gamepad base artwork is original and transparent. Infinity artwork follows the existing InfiniForge asset method.
