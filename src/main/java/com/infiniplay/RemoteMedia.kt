@@ -107,11 +107,6 @@ internal object RemoteMedia {
         // The native caller uses these under the read monitor. Neither pause nor close needs it.
         private val windows = LinkedHashMap<Window, ByteArray>(maxWindows, 0.75f, true)
         private val dispatch = Any()
-        @Volatile private var pauseDeadline = Long.MAX_VALUE
-
-        fun limitWaitForPause() { pauseDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(750) }
-        fun resume() { pauseDeadline = Long.MAX_VALUE }
-
         @Synchronized fun read(path: String, ref: Reference, position: Long, data: ByteArray, length: Int, into: Int = 0): Int {
             require(position >= 0 && length >= 0 && into in 0..(data.size - length)) { "Invalid virtual media read" }
             checkOpen()
@@ -153,8 +148,10 @@ internal object RemoteMedia {
                 while (true) {
                     checkOpen()
                     val now = System.nanoTime()
-                    val remaining = minOf(deadline, pauseDeadline) - now
+                    val remaining = deadline - now
                     if (remaining <= 0) {
+                        PlayDiagnostics.event("media.random-access.timeout",
+                            "$label waited_ms=${TimeUnit.NANOSECONDS.toMillis(now - started)} reason=read_deadline")
                         close()
                         throw InterruptedIOException("Timed out reading disc data")
                     }

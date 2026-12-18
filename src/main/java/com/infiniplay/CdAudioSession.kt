@@ -26,14 +26,6 @@ internal class CdAudioSession private constructor(private val context:Context,pr
     private val dataReadFailed = AtomicBoolean()
     @Volatile var onDataReadFailure: ((Exception) -> Unit)? = null
 
-    fun limitReadWaitForPause() {
-        dataReaders.limitWaitForPause()
-    }
-
-    fun resumeReads() {
-        dataReaders.resume()
-    }
-
     fun stopRemoteReads() {
         dataReaders.close()
         rawAudioReaders.close()

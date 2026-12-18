@@ -1450,7 +1450,6 @@ open class SessionActivity : Activity(), LifecycleOwner {
         restarting = restart
         pad.release()
         clear("")
-        cdAudio?.limitReadWaitForPause()
         saveRam { finish() }
     }
 
@@ -1486,7 +1485,6 @@ open class SessionActivity : Activity(), LifecycleOwner {
     override fun onResume() {
         super.onResume()
         active = true
-        cdAudio?.resumeReads()
         touchHandler.removeCallbacks(memoryWatch);touchHandler.post(memoryWatch)
         revealControls();stereoRow?.visibility=View.GONE
         touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
@@ -1500,15 +1498,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
     }
 
-    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
-        super.onTopResumedActivityChanged(isTopResumedActivity)
-        // Report windows and task switches can take focus before Activity.onPause is dispatched.
-        if (!isTopResumedActivity) cdAudio?.limitReadWaitForPause()
-        else if (active && !closing) cdAudio?.resumeReads()
-    }
-
     override fun onPause() {
-        cdAudio?.limitReadWaitForPause()
         touchHandler.removeCallbacks(memoryWatch)
         touchHandler.removeCallbacks(hideControls)
         (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(sensorListener)

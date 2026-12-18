@@ -16,9 +16,10 @@ If the source is missing, Play supplies silent sectors through the last CUE inde
 Reference-backed game data and audio use InfiniSelect positional reads on dedicated workers and retain up
 to 4 MiB of requested data windows for the session. A slow read can pause game
 frames while Play shows disc activity and keeps the pause menu available. A
-timed-out required read shows a disc error with a return to the library. Pausing
-or leaving a session shortens the wait so Android's lifecycle can proceed. A
-sequentially compressed archive may still take time to reach a distant offset.
+timed-out required read shows a disc error with a return to the library. A
+pending positional read continues across pause and focus changes; closing the
+session cancels it. A sequentially compressed archive may still take time to
+reach a distant offset.
 Vault streams the prefix without loading the complete image into memory, keeps a
 bounded temporary disk spool of decoded bytes, and permits a longer read window
 for slow archive decoding. A first distant seek still has to decode its prefix.
