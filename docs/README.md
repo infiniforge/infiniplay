@@ -38,3 +38,5 @@ Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice
 [Browser and offline Favorites](browser.md) documents complete on-device copies, optional FLAC/MP3 disc export and per-source engine selection.
 
 - [SVG touch controls, Normal and Fluid modes](touch-controls.md)
+
+[Responsive controller clusters and directional sector editor](touch-controls.md#angular-d-pads-and-visual-editor) covers recommended defaults, per-game gates and validation artifacts.

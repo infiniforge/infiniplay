@@ -60,14 +60,14 @@ public class TouchControllerTest {
     control.end(id, new Point(70 + dx, 75 + dy));
   }
 
-  @Test public void normalUsesExistingControlsAndSimulationOnlyClaimsDigitalPads() {
-    assertFalse(control.manages(PAD));
+  @Test public void normalAndSimulationShareDirectionalOwnership() {
+    assertTrue(control.manages(PAD));
     assertFalse(control.manages(A));
-    assertFalse(control.manages(STICK));
+    assertTrue(control.manages(STICK));
     control.configure(new Settings(NORMAL, true, 0, 100, LINEAR));
     assertTrue(control.manages(PAD));
     assertFalse(control.manages(A));
-    assertFalse(control.manages(STICK));
+    assertTrue(control.manages(STICK));
     down(1, PAD, 40, 50);
     assertNull(control.floatingOrigin("dpad"));
     assertEquals(new Point(.5f, -.5f), output.direction().displacement());

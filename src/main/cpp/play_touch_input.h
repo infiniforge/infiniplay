@@ -55,15 +55,16 @@ class PlayTouchInput {
     };
 
     // The second digital pad is the Virtual Boy's right D-pad on the existing RetroPad IDs.
-    static constexpr std::array<std::array<int, 4>, 2> axesKeys{{
-        {{21, 22, 19, 20}}, {{105, 107, 104, 106}},
+    static constexpr std::array<std::array<int, 4>, 4> axesKeys{{
+        {{21, 22, 19, 20}}, {{105, 107, 104, 106}}, {{102, 103, 105, 104}}, {{1003, 1004, 1001, 1002}},
     }};
     static constexpr int keyCount = 2512;
     std::array<Button, 64> buttons{};
-    std::array<std::array<Axis, 2>, 2> pads{};
+    std::array<std::array<Axis, 2>, 4> pads{};
     std::bitset<keyCount> frameButtons;
     std::atomic<uint64_t> pressedButtonSlots{0};
     std::atomic<uint64_t> litRateSlots{0};
+    std::atomic<uint64_t> directionBits{0};
     double framesPerSecond = 60;
 
     static bool advancePulse(double& phase, double step) {
@@ -74,15 +75,20 @@ class PlayTouchInput {
     }
 
     const Axis* axisFor(int key, int& sign) const {
+        const Axis* fallback = nullptr;
+        int fallbackSign = 0;
         for (size_t pad = 0; pad < axesKeys.size(); ++pad) {
             for (size_t i = 0; i < axesKeys[pad].size(); ++i) {
                 if (axesKeys[pad][i] == key) {
-                    sign = (i % 2) ? 1 : -1;
-                    return &pads[pad][i / 2];
+                    const auto* axis = &pads[pad][i / 2];
+                    int matchSign = (i % 2) ? 1 : -1;
+                    if (axis->sign()) { sign=matchSign; return axis; }
+                    if (!fallback) {fallback=axis;fallbackSign=matchSign;}
                 }
             }
         }
-        return nullptr;
+        sign=fallbackSign;
+        return fallback;
     }
 
 public:
@@ -94,6 +100,7 @@ public:
         buttons = {};
         pads = {};
         frameButtons.reset();
+        directionBits.store(0, std::memory_order_relaxed);
         pressedButtonSlots.store(0, std::memory_order_relaxed);
         litRateSlots.store(0, std::memory_order_relaxed);
     }
@@ -114,7 +121,11 @@ public:
         button.rate = fireRate;
     }
 
-    void setPad(int pad, double x, double y) {
+    void setPad(int pad, double x, double y, bool fourWay = false) {
+        // Defend the final frame scheduler as well as the Java angular gate.
+        if (fourWay && x != 0 && y != 0) {
+            if (std::abs(x) >= std::abs(y)) y = 0; else x = 0;
+        }
         if (pad < 0 || pad >= static_cast<int>(pads.size())) return;
         pads[pad][0].set(std::isfinite(x) ? x : 0);
         pads[pad][1].set(std::isfinite(y) ? y : 0);
@@ -142,8 +153,15 @@ public:
         }
         pressedButtonSlots.store(pressedSlots, std::memory_order_relaxed);
         litRateSlots.store(rateSlots, std::memory_order_relaxed);
-        for (auto& pad : pads)
-            for (auto& axis : pad) axis.advance();
+        uint64_t directions = 0;
+        for (size_t lane=0;lane<pads.size();++lane) {
+            for (auto& axis : pads[lane]) axis.advance();
+            for(size_t axis=0;axis<2;++axis) {
+                int pulse=pads[lane][axis].pulse;
+                if(pulse) directions |= uint64_t{1} << (lane*4+axis*2+(pulse>0));
+            }
+        }
+        directionBits.store(directions, std::memory_order_relaxed);
     }
 
     // The UI samples the pressed state of the last emulated frame by control slot.
@@ -151,11 +169,16 @@ public:
         return pressedButtonSlots.load(std::memory_order_relaxed);
     }
 
+    uint64_t directionMask() const { return directionBits.load(std::memory_order_relaxed); }
+
     uint64_t fireRateMask() const {
         return litRateSlots.load(std::memory_order_relaxed);
     }
 
-    bool pressed(int key) const { return key > 0 && key < keyCount && frameButtons[key]; }
+    bool pressed(int key) const {
+        if(key>=1001 && key<=1004) {int sign; const auto* axis=axisFor(key,sign);if(axis && axis->pulse==sign)return true;}
+        return key > 0 && key < keyCount && frameButtons[key];
+    }
 
     int opposite(int key) const {
         for (const auto& lane : axesKeys)

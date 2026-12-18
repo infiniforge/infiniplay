@@ -36,6 +36,7 @@ public final class TouchController {
     void button(int slot, int key, ButtonState state, boolean cancelTap);
     void direction(int pointer, PadLayout.Control control, Point displacement);
     void reset();
+    default boolean rawDirections() { return false; }
   }
 
   private enum Swipe { UP, DOWN, LEFT, RIGHT }
@@ -85,7 +86,7 @@ public final class TouchController {
   }
 
   public boolean manages(PadLayout.Control control) {
-    return settings.mode() == Mode.FLUID ||
+    return isDirectional(control) || settings.mode() == Mode.FLUID ||
         (settings.analogSimulation() && control.kind() == PadLayout.Kind.DPAD);
   }
 
@@ -115,7 +116,9 @@ public final class TouchController {
     float dx = touch.x() - pointer.origin.x();
     float dy = touch.y() - pointer.origin.y();
     if (pointer.directional()) {
-      output.direction(id, pointer.control, new Point(axis(dx / pointer.halfWidth), axis(dy / pointer.halfHeight)));
+      output.direction(id, pointer.control, pointer.control.kind() == PadLayout.Kind.DPAD && output.rawDirections()
+          ? new Point(dx / pointer.halfWidth, dy / pointer.halfHeight)
+          : new Point(axis(dx / pointer.halfWidth), axis(dy / pointer.halfHeight)));
     } else if (!pointer.swiped) {
       Swipe swipe = swipe(dx, dy, pointer.swipeDistance);
       if (swipe != null) {

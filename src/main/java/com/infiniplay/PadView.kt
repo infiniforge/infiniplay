@@ -3,12 +3,115 @@ package com.infiniplay
 import android.content.Context
 import android.graphics.*
 import android.view.*
+import android.widget.LinearLayout
 import com.infiniplay.core.*
 import kotlin.math.*
 
-class PadView(context: Context) : View(context) {
+class PadView(context: Context) : ViewGroup(context) {
+    init { setWillNotDraw(false); isMotionEventSplittingEnabled = true }
     var system = Console.NES
+        set(value) {if(field!=value) {release();directionConfigs.clear();field=value}}
+    var gameId: String? = null
+    var onDirectionalEditor: (Boolean) -> Unit = {}
     var controls: List<PadLayout.Control> = emptyList()
+        set(value) { field=value; directionalCache=null; rebuildDirectionBars(); requestLayout(); invalidate() }
+    private var directionalCache: List<PadLayout.Control>? = null
+    private val directionConfigs = mutableMapOf<String, DirectionalGate.Config>()
+    private val gates = mutableMapOf<String, DirectionalGate>()
+    private val directionBars = mutableMapOf<String, LinearLayout>()
+    private var directionBits = 0L
+    private val directionStore by lazy { PlayStore(context) }
+
+    private fun lane(c: PadLayout.Control) = when(c.key()) {2->1;3->2;4->3;else->0}
+
+    private fun compositeGroup(c: PadLayout.Control): String? = when {
+        c.id().matches(Regex("[XY][1-4]"))->c.id().first().toString()
+        c.key() in 1001..1004 -> "C"
+        else -> null
+    }
+    fun directionalControls(): List<PadLayout.Control> {
+        directionalCache?.let {return it}
+        val result=controls.filter {it.kind()==PadLayout.Kind.DPAD}.toMutableList()
+        for(group in listOf("X","Y","C")) {
+            val members=controls.filter {compositeGroup(it)==group}
+            if(members.size==4) {
+                val bounds=RectF(rect(members.first()))
+                members.drop(1).forEach {bounds.union(rect(it))}
+                result.add(PadLayout.Control("group:$group", "$group directions", PadLayout.Kind.DPAD,
+                    if(group=="Y")3 else if(group=="C")4 else 0, 0xff444444.toInt(),
+                    (bounds.centerX()/max(1,width)).toDouble(),(bounds.centerY()/max(1,height)).toDouble(),
+                    (max(bounds.width(),bounds.height())/max(1,min(width,height))).toDouble().coerceIn(.01,1.0)))
+            }
+        }
+        directionalCache=result
+        return result
+    }
+
+    private fun config(c: PadLayout.Control) = directionConfigs.getOrPut(c.id()) { directionStore.direction(system,c.id(),gameId) }
+
+    fun editDirection(c: PadLayout.Control) {
+        val activity=context as? android.app.Activity ?: return
+        release();onDirectionalEditor(true)
+        val override=gameId!=null && directionStore.hasDirectionOverride(system,c.id(),gameId!!)
+        directionalEditor(activity,config(c),gameId!=null,override,{value,perGame ->
+            directionStore.direction(system,c.id(),if(perGame) gameId else null,value)
+            if(!perGame && gameId!=null) directionStore.direction(system,c.id(),gameId,null)
+            directionConfigs[c.id()]=directionStore.direction(system,c.id(),gameId)
+            gates.clear();rebuildDirectionBars();invalidate()
+        },{onDirectionalEditor(false)})
+    }
+
+    private fun rebuildDirectionBars() {
+        directionBars.values.forEach {removeView(it)};directionBars.clear()
+        if(width<=0 || height<=0)return
+        for(c in directionalControls()) {
+            val bar=LinearLayout(context).apply {orientation=LinearLayout.HORIZONTAL}
+            val current=config(c)
+            val standard=DirectionalGate.Config.standard(current.fourWay())
+            val mode=if(!current.widths().contentEquals(standard.widths()) || abs(current.offset()-standard.offset())>.01)0 else if(current.fourWay())4 else 8
+            bar.addView(DirectionIcon(context,mode) {
+                val choices=LinearLayout(context).apply {orientation=LinearLayout.HORIZONTAL}
+                val popup=android.widget.PopupWindow(choices,dp(144),dp(48),true).apply {
+                    setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff17232c.toInt()))
+                    elevation=dp(8).toFloat()
+                }
+                for(choice in listOf(4,8,0)) choices.addView(DirectionIcon(context,choice) {
+                    popup.dismiss()
+                    if(choice==0)editDirection(c) else {
+                        release()
+                        val old=config(c)
+                        val value=DirectionalGate.Config.standard(choice==4).tuning(old.deadZone(),old.hysteresis(),old.symmetry())
+                        val override=gameId?.takeIf {directionStore.hasDirectionOverride(system,c.id(),it)}
+                        directionStore.direction(system,c.id(),override,value)
+                        directionConfigs[c.id()]=value
+                        rebuildDirectionBars();requestLayout();invalidate()
+                    }
+                },LinearLayout.LayoutParams(dp(48),dp(48)))
+                popup.showAsDropDown(bar)
+            }.apply {contentDescription="${c.label()} · ${if(mode==4) "Four-way" else if(mode==8) "Eight-way" else "Custom"} · mode and directional editor"},LinearLayout.LayoutParams(dp(48),dp(48)))
+            directionBars[c.id()]=bar;addView(bar)
+        }
+    }
+    private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+    override fun onMeasure(wSpec:Int,hSpec:Int) {
+        setMeasuredDimension(MeasureSpec.getSize(wSpec),MeasureSpec.getSize(hSpec))
+        directionBars.values.forEach {it.measure(MeasureSpec.makeMeasureSpec(dp(48),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(dp(48),MeasureSpec.EXACTLY))}
+    }
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
+        for(c in directionalControls()) {
+            val bar=directionBars[c.id()]?:continue
+            bar.visibility=if(controlsVisible && !editing)View.VISIBLE else View.GONE
+            val bounds=rect(c)
+            val x=(bounds.right+dp(4)).toInt().coerceIn(0,max(0,width-dp(48)))
+            val y=(bounds.centerY()-dp(24)).toInt().coerceIn(0,max(0,height-dp(48)))
+            bar.layout(x,y,x+dp(48),y+dp(48))
+        }
+    }
+    override fun dispatchDraw(canvas:Canvas) {
+        directionBars.values.forEach {it.visibility=if(controlsVisible && !editing)View.VISIBLE else View.GONE}
+        super.dispatchDraw(canvas)
+    }
+
     var screens: List<ScreenLayout.Screen> = emptyList()
     var controlsVisible = true
     var lightGun = false
@@ -16,12 +119,13 @@ class PadView(context: Context) : View(context) {
     var onLightGun: (Float,Float,Boolean) -> Unit = { _,_,_ -> }
     var preview = true
     var editing = false
+    var editClusters = true
     var selectedId: String? = null
     var pressed: Set<Int> = emptySet()
     var onKeys: (String, Set<Int>) -> Unit = { _, _ -> }
     var onAnalog: (Float, Float) -> Unit = { _, _ -> }
     var onFrameButton: (Int, Int, TouchController.ButtonState, Boolean) -> Unit = { _, _, _, _ -> }
-    var onFramePad: (Int, Float, Float) -> Unit = { _, _, _ -> }
+    var onFramePad: (Int, Float, Float, Boolean) -> Unit = { _, _, _, _ -> }
     var onFrameInputReset: () -> Unit = {}
 
     var onStylus: (Float, Float) -> Unit = { _, _ -> }
@@ -30,31 +134,36 @@ class PadView(context: Context) : View(context) {
     var onGeometry: () -> Unit = {}
     private val artwork = ControllerArtwork(context.assets)
 
-    fun defaults(portrait: Boolean): List<PadLayout.Control> =
-        ControllerPlacement.fit(
-            PadLayout.defaults(system, portrait),
-            artwork.surfaces(system).mapValues { it.value.bounds },
-            width.toDouble(), height.toDouble(), portrait, system.dual(),
-        )
+    fun defaults(portrait: Boolean): List<PadLayout.Control> {
+        val density=resources.displayMetrics.density.toDouble()
+        val bottom=ScreenLayout.fit(system,max(1,width).toDouble(),max(1,height).toDouble(),portrait,directionStore.gap(system)).last().destination().bottom()
+        return ControllerPlacement.fit(PadLayout.defaults(system, portrait),artwork.surfaces(system).mapValues {it.value.bounds},
+            width/density,height/density,portrait,system.dual(),bottom/density)
+    }
 
-    fun screenFooter(portrait: Boolean): Double =
-        if (system.dual() && artwork.surfaces(system).isNotEmpty())
-            ControllerPlacement.footerHeight(width.toDouble(), height.toDouble(), portrait)
-        else 0.0
+    fun screenFooter(portrait: Boolean): Double {
+        if(!portrait)return 0.0
+        val controlsTop=controllerBounds()?.top?.toDouble()?:height.toDouble()
+        val needed=(height-controlsTop+dp(8)).coerceIn(0.0,height*.60)
+        val dual=if(system.dual())ControllerPlacement.footerHeight(width.toDouble(),height.toDouble(),true) else 0.0
+        return max(needed,dual)
+    }
 
     private val touch: TouchController = TouchController(object : TouchController.Output {
         override fun button(slot: Int, key: Int, state: TouchController.ButtonState, cancelTap: Boolean) {
             onFrameButton(slot, key, state, cancelTap)
         }
 
+        override fun rawDirections() = true
         override fun direction(pointer: Int, control: PadLayout.Control, displacement: TouchController.Point) {
-            val x = displacement.x()
-            val y = displacement.y()
-            when {
-                control.kind() == PadLayout.Kind.STICK -> onAnalog(x, y)
-                touchSettings().analogSimulation() -> onFramePad(if (control.key() == 2) 1 else 0, x, y)
-                else -> onKeys("fluid:$pointer", directionKeys(control, x, y, 0f))
-            }
+            if(control.kind()==PadLayout.Kind.STICK) {onAnalog(displacement.x(),displacement.y());return}
+            val settings=touchSettings()
+            val gate=gates.getOrPut(control.id()) { DirectionalGate() }
+            val value=gate.evaluate(config(control),displacement.x().toDouble(),displacement.y().toDouble(),
+                settings.analogSimulation(),settings.sensitivity(),settings.curve())
+            onFramePad(lane(control),value.x(),value.y(),config(control).fourWay())
+            if(value.sector()<0) gates.remove(control.id())
+            invalidate()
         }
 
         override fun reset() {
@@ -74,6 +183,9 @@ class PadView(context: Context) : View(context) {
 
     fun hasPersistentInput() = touch.hasPersistentButtons()
 
+    fun updateDirectionFeedback(bits: Long) {
+        if(directionBits!=bits) {directionBits=bits;if(controlsVisible)invalidate()}
+    }
     private var pressedButtonSlots = 0L
     private var litRateSlots = 0L
 
@@ -122,7 +234,23 @@ class PadView(context: Context) : View(context) {
     fun selected() = controls.firstOrNull { it.id() == selectedId }
 
     fun replace(c: PadLayout.Control) {
-        controls = controls.map { if (it.id() == c.id()) c else it }
+        val old=controls.firstOrNull {it.id()==c.id()}?:return
+        val keypadOnly=controls.size==16 && controls.all {it.kind()==PadLayout.Kind.BUTTON}
+        val group=ControllerPlacement.cluster(old,keypadOnly)
+        val members=controls.filter {it.id()==old.id() || editClusters && ControllerPlacement.cluster(it,keypadOnly)==group}
+        val scale=(c.size()/old.size()).coerceAtMost(members.minOf {1.0/it.size()})
+        val short=min(width,height).toDouble()
+        var dx=c.x()-old.x();var dy=c.y()-old.y()
+        val xs=members.map {old.x()+(it.x()-old.x())*scale}
+        val ys=members.map {old.y()+(it.y()-old.y())*scale}
+        val rx=members.map {it.size()*scale*short/(2*max(1,width))}
+        val ry=members.map {it.size()*scale*short/(2*max(1,height))}
+        val minDx=members.indices.maxOf {rx[it]-xs[it]};val maxDx=members.indices.minOf {1-rx[it]-xs[it]}
+        val minDy=members.indices.maxOf {ry[it]-ys[it]};val maxDy=members.indices.minOf {1-ry[it]-ys[it]}
+        if(minDx<=maxDx)dx=dx.coerceIn(minDx,maxDx)
+        if(minDy<=maxDy)dy=dy.coerceIn(minDy,maxDy)
+        val moved=members.mapIndexed {i,v->v.id() to v.move(xs[i]+dx,ys[i]+dy).withSize(v.size()*scale)}.toMap()
+        controls=controls.map {moved[it.id()]?:it}
         invalidate()
         onChanged()
     }
@@ -130,6 +258,8 @@ class PadView(context: Context) : View(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         release()
+        directionalCache=null
+        rebuildDirectionBars()
         onGeometry()
     }
 
@@ -162,9 +292,17 @@ class PadView(context: Context) : View(context) {
         for (slot in controls.indices.sortedBy { surfaces[controls[it].id()]?.zIndex ?: Int.MAX_VALUE }) {
             val c = controls[slot]
             val r = rect(c)
+            val grouped=compositeGroup(c)?.let {g->directionalControls().firstOrNull {it.id()=="group:$g"}}
+            val groupOrigin=grouped?.let {touch.floatingOrigin(it.id())}
+            if(groupOrigin!=null && grouped!=null) {
+                val base=rect(grouped);r.offset(groupOrigin.x()-base.centerX(),groupOrigin.y()-base.centerY())
+            }
             val origin = touch.floatingOrigin(c.id())
             if (origin != null) r.offset(origin.x() - r.centerX(), origin.y() - r.centerY())
             val button = touch.button(c.id())
+            val bitBase=lane(c)*4
+            val directionMask=directionBits shr bitBase
+
             val isButton = c.kind() == PadLayout.Kind.BUTTON || c.kind() == PadLayout.Kind.PILL
             val active = when (c.kind()) {
                 PadLayout.Kind.DPAD -> {
@@ -192,7 +330,20 @@ class PadView(context: Context) : View(context) {
                     r.centerY() - (paint.ascent() + paint.descent()) / 2, paint)
             }
             canvas.restoreToCount(state)
-            if (isButton && !preview && !editing) {
+            if(c.kind()==PadLayout.Kind.DPAD && !editing) {
+                val dx=(if(directionMask and 2L != 0L)1 else 0)-(if(directionMask and 1L != 0L)1 else 0)
+                val dy=(if(directionMask and 8L != 0L)1 else 0)-(if(directionMask and 4L != 0L)1 else 0)
+                if(dx!=0 || dy!=0) {
+                    paint.color=0xee66ffbb.toInt()
+                    canvas.drawCircle(r.centerX()+dx*r.width()*.30f,r.centerY()+dy*r.height()*.30f,dp(8).toFloat(),paint)
+                }
+            }
+            if(grouped!=null && !editing) {
+                val mask=directionBits shr (lane(grouped)*4)
+                val bit=if(c.key() in 1001..1004) when(c.key()) {1001->2;1002->3;1003->0;else->1} else when(c.id().last()) {'1'->2;'2'->1;'3'->3;else->0}
+                if(mask and (1L shl bit)!=0L) {paint.color=0x9966ffbb.toInt();canvas.drawOval(r,paint)}
+            }
+            if (isButton && grouped==null && !preview && !editing) {
                 val slotBit = if (slot < Long.SIZE_BITS) 1L shl slot else 0L
                 val scheduled = (pressedButtonSlots and slotBit) != 0L
                 val rateLit = (litRateSlots and slotBit) != 0L
@@ -225,20 +376,15 @@ class PadView(context: Context) : View(context) {
         }
     }
 
-    private fun directionKeys(control: PadLayout.Control, x: Float, y: Float, deadZone: Float) =
-        buildSet {
-            val secondary = control.key() == 2
-            if (x < -deadZone) add(if (secondary) 105 else 21)
-            if (x > deadZone) add(if (secondary) 107 else 22)
-            if (y < -deadZone) add(if (secondary) 104 else 19)
-            if (y > deadZone) add(if (secondary) 106 else 20)
-        }
-
-    fun isControlAt(x: Float, y: Float) = hit(x,y) != null
+    fun isControlAt(x: Float, y: Float) = hit(x,y) != null || directionBars.values.any {
+        it.visibility==View.VISIBLE && x>=it.left && x<=it.right && y>=it.top && y<=it.bottom
+    }
 
     private fun hit(x: Float, y: Float): PadLayout.Control? {
         if (!controlsVisible) return null
         val ordered = controls.asReversed()
+        // Composite directional footprints include the spaces between separate keycaps.
+        if(!editing) directionalControls().firstOrNull {rect(it).contains(x,y)}?.let {return it}
         ordered.firstOrNull { rect(it).contains(x, y) }?.let { return it }
         val fluid = !editing && touchSettings().mode() == TouchController.Mode.FLUID
         if (!editing && (lightGun || system.dual()) &&
@@ -246,13 +392,13 @@ class PadView(context: Context) : View(context) {
         if (lightGun && !editing && !fluid) return null
 
         val density = resources.displayMetrics.density
-        val minimumRadius = 16 * density
+        val minimumRadius = 24 * density
         val fluidRadius = 56 * density
         var closest: PadLayout.Control? = null
         var distance = Float.POSITIVE_INFINITY
         var closestDirection: PadLayout.Control? = null
         var directionDistance = Float.POSITIVE_INFINITY
-        for (control in ordered) {
+        for (control in ordered + directionalControls().filter {it.id().startsWith("group:")}) {
             val bounds = rect(control)
             val dx = abs(x - bounds.centerX())
             val dy = abs(y - bounds.centerY())
@@ -346,7 +492,8 @@ class PadView(context: Context) : View(context) {
                         touch.begin(id, controls.indexOf(c), c,
                             TouchController.Point(event.getX(i), event.getY(i)),
                             TouchController.Point(bounds.centerX(), bounds.centerY()),
-                            bounds.width() / 2, bounds.height() / 2,
+                            if(c.kind()==PadLayout.Kind.DPAD)max(bounds.width(),bounds.height())/2 else bounds.width()/2,
+                            if(c.kind()==PadLayout.Kind.DPAD)max(bounds.width(),bounds.height())/2 else bounds.height()/2,
                             18 * resources.displayMetrics.density)
                     } else fingers[id] = c.id()
                 } else if (
@@ -400,8 +547,7 @@ class PadView(context: Context) : View(context) {
                         onAnalog(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
                         analog = true
                     }
-                    PadLayout.Kind.DPAD ->
-                        onKeys("finger:$id", directionKeys(c, x, y, .25f))
+                    PadLayout.Kind.DPAD -> Unit // Every D-pad is owned by TouchController's angular path.
                     else ->
                         onKeys(
                             "finger:$id",
@@ -425,6 +571,8 @@ class PadView(context: Context) : View(context) {
 
     fun release() {
         touch.clear()
+        gates.clear()
+        updateDirectionFeedback(0)
         releaseLegacyPointers()
         invalidate()
     }

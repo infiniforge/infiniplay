@@ -524,6 +524,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
         pad =
             PadView(this).apply {
                 system = game.system
+                gameId = game.id
+                onDirectionalEditor = {open -> if(open)pauseForMenu() else resumeFromMenu()}
                 preview = false
                 onGeometry = { geometry() }
                 onKeys = { s, k -> keys("touch:$s", 0, k) }
@@ -536,9 +538,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
                             NativeScreens.touchButton(slot, key, state.held(), state.latched(), state.rate(), cancelTap)
                         }
                 }
-                onFramePad = { lane, x, y ->
+                onFramePad = { lane, x, y, fourWay ->
                     if (ready && active && !starting && !menu)
-                        retro.queueEvent { NativeScreens.touchPad(lane, x, y) }
+                        retro.queueEvent { NativeScreens.touchPad(lane, x, y, fourWay) }
                 }
                 onFrameInputReset = {
                     if (ready) retro.queueEvent { NativeScreens.resetTouchInput() }
@@ -759,6 +761,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         updateFrameRate()
                         if (active && ready && !menu) {
                             pad.updateButtonLamps(NativeScreens.buttonPressMask(), NativeScreens.fireRateMask())
+                            pad.updateDirectionFeedback(NativeScreens.directionMask())
                         }
                         if (starting) {
                             starting = false
@@ -843,7 +846,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         // at the space occupied by the switch itself.
         if (controllerFooter == 0.0) return 0.0
         val extra = toggle.measuredHeight + gap
-        return maxOf(controllerFooter, (pad.height - top + gap).toDouble())
+        return maxOf(controllerFooter, (pad.height - top + gap).toDouble()).coerceAtMost(pad.height*.65)
             .coerceAtMost(minOf(controllerFooter + extra, (pad.height - 1).toDouble()))
     }
 
@@ -915,7 +918,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         } else {
             val d =
                 if (game.system in setOf(Console.WONDERSWAN, Console.WONDERSWANCOLOR))
-                    ScreenLayout.availableArea(w.toDouble(), h.toDouble(), portrait())
+                    ScreenLayout.availableArea(w.toDouble(), (h-maxOf(footerHeight,controllerFooter)).toDouble(), portrait())
                 else screens.single().destination()
             retro.queueEvent {
                 NativeScreens.set(null)
@@ -1286,6 +1289,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
         } else -1
         val frameRateIndex = menuItems.size
         menuItems.add("Frame rate counter · ${if (store.showFrameRate()) "On" else "Off"}")
+        val directionIndex = if(pad.directionalControls().isNotEmpty())menuItems.size else -1
+        if(directionIndex>=0)menuItems.add("Directional controls")
         val touchSettingsIndex = menuItems.size
         menuItems.add("Touch controls")
         val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
@@ -1310,6 +1315,13 @@ open class SessionActivity : Activity(), LifecycleOwner {
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->
+                if(n==directionIndex) {
+                    val directions=pad.directionalControls()
+                    AlertDialog.Builder(this).setTitle("Directional controls")
+                        .setItems(directions.map {it.label()}.toTypedArray()) {_,i->pad.editDirection(directions[i])}
+                        .setOnCancelListener {resumeFromMenu()}.show()
+                    return@setItems
+                }
                 if (n == frameRateIndex) {
                     val enabled = !store.showFrameRate()
                     store.showFrameRate(enabled)

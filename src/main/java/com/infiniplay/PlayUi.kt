@@ -105,16 +105,20 @@ object PlayUi {
             .show()
     }
 
+    private fun chooseControl(activity: Activity, pad: PadView) {
+        AlertDialog.Builder(activity).setTitle("Choose control")
+            .setItems(pad.controls.map {it.label()}.toTypedArray()) {_,index->
+                pad.selectedId=pad.controls[index].id()
+                pad.invalidate()
+                controlSettings(activity,pad)
+            }.setNegativeButton("Cancel",null).show()
+    }
+
     fun controlSettings(activity: Activity, pad: PadView) {
         val c =
             pad.selected()
                 ?: run {
-                    Toast.makeText(
-                            activity,
-                            "Tap a control first, then open Size / position",
-                            Toast.LENGTH_SHORT,
-                        )
-                        .show()
+                    chooseControl(activity,pad)
                     return
                 }
         val box =
@@ -122,6 +126,12 @@ object PlayUi {
                 orientation = LinearLayout.VERTICAL
                 setPadding(16, 8, 16, 8)
             }
+        box.addView(android.widget.Switch(activity).apply {
+            text="Move and resize whole cluster"
+            isChecked=pad.editClusters
+            minHeight=(48*resources.displayMetrics.density).toInt()
+            setOnCheckedChangeListener {_,value->pad.editClusters=value}
+        })
         fun slider(title: String, value: Int, max: Int, update: (Int) -> Unit) {
             val label = label(activity, "$title: $value")
             box.addView(label)
@@ -158,6 +168,7 @@ object PlayUi {
         AlertDialog.Builder(activity)
             .setTitle(c.label())
             .setView(box)
+            .setNeutralButton("Choose control") {_,_->chooseControl(activity,pad)}
             .setPositiveButton("Done", null)
             .show()
     }

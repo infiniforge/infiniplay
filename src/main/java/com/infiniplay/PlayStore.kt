@@ -96,6 +96,32 @@ class PlayStore(private val context: Context) {
             .put("curve", settings.curve().name))
     }
 
+    fun hasDirectionOverride(system: Console, control: String, game: String) =
+        read("directional-controls.json").has("game:$game:${system.name}:$control")
+
+    fun direction(system: Console, control: String, game: String? = null): DirectionalGate.Config {
+        val root = read("directional-controls.json")
+        val key = "${system.name}:$control"
+        val value = game?.let { root.optJSONObject("game:$it:$key") } ?: root.optJSONObject(key)
+        return runCatching {
+            val v = value ?: return DirectionalGate.Config.standard(false)
+            val w = v.getJSONArray("widths")
+            DirectionalGate.Config(v.getBoolean("fourWay"), v.getDouble("offset"),
+                DoubleArray(8) { w.getDouble(it) }, v.getDouble("deadZone"),
+                v.getDouble("hysteresis"), v.getBoolean("symmetry"))
+        }.getOrElse { DirectionalGate.Config.standard(false) }
+    }
+
+    fun direction(system: Console, control: String, game: String?, config: DirectionalGate.Config?) {
+        val key = (game?.let { "game:$it:" } ?: "") + "${system.name}:$control"
+        update("directional-controls.json") {
+            if (config == null) it.remove(key) else it.put(key, JSONObject()
+                .put("fourWay", config.fourWay()).put("offset", config.offset())
+                .put("widths", JSONArray(config.widths().toList())).put("deadZone", config.deadZone())
+                .put("hysteresis", config.hysteresis()).put("symmetry", config.symmetry()))
+        }
+    }
+
     fun layouts(
         system: Console, portrait: Boolean, defaults: List<PadLayout.Control>,
     ): List<PadLayout.Control> {

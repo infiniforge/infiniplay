@@ -27,11 +27,16 @@ Java_com_infiniplay_NativeScreens_fireRateMask(JNIEnv*, jclass) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_infiniplay_NativeScreens_touchPad(JNIEnv*, jclass, jint pad, jfloat x, jfloat y) {
-    playTouchInput.setPad(pad, x, y);
+Java_com_infiniplay_NativeScreens_touchPad(JNIEnv*, jclass, jint pad, jfloat x, jfloat y, jboolean fourWay) {
+    playTouchInput.setPad(pad, x, y, fourWay);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_infiniplay_NativeScreens_resetTouchInput(JNIEnv*, jclass) {
     playTouchInput.reset();
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_infiniplay_NativeScreens_directionMask(JNIEnv*, jclass) {
+    return static_cast<jlong>(playTouchInput.directionMask());
 }

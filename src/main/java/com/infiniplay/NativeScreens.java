@@ -15,7 +15,7 @@ public final class NativeScreens {
   public static native void resetMouse();
   /** Touch frame commands execute on the same thread as the Libretro core. */
   public static native void touchButton(int slot, int key, boolean held, boolean latched, int rate, boolean cancelTap);
-  public static native void touchPad(int pad, float x, float y);
+  public static native void touchPad(int pad, float x, float y, boolean fourWay);
   public static native void resetTouchInput();
   /** Snapshot of pressed scheduled touch buttons, safe to read from the UI thread. */
   public static native long buttonPressMask();
@@ -23,6 +23,7 @@ public final class NativeScreens {
   public static native long emulatedFrames();
   /** Snapshot of the fire-rate rings, safe to read from the UI thread. */
   public static native long fireRateMask();
+  public static native long directionMask();
   public static native int detectGun(String corePath);
   public static native void set(float[] rectangles);
   public static native void setN64Deinterlace(boolean enabled);

@@ -103,7 +103,7 @@ internal fun touchControllerDialog(
         box.addView(bar)
         return bar
     }
-    val deadZone = slider("Dead zone", settings.deadZone(), 0, 45)
+    val deadZone = slider("Analog stick dead zone", settings.deadZone(), 0, 45)
     val sensitivity = slider("Sensitivity", settings.sensitivity(), 50, 400)
     box.addView(TextView(activity).apply { text = "Response curve" })
     val curve = Spinner(activity).apply {

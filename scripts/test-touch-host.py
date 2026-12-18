@@ -192,6 +192,25 @@ int main(int argc, char** argv) {
     touch.advance();
     assert(!joy(RETRO_DEVICE_ID_JOYPAD_LEFT));
 
+    // Four-way transitions are atomic at the core, including PWM remnants.
+    touch.reset();
+    for (int frame=0; frame<1200; ++frame) {
+        double x = frame%4<2 ? .6 : -.6;
+        double y = frame%4<2 ? -.8 : .3;
+        touch.setPad(0,x,y,true);
+        touch.advance();
+        int horizontal=joy(RETRO_DEVICE_ID_JOYPAD_LEFT)+joy(RETRO_DEVICE_ID_JOYPAD_RIGHT);
+        int vertical=joy(RETRO_DEVICE_ID_JOYPAD_UP)+joy(RETRO_DEVICE_ID_JOYPAD_DOWN);
+        assert(horizontal+vertical<=1);
+    }
+    // Shared key IDs must resolve to the active WonderSwan Y lane.
+    touch.reset();touch.setPad(2,0,-1);touch.advance();
+    assert(joy(RETRO_DEVICE_ID_JOYPAD_R2)); // Android 105: Y1/up
+    assert(touch.directionMask() == (uint64_t{1} << 10));
+    touch.reset();touch.setPad(3,1,-1);touch.advance();
+    assert(analog(RETRO_DEVICE_INDEX_ANALOG_RIGHT,RETRO_DEVICE_ID_ANALOG_X)==32767);
+    assert(analog(RETRO_DEVICE_INDEX_ANALOG_RIGHT,RETRO_DEVICE_ID_ANALOG_Y)==-32767);
+    touch.reset();
     // Native analog stays proportional and the Virtual Boy's second lane is independent.
     input.onMotionEvent(0, libretrodroid::Input::MOTION_SOURCE_ANALOG_LEFT, .42f, -.61f);
     touch.setPad(0, 1, 0);

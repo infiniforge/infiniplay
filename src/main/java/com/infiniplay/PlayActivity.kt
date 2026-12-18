@@ -733,7 +733,7 @@ class PlayActivity : Activity() {
                 }
             }
         box.addView(
-            PlayUi.label(this, "Drag controls to move. Pinch a selected control to resize.")
+            PlayUi.label(this, "Drag a cluster to move. Pinch to resize; Size / position also has precise controls.")
         )
         val row = LinearLayout(this)
         box.addView(row)
