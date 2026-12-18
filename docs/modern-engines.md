@@ -22,7 +22,7 @@ The Xbox engine's existing `content` protocol delegates disc bytes to the Libret
 
 Play! uses the Framework stdio stream API through an app-owned Bionic cookie bridge to the existing Libretro VFS. Its generated source view selects that stream for image reads, keeps core preferences under `saves/play_ps2` and memory cards/HDD/host files in the per-game save directory, and compares untagged Android addresses in its protection-fault handler. Upstream checkouts are unchanged.
 
-GameCube and PS2 have separate left/right analog sticks. Xbox includes both sticks, both triggers, Back/Start and black/white buttons. The common responsive cluster layout and Fluid Controls apply in both orientations. Right-stick release is independent of the left stick.
+Dreamcast explicitly connects its standard controller on Port A and initializes Ports B–D as disconnected before loading content, allowing Flycast to attach the default VMU. GameCube and PS2 have separate left/right analog sticks. Xbox includes both sticks, both triggers, Back/Start and black/white buttons. The common responsive cluster layout and Fluid Controls apply in both orientations. Right-stick release is independent of the left stick.
 
 ## Vulkan presentation
 

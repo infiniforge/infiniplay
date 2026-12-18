@@ -26,6 +26,12 @@ store(0x8c020000,0x51a7c0de)
 lit(0,0xa5000000);lit(1,0xf800);lit(2,640*480)
 loop=len(words);emit(0x2011);emit(0x7002);emit(0x4210);emit(0x8b00|((loop-(len(words)+2))&255))
 for addr,value in [(0xa05f8044,0x00800005),(0xa05f8050,0),(0xa05f8054,0),(0xa05f805c,319|(479<<10)|(1<<20)),(0xa05f80d0,0),(0xa05f80d8,0x020c0359),(0xa05f80e8,0)]:store(addr,value)
+# Original Maple DMA commands query Port A input, its VMU and disconnected Port B.
+for addr,value in [
+ (0x8c030000,0x00000001),(0x8c030004,0x0c040000),(0x8c030008,0x01002009),(0x8c03000c,0x01000000),
+ (0x8c030010,0x00000000),(0x8c030014,0x0c040100),(0x8c030018,0x00000101),
+ (0x8c03001c,0x80010000),(0x8c030020,0x0c040200),(0x8c030024,0x00006001),
+ (0xa05f6ce8,1),(0xa05f6c04,0x0c030000),(0xa05f6c14,1),(0xa05f6c18,1)]:store(addr,value)
 lit(0,0xa5000000);lit(1,0xf800)
 loop=len(words);emit(0x2011);emit(0xa000|((loop-(len(words)+2))&4095));emit(9)
 if len(words)%2:emit(9)
@@ -51,6 +57,9 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='dc-visual-') as tmp:
   if data:
    px=(C.c_ubyte*4)();gl.glReadPixels(320,240,1,1,0x1908,0x1401,px);colors.append(tuple(px))
  cb=N.VIDEO(video);core.callbacks.append(cb);core.lib.retro_set_video_refresh(cb)
+ # Match the host's pre-content Flycast controller initialization.
+ for port in range(4):core.lib.retro_set_controller_port_device(port,1 if port==0 else 0)
+ core.keys.update({0,12}) # Dreamcast A and left trigger through standard joypad polling.
  loaded=False
  try:
   loaded=core.load(path)
@@ -58,9 +67,16 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='dc-visual-') as tmp:
   for _ in range(60):core.lib.retro_run()
   pointer=core.lib.retro_get_memory_data(2)
   assert pointer and C.c_uint32.from_address(pointer+0x20000).value==0x51a7c0de, 'Original SH4 program did not execute'
+  condition=C.string_at(pointer+0x40000,16)
+  assert condition[0]==8 and struct.unpack_from('<I',condition,4)[0]==0x01000000, 'No Maple controller on Port A: '+condition.hex()
+  assert not (struct.unpack_from('<H',condition,8)[0]&4), 'Dreamcast A input did not reach the controller'
+  assert condition[11]>240, 'Digital left trigger did not reach the controller'
+  vmu=C.string_at(pointer+0x40100,8)
+  assert vmu[0]==5 and struct.unpack_from('<I',vmu,4)[0]&0x02000000, 'VMU was not recognized in Port A slot 1: '+vmu.hex()
+  assert C.c_uint32.from_address(pointer+0x40200).value==0xffffffff, 'Unused Port B should remain disconnected'
   assert counts[1]>=30, 'Flycast returned duplicated frames without rendering'
   red=sum(r>200 and g<20 and b<20 for r,g,b,a in colors)
   assert red>=30, 'Host displayed black instead of the generated red framebuffer: '+str(sorted(set(colors)))
-  print('PASS Dreamcast visual: original SH4 framebuffer program, real core FBO and shared host presenter; '+str(red)+' red frames verified by GLES readback',flush=True)
+  print('PASS Dreamcast visual: original SH4 framebuffer program, Port A controller/A/trigger/VMU and disconnected Port B, real core FBO and shared host presenter; '+str(red)+' red frames verified by GLES readback',flush=True)
  finally:
   core.close(loaded);hw.close();hw.release()

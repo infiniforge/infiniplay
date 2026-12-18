@@ -67,7 +67,7 @@ subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 # Advance exactly once per core frame, including frames batched by fast-forward.
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretrodroid.cpp'
-s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"')
+s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"\n#include "play_diagnostics.h"')
 # Prefer the host's VFS header to the identically named libretro-common header.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(source.parent/'vfs/vfs.h')+'"')
 needle='    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();'
@@ -92,6 +92,18 @@ s=s.replace(needle, needle+'\n    playTouchInput.reset();')
 needle='        video->onNewFrame(data, width, height, pitch);'
 assert s.count(needle)==1
 s=s.replace(needle,'        data = playVulkanFrame(data, width, height, pitch);\n'+needle)
+# Flycast builds its Maple devices while loading content, before the GL surface exists.
+needle='    core->retro_init();'
+assert s.count(needle)==1
+s=s.replace(needle,needle+"""
+    retro_system_info playControllerInfo{};
+    core->retro_get_system_info(&playControllerInfo);
+    if (playControllerInfo.library_name && std::string(playControllerInfo.library_name) == "Flycast") {
+        for (unsigned port = 0; port < 4; ++port)
+            core->retro_set_controller_port_device(port, port == 0 ? RETRO_DEVICE_JOYPAD : RETRO_DEVICE_NONE);
+        playDiagnosticCoreLog(1, "Flycast controllers initialized before content: Port A joypad, Ports B-D disconnected");
+    }
+""")
 write(out/'libretrodroid.cpp',s)
 
 # A rejected Android output stream leaves emulation running with dropped samples.
