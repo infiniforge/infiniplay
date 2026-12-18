@@ -67,6 +67,8 @@ class PlayActivity : Activity() {
     private lateinit var favoriteError:TextView
     private val favoriteObserver:(FavoriteTransfers.State?)->Unit={renderFavoriteTransfer(it)}
     private var page = "recents"
+    private var displayedPage: String? = null
+    private var savingOpenLocation = false
     private lateinit var collections: PlayCollections
     private var incoming: Intent? = null
     private var queuedIncoming: Intent? = null
@@ -183,6 +185,18 @@ class PlayActivity : Activity() {
     }
 
     private fun showPage(next: String) {
+        if (next == "open" && displayedPage == "open") {
+            if (savingOpenLocation) return
+            savingOpenLocation = true
+            browser.rememberLocation("infiniplay.open") { saved ->
+                savingOpenLocation = false
+                if (!isDestroyed) Toast.makeText(this,
+                    if (saved) "Open location and breadcrumb trail saved"
+                    else "Could not save the Open location. Wait for the browser, then retry.",
+                    Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         page = next
         browser.selectArchivesAsFiles = next != "open"
         browser.fileActions = gameFileActions(next == "favorites",next == "recents")
@@ -194,11 +208,14 @@ class PlayActivity : Activity() {
             }
         }) { directory ->
             browser.sortByModified = next == "recents"
-            browser.open(
-                directory,
-                if (next == "open") "Virtual root" else next.replaceFirstChar { it.uppercase() },
-                lockToDirectory = next != "open",
-            )
+            displayedPage = next
+            if (next != "open" || !browser.openRememberedLocation("infiniplay.open")) {
+                browser.open(
+                    directory,
+                    if (next == "open") "Virtual root" else next.replaceFirstChar { it.uppercase() },
+                    lockToDirectory = next != "open",
+                )
+            }
         }
     }
 
@@ -310,6 +327,7 @@ class PlayActivity : Activity() {
                 clearOpeningListings()
                 progress.release()
                 page = "open"
+                displayedPage = "open"
                 browser.selectArchivesAsFiles = false
                 browser.fileActions = gameFileActions(false,false)
                 browser.sortByModified = false

@@ -1,6 +1,6 @@
 # Browser, recents and favorites
 
-The home screen has a top-left hamburger setup menu and Recents, Favorites and Open buttons. Recents/Favorites browse `Internal storage/infini/play/recents/<system>/` and `Internal storage/infini/play/favorites/<system>/`; their top levels list systems. System folder names are lowercase enum IDs, e.g. `nes`, `sg1000`, `mastersystem`, `megadrive`. Open starts at Virtual root. The embedded InfiniSelect View hosts Folder's complete browser surface. Folder owns its file list, breadcrumbs, directory navigation, gestures, file menus and thumbnails in its own process; Play and InfiniSelect do not render or maintain a second file viewer.
+The home screen has a top-left hamburger setup menu and Recents, Favorites and Open buttons. Recents/Favorites browse `Internal storage/infini/play/recents/<system>/` and `Internal storage/infini/play/favorites/<system>/`; their top levels list systems. System folder names are lowercase enum IDs, e.g. `nes`, `sg1000`, `mastersystem`, `megadrive`. Open starts at Virtual root until a location is saved. Tap **Open** while already on the Open page to save the current Folder location and complete breadcrumb/scroll trail. Returning to Open restores that named location, including across app restarts; browse back to Virtual root and tap Open again to restore the root default. A failed capture preserves the previous default and shows a retry message. The embedded InfiniSelect View hosts Folder's complete browser surface. Folder owns its file list, breadcrumbs, directory navigation, gestures, file menus and thumbnails in its own process; Play and InfiniSelect do not render or maintain a second file viewer.
 
 Selecting a game immediately stages necessary core working content and starts playback after missing firmware/core prompts. Extensions and bounded cartridge signatures detect known systems. Ambiguous files request a console once, retained in link metadata; there is no persistent system chooser. ACTION_VIEW and single-file ACTION_SEND use the same .iflink resolution, import/deduplication, recent-link and launch pipeline. Core choices persist per item, with system-wide defaults for new items.
 
@@ -106,3 +106,5 @@ source or Favorites.
 
 Play disables InfiniMedia queue actions through the embedded-browser public
 mediaQueueEnabled option. The updated Folder host applies this menu preference.
+
+Open location persistence uses InfiniSelect’s named opaque navigation snapshots. Play stores no reconstructed path or breadcrumb list; Folder supplies and validates the complete trail through its existing embedded close/reconnect contract.
