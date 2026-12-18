@@ -109,7 +109,33 @@ s=s.replace(needle, """    // Report core output separately from Android stream 
         lastReport = now;
     }
     if (fifoBuffer) fifoBuffer->write(data, frames * 2);""")
-for operation in ('Start', 'Stop'):
+# A stopped AAudio stream can be stolen while the app is backgrounded. In that
+# case requestStart fails synchronously and Oboe's callback never repairs it.
+needle = """void Audio::start() {
+    startRequested = true;
+    if (stream != nullptr)
+        stream->requestStart();
+}"""
+assert s.count(needle) == 1
+s=s.replace(needle, """void Audio::start() {
+    startRequested = true;
+    if (stream != nullptr) {
+        auto result = stream->requestStart();
+        LOGI("Audio requestStart: %s state=%s", oboe::convertToText(result), oboe::convertToText(stream->getState()));
+        if (result == oboe::Result::OK) return;
+        // Close before replacing callback-owned buffers. Resume calls this
+        // before the emulation thread starts producing samples again.
+        stream->close();
+        stream.reset();
+    }
+    LOGI("Audio rebuilding output stream for resume");
+    framesToSubmit = 0.0;
+    errorIntegral = 0.0;
+    if (!initializeStream()) return;
+    auto result = stream->requestStart();
+    LOGI("Audio restart: %s state=%s", oboe::convertToText(result), oboe::convertToText(stream->getState()));
+}""")
+for operation in ('Stop',):
     needle = f'        stream->request{operation}();'
     assert s.count(needle) == 1
     s=s.replace(needle, '{\n            auto result = stream->request'+operation+'();\n            LOGI("Audio request'+operation+': %s state=%s", oboe::convertToText(result), oboe::convertToText(stream->getState()));\n        }')

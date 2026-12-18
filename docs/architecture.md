@@ -141,3 +141,5 @@ The upstream core checkout is unchanged.
 The in-session setup menu offers a persistent Frame rate counter toggle (off by default). Its overlay samples a thread-safe count of completed `retro_run` calls once per second, including batched core frames. Pauses restart the sampling interval. This measures emulation cadence, not unique game animation frames or game-logic ticks. Screen spacing is shown only for DS/3DS.
 
 Audio diagnostics record session pause/resume, Android stream start/stop results and state, plus ten-second input frame and nonzero-batch totals. These distinguish core silence from a stopped output stream after an interruption; they do not establish audible device output.
+
+When Android revokes a stopped audio stream during backgrounding, the generated host resume adapter closes that stream, recreates its output and buffers, and retries playback once. A failed initial open also gets another attempt on resume. Stream failures leave emulation running and remain in the debug log.

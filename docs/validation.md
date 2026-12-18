@@ -617,3 +617,5 @@ PCE and PCSX CHD readers recover the exact encoded bytes on random hunk reads.
 Saturn checks raw sectors, raw P-W conversion, track transitions and stored
 pregaps. Opera checks data-sector addressing. These tests establish generated
 format compatibility. Retail-disc playback remains a separate device check.
+
+Audio resume regression coverage exercises the generated host start method with a fake stream: successful starts, background-revoked streams, missing streams, failed reopening followed by recovery, and bounded retries. This checks recovery decisions; real Android background/foreground and route interruptions still require device acceptance.
