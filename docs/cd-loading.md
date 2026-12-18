@@ -13,8 +13,7 @@ If the source is missing, Play supplies silent sectors through the last CUE inde
 
 ## Playback
 
-Reference-backed game data and audio use InfiniSelect positional reads on dedicated workers and retain up
-to 4 MiB of requested data windows for the session. A slow read can pause game
+Reference-backed game data and audio use InfiniSelect positional reads on dedicated workers. Reads request only the bytes the core needs, split at a 64 KiB maximum, and cache those exact ranges (up to 4 MiB per reader). A slow read can pause game
 frames while Play shows disc activity and keeps the pause menu available. A
 timed-out required read shows a disc error with a return to the library. A
 pending positional read continues across pause and focus changes; closing the

@@ -96,7 +96,7 @@ internal object RemoteMedia {
         private val showWaiting: Boolean = false,
         private val windowSize: Int = 64 * 1024,
     ) : Closeable {
-        private data class Window(val reference: Reference, val offset: Long)
+        private data class Window(val reference: Reference, val offset: Long, val length: Int)
 
         private val closed = AtomicBoolean()
         private val worker = Executors.newSingleThreadExecutor { task ->
@@ -115,15 +115,13 @@ internal object RemoteMedia {
             var done = 0
             while (done < count) {
                 val at = position + done
-                val offset = at / windowSize * windowSize
-                val window = Window(ref, offset)
+                val take = minOf(count - done, windowSize)
+                val window = Window(ref, at, take)
                 val content = windows[window] ?: load(path, window).also {
                     windows[window] = it
                     if (windows.size > maxWindows) windows.entries.iterator().apply { next(); remove() }
                 }
-                val from = (at - offset).toInt()
-                val take = minOf(count - done, content.size - from)
-                content.copyInto(data, into + done, from, from + take)
+                content.copyInto(data, into + done)
                 done += take
             }
             return done
@@ -180,7 +178,7 @@ internal object RemoteMedia {
             checkOpen()
             val ref = window.reference
             val input = sources[ref.source] ?: open(path, ref)
-            val bytes = ByteArray(minOf(windowSize.toLong(), ref.length - window.offset).toInt())
+            val bytes = ByteArray(minOf(window.length.toLong(), ref.length - window.offset).toInt())
             var read = 0
             while (read < bytes.size) {
                 checkOpen()
