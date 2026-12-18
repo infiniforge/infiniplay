@@ -40,4 +40,6 @@ For a desktop NDK build, provide `PLAY_XEMU_PREFIX` containing Android ARM64 GLi
 
 `test-ps2-io.py` verifies bounded short reads, independent cursors, an 8 GiB virtual image, seeks past 6 GiB, EOF and closing. `test-vulkan-host.py` verifies real device negotiation, semaphore waits, color order, buffer reuse and teardown using generated solid-color images. Java tests cover GDI layout preservation, unsafe/malformed descriptors, archive selection and modern control bindings. The layout gallery checks every profile in ten viewports.
 
+`test-dreamcast-video.py` also checks visible output from an original SH4 framebuffer program through the actual compiled host presenter, including the core-to-host GL buffer-state transition.
+
 Generated CPU programs and ART startup probes are diagnostic fixtures, not commercial-game compatibility tests. Mixed-mode retail discs, sustained audio, state restoration, background/foreground behavior and performance still require on-device acceptance for these new engines.

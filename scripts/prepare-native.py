@@ -20,6 +20,10 @@ s=s.replace(needle,'''        if (isLastPass && playStereoDraw(renderer->getText
         } else if (isLastPass && playScreenCount==2) {
             playDrawScreens(shader.gvPositionHandle,shader.gvCoordinateHandle,vertices[1]<vertices[3]);
         } else glDrawArrays(GL_TRIANGLES,0,6);''')
+# Core VBO bindings must not turn host client-array pointers into buffer offsets.
+needle='        glVertexAttribPointer(shader.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());'
+assert s.count(needle)==1, 'Pinned host vertex setup changed'
+s=s.replace(needle,'        glBindBuffer(GL_ARRAY_BUFFER, 0);\n'+needle)
 write(out/'video.cpp',s)
 # Read only the explicit upstream source lists, not every implementation file.
 for name,prefix in [('quicknes','.'),('gambatte','libgambatte/src')]:
