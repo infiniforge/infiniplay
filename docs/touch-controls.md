@@ -49,7 +49,7 @@ The portable sector tests cover full angle sweeps, 4-way exclusion, standard 8-w
 
 ## Cluster bezels and printed legends
 
-The packaged `controllers/decorations/` SVGs add fixed trim and shell-printed labels from the same 33 controller references used for the moving surfaces. This includes the NES white surrounds and red lettering, SNES face-button plate, Jaguar keypad plate and engraved numbers, Vectrex rings/numbers, and handheld option labels. Controls whose reference already prints the legend on the moving key retain that existing artwork. Profiles without a matching reference keep their existing fallback graphics.
+The packaged `controllers/decorations/` SVGs add fixed trim and shell-printed labels from 32 of the controller references used for the moving surfaces. This includes the NES white surrounds and red lettering, SNES face-button plate, Jaguar keypad plate and engraved numbers, Vectrex rings/numbers, and handheld option labels. Controls whose reference already prints the legend on the moving key retain that existing artwork. Profiles without a matching reference keep their existing fallback graphics.
 
 Decoration paths are separate, noninteractive layers behind the moving controls. Shared plates are partitioned among their source anchors, reassembling under the cluster's common transform. Labels and trim follow cluster movement/scaling and Fluid origins; they do not depress with the keycap. Recommended layouts fit the decorative extents as well as the original caps. Directional surrounds participate in the directional footprint; printed labels add no separate actions. Existing saved positions/sizes still take precedence; Reset this orientation restores a default fitted to the new trim.
 
@@ -59,4 +59,4 @@ The renderer reuses AndroidSVG and keeps an 8 MiB cache of size-bucketed trim bi
 
 Dreamcast, GameCube, Xbox Duke and PlayStation 2 now use measured SVG input surfaces and traced fixed labels/bezels. Their original stagger and cap proportions are retained through the common cluster transforms. The Dreamcast central LCD opens the [standalone VMU](vmu.md) confirmation without emitting a gameplay button. VMU D-pad and A/B use the credited measured VMU reference. Rear controls absent from the inspected front references retain the common fallback shapes.
 
-Dreamcast omits the surrounding cap/joystick rings; face-button legends remain in the moving SVG surfaces, and the external Start legend is retained. The decoration import recipe records this choice.
+Dreamcast omits all fixed decoration, including the surrounding rings and external Start trim. Its original moving SVG caps, triangular Start button and intrinsic button labels remain. The decoration import recipe disables the Dreamcast trim profile so regeneration preserves this choice.

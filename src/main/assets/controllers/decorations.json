@@ -1907,22 +1907,6 @@
         }
       }
     },
-    "dreamcast": {
-      "reference": "supported-consoles/Sega/Dreamcast/reference/dreamcast-controller.webp",
-      "referenceSha256": "d004a761ac23ac1ff99b46705de2b3bd0bd6d48822a4bbd4cb3d8e14d9dc4aa0",
-      "referenceCredit": "- [dreamcast-controller.webp](dreamcast-controller.webp) — Consolevariations - Sega Dreamcast Keyboard [EU] \\| Consolevariations — [source page](https://consolevariations.com/collectibles/sega-dreamcast-keyboard-eu)\n",
-      "controls": {
-        "start": {
-          "svg": "decorations/dreamcast/start.svg",
-          "x": 412.086452,
-          "y": 712.5283049873417,
-          "width": 190.84229599999998,
-          "height": 133.8139239493671,
-          "rotation": 0,
-          "zIndex": 6
-        }
-      }
-    },
     "gamecube": {
       "reference": "supported-consoles/Nintendo/GameCube/reference/gamecube-controller.jpg",
       "referenceSha256": "78786ec2dc8fb4b67a6995626d8e9b328326cd5ab628f08426c92b7db35a1fad",

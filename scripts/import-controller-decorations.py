@@ -91,7 +91,7 @@ def import_decorations(catalog):
     preview_dir=ROOT/'build/controller-decorations';preview_dir.mkdir(parents=True,exist_ok=True)
     total=0
     for profile,(source_name,names,pairs) in importer.PADS.items():
-        if profile=='sc3000-keyboard':continue
+        if profile=='sc3000-keyboard' or curated.get(profile,{}).get('disabled',False):continue
         platform,_,variant=source_name.partition(':')
         spec=specs[platform+':'+(variant or 'standard')]
         reference=catalog/spec['reference']
