@@ -1,6 +1,6 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.6.0 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.6.1 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
 - Vectrex cartridges use bundled VecX with an analog joystick, four numbered buttons and a tall display. Select `.vec` ROMs; supply your own 8,192-byte `vecx.bin` when prompted. Vectrex playback was confirmed by the user on 2026-12-04.

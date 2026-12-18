@@ -13,7 +13,9 @@ public final class Firmware {
       });
     }
     public Required {
-      if (name == null || !name.matches("[A-Za-z0-9_.-]+") || name.equals(".."))
+      // Cores such as Flycast and xemu require firmware in relative subdirectories.
+      if (name == null || !name.matches("[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
+          || Arrays.stream(name.split("/")).anyMatch(part -> part.equals(".") || part.equals("..")))
         throw new IllegalArgumentException("Invalid firmware name");
       sizes = List.copyOf(sizes);
       entries = List.copyOf(entries);
