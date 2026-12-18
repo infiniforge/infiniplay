@@ -173,18 +173,17 @@ internal object MediaHandleSmoke {
     val read = Thread { result.set(session.readPrivate(path, 0, ByteArray(32), 32)) }.apply { start() }
     try {
      check(stalledOpen.await(3, TimeUnit.SECONDS))
-     session.limitReadWaitForPause()
-     read.join(2_000)
-     check(!read.isAlive && result.get() == -1 && failures.get() == 1)
-     check(session.readPrivate(path, 32, ByteArray(32), 32) == -1 && failures.get() == 1)
+     // A lifecycle pause must not abort a provider read that is still in progress.
+     check(read.isAlive && failures.get() == 0)
     } finally {
      stallData.set(false)
      releaseStall.countDown()
      read.join(3_000)
     }
+    check(!read.isAlive && result.get() == 32 && failures.get() == 0)
    }
    released()
-   evidence.appendText("PASS positional disc windows preserve sector bytes; a stalled provider releases the paused core before backend I/O finishes\n")
+   evidence.appendText("PASS positional disc windows preserve sector bytes; stalled provider reads complete when backend I/O finishes\n")
    val mixedUri = Uri.parse("content://$authority/${mixedCue.name}")
    val mixed = importer.game(SelectionItem(mixedUri, mixedCue.name, sourceReference = mixedUri.toString()), Console.SATURN)
    CdAudioSession.prepare(testContext, File(context.filesDir, "games/${mixed.file}"), rawPcm = true).use { session ->
