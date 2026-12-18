@@ -29,7 +29,14 @@ class PadView(context: Context) : ViewGroup(context) {
         val w=min(r.width()*.86f,r.height()*.82f*1.5f);val h=w/1.5f
         val lcd=RectF(r.centerX()-w/2,r.centerY()-h/2,r.centerX()+w/2,r.centerY()+h/2)
         paint.color=0xff879f86.toInt();canvas.drawRect(lcd,paint)
-        if(vmuPixels.any {it.toInt()!=0}) {paint.isFilterBitmap=false;canvas.drawBitmap(vmuBitmap,null,lcd,paint)}
+        if(vmuPixels.any {it.toInt()!=0}) {
+            paint.isFilterBitmap=false
+            // Flycast's LCD rows run bottom to top; preserve the horizontal order.
+            canvas.save()
+            canvas.scale(1f,-1f,lcd.centerX(),lcd.centerY())
+            canvas.drawBitmap(vmuBitmap,null,lcd,paint)
+            canvas.restore()
+        }
         paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,r.height()*.02f);paint.color=0xff555851.toInt();canvas.drawRect(lcd,paint)
         paint.style=Paint.Style.FILL
     }

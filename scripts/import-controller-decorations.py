@@ -115,6 +115,7 @@ def import_decorations(catalog):
         for name in mappings:
             c=components[name]
             radius=round(max(c['bounds'][2:])*options.get('ring',.12)*k)
+            if radius<=0:continue
             radius=max(2,min(65,radius))
             ring=expanded(masks[name],radius)
             active[name]=ring
@@ -138,6 +139,7 @@ def import_decorations(catalog):
         label_regions={name:list(regions) for name,regions in options.get('labels',{}).items()}
         if options.get('autoInk'):
             for name in mappings:
+                if name not in options.get('autoInkControls',mappings):continue
                 if components[name]['type'] in ('dpad','analog-stick','analog-joystick','digital-joystick','directional-disc'):continue
                 x,y,w,h=components[name]['bounds'];margin=max(w,h)*.50
                 label_regions.setdefault(name,[]).append([max(0,x-margin),max(0,y-margin),w+2*margin,h+2*margin,options['autoInk'],True])

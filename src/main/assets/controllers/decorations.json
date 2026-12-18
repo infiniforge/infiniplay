@@ -1912,66 +1912,12 @@
       "referenceSha256": "d004a761ac23ac1ff99b46705de2b3bd0bd6d48822a4bbd4cb3d8e14d9dc4aa0",
       "referenceCredit": "- [dreamcast-controller.webp](dreamcast-controller.webp) — Consolevariations - Sega Dreamcast Keyboard [EU] \\| Consolevariations — [source page](https://consolevariations.com/collectibles/sega-dreamcast-keyboard-eu)\n",
       "controls": {
-        "stick": {
-          "svg": "decorations/dreamcast/analog-stick.svg",
-          "x": 26.821862434931507,
-          "y": 245.4453444349315,
-          "width": 183.198380130137,
-          "height": 183.198380130137,
-          "rotation": 0,
-          "zIndex": 0
-        },
-        "dpad": {
-          "svg": "decorations/dreamcast/dpad.svg",
-          "x": 89.01039019018405,
-          "y": 472.76386463125,
-          "width": 204.82931361963193,
-          "height": 201.33223273749996,
-          "rotation": 0,
-          "zIndex": 1
-        },
-        "A": {
-          "svg": "decorations/dreamcast/button-a.svg",
-          "x": 802.6315792207793,
-          "y": 437.7530365,
-          "width": 123.4817818961039,
-          "height": 155.87044600000002,
-          "rotation": 0,
-          "zIndex": 5
-        },
-        "B": {
-          "svg": "decorations/dreamcast/button-b.svg",
-          "x": 861.8421057533333,
-          "y": 352.73279349999996,
-          "width": 143.21862315333334,
-          "height": 155.87044600000002,
-          "rotation": 0,
-          "zIndex": 4
-        },
-        "X": {
-          "svg": "decorations/dreamcast/button-x.svg",
-          "x": 683.7044535,
-          "y": 352.73279349999996,
-          "width": 155.87044600000002,
-          "height": 155.87044600000002,
-          "rotation": 0,
-          "zIndex": 3
-        },
-        "Y": {
-          "svg": "decorations/dreamcast/button-y.svg",
-          "x": 773.7854245,
-          "y": 267.7125505,
-          "width": 155.87044600000002,
-          "height": 155.87044600000002,
-          "rotation": 0,
-          "zIndex": 2
-        },
         "start": {
           "svg": "decorations/dreamcast/start.svg",
           "x": 412.086452,
-          "y": 707.966466670886,
+          "y": 712.5283049873417,
           "width": 190.84229599999998,
-          "height": 138.3757622658228,
+          "height": 133.8139239493671,
           "rotation": 0,
           "zIndex": 6
         }

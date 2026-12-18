@@ -1,7 +1,7 @@
 # Dreamcast VMU
 
 The Dreamcast touch controller includes the live 48×32 LCD from the VMU in
-Port A, slot 1. Tap the LCD, or choose **VMU · launch standalone** in the
+Port A, slot 1. The overlay reverses Flycast’s LCD row order vertically for the controller-facing view, preserving the horizontal pixel order. Tap the LCD, or choose **VMU · launch standalone** in the
 session menu, then confirm **Launch VMU**. Play pauses Dreamcast, reads the
 current card through Flycast's Maple interface, and creates a separate
 `vmu-suspend.state` checkpoint before closing the Dreamcast core. A standalone

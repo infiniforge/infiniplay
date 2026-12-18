@@ -478,7 +478,11 @@
     "autoInk": "dark"
   },
   "dreamcast": {
-    "autoInk": "dark"
+    "ring": 0,
+    "autoInk": "dark",
+    "autoInkControls": [
+      "start"
+    ]
   },
   "gamecube": {
     "autoInk": "dark"

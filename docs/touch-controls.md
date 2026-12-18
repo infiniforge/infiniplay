@@ -58,3 +58,5 @@ Regenerate from the inspected catalog with `python3 scripts/import-controller-de
 The renderer reuses AndroidSVG and keeps an 8 MiB cache of size-bucketed trim bitmaps to bound memory and avoid replaying complex traced photo paths on every touch frame. The SVGs remain the authoritative assets. Automated checks reject raster payloads/font-dependent legends and validate source anchors, credits, cluster transforms and decorative extents across the existing 370 viewport cases.
 
 Dreamcast, GameCube, Xbox Duke and PlayStation 2 now use measured SVG input surfaces and traced fixed labels/bezels. Their original stagger and cap proportions are retained through the common cluster transforms. The Dreamcast central LCD opens the [standalone VMU](vmu.md) confirmation without emitting a gameplay button. VMU D-pad and A/B use the credited measured VMU reference. Rear controls absent from the inspected front references retain the common fallback shapes.
+
+Dreamcast omits the surrounding cap/joystick rings; face-button legends remain in the moving SVG surfaces, and the external Start legend is retained. The decoration import recipe records this choice.
