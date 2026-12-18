@@ -60,3 +60,5 @@ The renderer reuses AndroidSVG and keeps an 8 MiB cache of size-bucketed trim bi
 Dreamcast, GameCube, Xbox Duke and PlayStation 2 now use measured SVG input surfaces and traced fixed labels/bezels. Their original stagger and cap proportions are retained through the common cluster transforms. The Dreamcast central LCD opens the [standalone VMU](vmu.md) confirmation without emitting a gameplay button. VMU D-pad and A/B use the credited measured VMU reference. Rear controls absent from the inspected front references retain the common fallback shapes.
 
 Dreamcast omits all fixed decoration, including the surrounding rings and external Start trim. Its original moving SVG caps, triangular Start button and intrinsic button labels remain. The decoration import recipe disables the Dreamcast trim profile so regeneration preserves this choice.
+
+Single left/right shoulder pairs share the same top row and available height, including Dreamcast’s L/R triggers when its left side has more directional clusters than its right side. Saved control positions remain independent overrides.

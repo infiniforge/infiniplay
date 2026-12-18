@@ -55,6 +55,17 @@ public class ControllerPlacementTest {
       }
     }
   }
+  @Test public void dreamcastTriggersAlignDespiteUnequalClusterCounts() {
+    for(boolean p:new boolean[]{false,true})for(double edge:new double[]{320,400,600}) {
+      double w=p?edge:edge*2,h=p?edge*2:edge;
+      var controls=indexed(ControllerPlacement.fit(PadLayout.defaults(Console.DREAMCAST,p),Map.of(),w,h,p,false));
+      var l=controls.get("L");var r=controls.get("R");
+      assertEquals(l.y(),r.y(),1e-9);
+      assertEquals(l.size(),r.size(),1e-9);
+      assertEquals(1,l.x()+r.x(),1e-9);
+      assertEquals(104,l.key());assertEquals(105,r.key());
+    }
+  }
   @Test public void keypadsAndDualDirectionClustersAreCoherentGroups() {
     assertEquals("keypad",ControllerPlacement.cluster(PadLayout.defaults(Console.JAGUAR,true).stream().filter(c->c.key()>=2000).findFirst().orElseThrow(),false));
     var ws=PadLayout.defaults(Console.WONDERSWAN,true);

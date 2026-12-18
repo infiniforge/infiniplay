@@ -80,6 +80,15 @@ public final class ControllerPlacement {
         y+=h+gap;
       }
     }
+    // A single left/right trigger pair shares a row even when the two sides
+    // contain different numbers of directional and face clusters.
+    if(groups.getOrDefault("left shoulder",List.of()).size()==1 &&
+        groups.getOrDefault("right shoulder",List.of()).size()==1) {
+      var l=areas.get("left shoulder");var r=areas.get("right shoulder");
+      double h=Math.min(l.height(),r.height());
+      areas.put("left shoulder",new Bounds(l.x(),l.y(),l.width(),h));
+      areas.put("right shoulder",new Bounds(r.x(),l.y(),r.width(),h));
+    }
     Map<String,PadLayout.Control> placed=new HashMap<>();
     for(var e:groups.entrySet()) {
       var list=e.getValue();var area=areas.get(e.getKey());
