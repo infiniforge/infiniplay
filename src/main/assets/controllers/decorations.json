@@ -1,0 +1,1911 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "vectrex": {
+      "reference": "supported-consoles/GCE - Milton Bradley/Vectrex/reference/vectrex-controller.jpg",
+      "referenceSha256": "7af54b0f2fc77e28e2cfdc73cc58b0981343e3860855e18b22d04b9cf1e0be3d",
+      "referenceCredit": "- [vectrex-controller.jpg](vectrex-controller.jpg) — Vectrex controller — Wolfgang Robel — [source page](https://www.wolfgangrobel.de/vectrex/vecctrl.htm)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/vectrex/stick-cap.svg",
+          "x": 142.20877483333334,
+          "y": 92.28441816666668,
+          "width": 217.85173799999998,
+          "height": 199.69742649999998,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "1": {
+          "svg": "decorations/vectrex/button-1.svg",
+          "x": 425.1134642,
+          "y": 118.00302617391304,
+          "width": 93.7972766,
+          "height": 146.74735252173912,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "2": {
+          "svg": "decorations/vectrex/button-2.svg",
+          "x": 550.6807871999999,
+          "y": 118.00302617391304,
+          "width": 93.7972766,
+          "height": 148.26021182608696,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "3": {
+          "svg": "decorations/vectrex/button-3.svg",
+          "x": 676.2481091999999,
+          "y": 118.00302617391304,
+          "width": 93.7972766,
+          "height": 149.77307113043477,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "4": {
+          "svg": "decorations/vectrex/button-4.svg",
+          "x": 801.8154312,
+          "y": 118.00302617391304,
+          "width": 93.7972766,
+          "height": 150.5295007826087,
+          "rotation": 0,
+          "zIndex": 5
+        }
+      }
+    },
+    "jaguar": {
+      "reference": "supported-consoles/Atari/Jaguar/reference/jaguar-controller.jpg",
+      "referenceSha256": "c031f48e3242a28ea19429f891cb8c57b905cd6aed31767b2646cfcf081fb245",
+      "referenceCredit": "- [jaguar-controller.jpg](jaguar-controller.jpg) — Folge 95: Syndicate (1993) - Nerdwelten Podcast — [source page](https://nerdweltenpodcast.com/2020/12/18/folge-95-syndicate-1993/)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/jaguar/button-a.svg",
+          "x": 726.1076414070797,
+          "y": 58.40069424050634,
+          "width": 140.21300318584073,
+          "height": 104.27128951898733,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/jaguar/button-b.svg",
+          "x": 658.5615524504504,
+          "y": 123.2450570617284,
+          "width": 135.34086709909909,
+          "height": 105.81615987654322,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "decorations/jaguar/button-c.svg",
+          "x": 587.4044852601626,
+          "y": 192.37828881250002,
+          "width": 148.0584154796748,
+          "height": 107.78684437500002,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "PAUSE": {
+          "svg": "decorations/jaguar/pause.svg",
+          "x": 396.04989602222224,
+          "y": 197.50519764705882,
+          "width": 74.84407519999999,
+          "height": 67.5675675490196,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "OPTION": {
+          "svg": "decorations/jaguar/option.svg",
+          "x": 467.77546802222224,
+          "y": 195.42619556862743,
+          "width": 74.84407519999999,
+          "height": 69.64656962745099,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "dpad": {
+          "svg": "decorations/jaguar/dpad.svg",
+          "x": 148.64864882517483,
+          "y": 77.96257804958677,
+          "width": 201.66320213986015,
+          "height": 179.83368014876032,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "1": {
+          "svg": "decorations/jaguar/key-1.svg",
+          "x": 285.8627853692308,
+          "y": 363.8253638,
+          "width": 155.4054064,
+          "height": 95.63409659999999,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "2": {
+          "svg": "decorations/jaguar/key-2.svg",
+          "x": 441.2681912769231,
+          "y": 363.8253638,
+          "width": 124.2203750153846,
+          "height": 95.63409659999999,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "3": {
+          "svg": "decorations/jaguar/key-3.svg",
+          "x": 565.4885657538462,
+          "y": 363.8253638,
+          "width": 156.96465796923076,
+          "height": 95.63409659999999,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "4": {
+          "svg": "decorations/jaguar/key-4.svg",
+          "x": 285.8627853692308,
+          "y": 459.45945965,
+          "width": 155.4054064,
+          "height": 77.96257874999999,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "5": {
+          "svg": "decorations/jaguar/key-5.svg",
+          "x": 441.2681912769231,
+          "y": 459.45945965,
+          "width": 124.2203750153846,
+          "height": 77.96257874999999,
+          "rotation": 0,
+          "zIndex": 10
+        },
+        "6": {
+          "svg": "decorations/jaguar/key-6.svg",
+          "x": 565.4885657538462,
+          "y": 459.45945965,
+          "width": 156.96465796923076,
+          "height": 77.96257874999999,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "7": {
+          "svg": "decorations/jaguar/key-7.svg",
+          "x": 285.8627853692308,
+          "y": 537.42203665,
+          "width": 155.4054064,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "8": {
+          "svg": "decorations/jaguar/key-8.svg",
+          "x": 441.2681912769231,
+          "y": 537.42203665,
+          "width": 124.2203750153846,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 13
+        },
+        "9": {
+          "svg": "decorations/jaguar/key-9.svg",
+          "x": 565.4885657538462,
+          "y": 537.42203665,
+          "width": 156.96465796923076,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 14
+        },
+        "*": {
+          "svg": "decorations/jaguar/key-star.svg",
+          "x": 285.8627853692308,
+          "y": 616.4241165999999,
+          "width": 155.4054064,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 15
+        },
+        "0": {
+          "svg": "decorations/jaguar/key-0.svg",
+          "x": 441.2681912769231,
+          "y": 616.4241165999999,
+          "width": 124.2203750153846,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 16
+        },
+        "#": {
+          "svg": "decorations/jaguar/key-pound.svg",
+          "x": 565.4885657538462,
+          "y": 616.4241165999999,
+          "width": 156.96465796923076,
+          "height": 79.00207979999999,
+          "rotation": 0,
+          "zIndex": 17
+        }
+      }
+    },
+    "3do": {
+      "reference": "supported-consoles/3DO Company and licensed makers/3DO Interactive Multiplayer/reference/3do-controller.jpg",
+      "referenceSha256": "47d822cf1dab973d7da87498efb6e922194751f4c0af21de5dbbb0b00889e153",
+      "referenceCredit": "- [3do-controller.jpg](3do-controller.jpg) — Panasonic 3DO controller — Konsolenkost — [source page](https://image.konsolenkost.de/item/images/4000906/full/4000906-1-3DO--original-Controller-Pad-FZ-JP2X-Pa_1.jpg)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/3do/button-a.svg",
+          "x": 668.7242796986301,
+          "y": 225.82304533561643,
+          "width": 93.62139960273971,
+          "height": 106.48148196575342,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/3do/button-b.svg",
+          "x": 719.6502063716216,
+          "y": 136.3168725,
+          "width": 139.91769502702704,
+          "height": 158.436214,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "decorations/3do/button-c.svg",
+          "x": 823.0452677972974,
+          "y": 90.53497920547944,
+          "width": 135.8024687027027,
+          "height": 150.205762,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "P": {
+          "svg": "decorations/3do/button-p.svg",
+          "x": 531.3786010510204,
+          "y": 187.75720221875,
+          "width": 75.61728450000001,
+          "height": 47.83950515625,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X": {
+          "svg": "decorations/3do/button-x.svg",
+          "x": 390.9465025384616,
+          "y": 188.2716044,
+          "width": 86.41975246153847,
+          "height": 68.9300422,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "decorations/3do/dpad.svg",
+          "x": 110.59670761490682,
+          "y": 121.91358061490683,
+          "width": 205.76131677018634,
+          "height": 205.76131677018634,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "saturn": {
+      "reference": "supported-consoles/Sega/Saturn/reference/saturn-controller.jpg",
+      "referenceSha256": "cfbfe184cc5d293d9bf929074819df716855f9673f0e24a25e92dba2cfbdc56a",
+      "referenceCredit": "- [saturn-controller.jpg](saturn-controller.jpg) — Buy Saturn Official Controller (Model 2) (Black) Saturn Australia — [source page](https://www.fullyretro.com/product/saturn-official-controller-model-2%2C49396169)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/saturn/button-a.svg",
+          "x": 600.328947,
+          "y": 334.97807,
+          "width": 148.57456121333334,
+          "height": 164.473684,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "decorations/saturn/button-b.svg",
+          "x": 711.0745610337838,
+          "y": 270.285088,
+          "width": 157.89473708108105,
+          "height": 133.22368404,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C": {
+          "svg": "decorations/saturn/button-c.svg",
+          "x": 821.8201753445946,
+          "y": 228.618421,
+          "width": 161.18421077027025,
+          "height": 133.22368404,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "decorations/saturn/button-x.svg",
+          "x": 615.6798250555555,
+          "y": 254.38596524528302,
+          "width": 94.29824511111111,
+          "height": 110.74561386792453,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "decorations/saturn/button-y.svg",
+          "x": 681.4692984727274,
+          "y": 214.36403505555558,
+          "width": 114.03508858181817,
+          "height": 96.49122755555555,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Z": {
+          "svg": "decorations/saturn/button-z.svg",
+          "x": 786.7324556696428,
+          "y": 167.76315828301887,
+          "width": 110.19736883035714,
+          "height": 101.97368405660377,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "decorations/saturn/start.svg",
+          "x": 432.56579,
+          "y": 367.32456176923074,
+          "width": 146.929824,
+          "height": 84.97807038461538,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "decorations/saturn/dpad.svg",
+          "x": 126.09649164331209,
+          "y": 213.8157896708861,
+          "width": 213.8157897133758,
+          "height": 214.91228065822781,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "atari2600": {
+      "reference": "supported-consoles/Atari/2600/reference/cx40-joystick.jpg",
+      "referenceSha256": "d166c5d8197e0310a2b14579c797b04f39215b956c93a3b964a40de3a92882e3",
+      "referenceCredit": "- [cx40-joystick.jpg](cx40-joystick.jpg) — Atari CX40 joystick — Wikimedia Commons — [source page](https://commons.wikimedia.org/wiki/File:Atari_CX40_Joystick.jpg)\n",
+      "controls": {
+        "dpad": {
+          "svg": "decorations/atari2600/joystick-handle.svg",
+          "x": 229.89349955214726,
+          "y": 268.8198221304348,
+          "width": 502.4966755092025,
+          "height": 498.23738002173917,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "FIRE": {
+          "svg": "decorations/atari2600/fire.svg",
+          "x": 459.07079666386556,
+          "y": 74.1150445967742,
+          "width": 164.8230086722689,
+          "height": 170.3539828064516,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "atari5200": {
+      "reference": "supported-consoles/Atari/5200/reference/5200-controller.png",
+      "referenceSha256": "613f999f02b5a321383e38105a4ca5a1735e4b5bce36dc385c50528e0df771d9",
+      "referenceCredit": "- [5200-controller.png](5200-controller.png) — Atari 5200 controller icon — Kodi/IWF1 — [source page](https://iwf1.com/kodi/game.controller.atari.5200)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/atari5200/stick-cap.svg",
+          "x": 325.6578951764706,
+          "y": 309.21052621428566,
+          "width": 345.3947366470588,
+          "height": 342.10526257142857,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "decorations/atari5200/start.svg",
+          "x": 116.77631533606558,
+          "y": 57.5657893076923,
+          "width": 250.00000032786886,
+          "height": 177.6315793846154,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "PAUSE": {
+          "svg": "decorations/atari5200/pause.svg",
+          "x": 379.9342103360656,
+          "y": 57.5657893076923,
+          "width": 250.00000032786886,
+          "height": 177.6315793846154,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "RESET": {
+          "svg": "decorations/atari5200/reset.svg",
+          "x": 639.8026313360656,
+          "y": 57.5657893076923,
+          "width": 250.00000032786886,
+          "height": 177.6315793846154,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "key_1": {
+          "svg": "decorations/atari5200/key-1.svg",
+          "x": 194.0789468367347,
+          "y": 1427.6315788461538,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "key_2": {
+          "svg": "decorations/atari5200/key-2.svg",
+          "x": 398.0263158367347,
+          "y": 1427.6315788461538,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "key_3": {
+          "svg": "decorations/atari5200/key-3.svg",
+          "x": 605.2631578367346,
+          "y": 1427.6315788461538,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "key_4": {
+          "svg": "decorations/atari5200/key-4.svg",
+          "x": 194.0789468367347,
+          "y": 1618.421052846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "key_5": {
+          "svg": "decorations/atari5200/key-5.svg",
+          "x": 398.0263158367347,
+          "y": 1618.421052846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "key_6": {
+          "svg": "decorations/atari5200/key-6.svg",
+          "x": 605.2631578367346,
+          "y": 1618.421052846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "key_7": {
+          "svg": "decorations/atari5200/key-7.svg",
+          "x": 194.0789468367347,
+          "y": 1809.210525846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 10
+        },
+        "key_8": {
+          "svg": "decorations/atari5200/key-8.svg",
+          "x": 398.0263158367347,
+          "y": 1809.210525846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "key_9": {
+          "svg": "decorations/atari5200/key-9.svg",
+          "x": 605.2631578367346,
+          "y": 1809.210525846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "key_*": {
+          "svg": "decorations/atari5200/key-star.svg",
+          "x": 194.0789468367347,
+          "y": 2003.289473846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 13
+        },
+        "key_0": {
+          "svg": "decorations/atari5200/key-0.svg",
+          "x": 398.0263158367347,
+          "y": 2003.289473846154,
+          "width": 200.65789532653062,
+          "height": 167.76315830769232,
+          "rotation": 0,
+          "zIndex": 14
+        }
+      }
+    },
+    "atari7800": {
+      "reference": "supported-consoles/Atari/7800/reference/proline-controller.png",
+      "referenceSha256": "65289260df800b335300c446f9a1fb302289722a47eec8cd9f9cf87c0b3df8fd",
+      "referenceCredit": "- [proline-controller.png](proline-controller.png) — Original controller? - Atari 7800 - AtariAge Forums — [source page](https://forums.atariage.com/topic/319750-original-controller/)",
+      "controls": {
+        "1": {
+          "svg": "decorations/atari7800/button-b.svg",
+          "x": 664.0042600576922,
+          "y": 250.79872212499998,
+          "width": 103.30138488461539,
+          "height": 101.17145875,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "decorations/atari7800/button-a.svg",
+          "x": 780.6176784545455,
+          "y": 244.94142745454548,
+          "width": 101.17145909090908,
+          "height": 101.17145909090908,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "decorations/atari7800/dpad.svg",
+          "x": 93.71671970520232,
+          "y": 166.13418578846154,
+          "width": 228.96698658959536,
+          "height": 210.86261942307692,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "lynx": {
+      "reference": "supported-consoles/Atari/Lynx/reference/lynx-handheld.png",
+      "referenceSha256": "5e331c8d68026989061da72303c56cb596e0611aa7dd9fddecc5a09ce3308323",
+      "referenceCredit": "- [lynx-handheld.png](lynx-handheld.png) — Atari Lynx — flat front view — [source page](https://media.gamemedium.com/Atari-Lynx-Flat-Front-main-md.png)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/lynx/button-a-lower.svg",
+          "x": 892.5,
+          "y": 312.5,
+          "width": 58.0,
+          "height": 55.0,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "decorations/lynx/button-b-lower.svg",
+          "x": 820.5,
+          "y": 303.5,
+          "width": 56.0,
+          "height": 54.0,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "OPTION 1": {
+          "svg": "decorations/lynx/option-1.svg",
+          "x": 739.5,
+          "y": 134.5,
+          "width": 45.0,
+          "height": 19.0,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "OPTION 2": {
+          "svg": "decorations/lynx/option-2.svg",
+          "x": 739.5,
+          "y": 244.5,
+          "width": 45.0,
+          "height": 20.0,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "PAUSE": {
+          "svg": "decorations/lynx/pause.svg",
+          "x": 739.5,
+          "y": 190.5,
+          "width": 45.0,
+          "height": 19.0,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "dpad": {
+          "svg": "decorations/lynx/dpad.svg",
+          "x": 113.5,
+          "y": 137.5,
+          "width": 119.0,
+          "height": 117.0,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "sg1000": {
+      "reference": "supported-consoles/Sega/SG-1000/reference/sg-1000-sj152.jpg",
+      "referenceSha256": "84124438be6a13d18c16d2fc8528042d21027044ee601167a19357ab6a826df1",
+      "referenceCredit": "- [sg-1000-sj152.jpg](sg-1000-sj152.jpg) — Buy Joypad (SJ-152) - Used / Loose (SG 1000 Japanese import) - nin-nin-game.com — [source page](https://www.nin-nin-game.com/en/sg-1000/182361-joypad-sj-152-sg1000-used-loose-en.html)\n",
+      "controls": {
+        "1": {
+          "svg": "decorations/sg1000/button-one.svg",
+          "x": 587.1335503095238,
+          "y": 189.7394133114754,
+          "width": 127.03583038095238,
+          "height": 123.77850137704918,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "decorations/sg1000/button-two.svg",
+          "x": 763.0293163095238,
+          "y": 189.7394133114754,
+          "width": 127.03583038095238,
+          "height": 123.77850137704918,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "decorations/sg1000/dpad.svg",
+          "x": 92.83387655944057,
+          "y": 42.34527655944056,
+          "width": 288.2736158811189,
+          "height": 288.2736158811189,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "mastersystem": {
+      "reference": "supported-consoles/Sega/Mark III - Master System/reference/mark-iii-sj152.png",
+      "referenceSha256": "3d35d94e783a3aa0c99d340e754f38d300505305322ce4470cc0e19828602b76",
+      "referenceCredit": "- [mark-iii-sj152.png](mark-iii-sj152.png) — Sega Mark III SJ-152 controller — RetroMagaz — [source page](https://retromagaz.com/product/geympad-drotoviy-sega-mark-iii-sj-152-tan-1m-bu)\n",
+      "controls": {
+        "1": {
+          "svg": "decorations/mastersystem/button-one.svg",
+          "x": 555.2325583134328,
+          "y": 202.7616281397059,
+          "width": 196.2209303731343,
+          "height": 154.79651115441177,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "decorations/mastersystem/button-two.svg",
+          "x": 730.3779069999999,
+          "y": 167.877907,
+          "width": 200.581396,
+          "height": 191.13372155072466,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "decorations/mastersystem/dpad.svg",
+          "x": 90.84302373291925,
+          "y": 54.50581370245399,
+          "width": 290.6976745341615,
+          "height": 293.60465159509204,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gamegear": {
+      "reference": "supported-consoles/Sega/Game Gear/reference/game-gear.jpg",
+      "referenceSha256": "4a98a34a31d8350ad5bb77c8286ebf86752563ccfb4e8a281493c63f2c3b92b9",
+      "referenceCredit": "- [game-gear.jpg](game-gear.jpg) — Sega Game Gear front photo — KCU Universal — [source page](https://kcuniversal.net/video-gaming/video-gaming-reviews/sega-game-gear)\n",
+      "controls": {
+        "1": {
+          "svg": "decorations/gamegear/button-one.svg",
+          "x": 788.6313465,
+          "y": 185.98234035869564,
+          "width": 87.74834403061226,
+          "height": 84.43708620652174,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "2": {
+          "svg": "decorations/gamegear/button-two.svg",
+          "x": 866.997792,
+          "y": 131.89845524444445,
+          "width": 83.88521021276594,
+          "height": 81.67770391111111,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "START": {
+          "svg": "decorations/gamegear/start.svg",
+          "x": 825.0591441612903,
+          "y": 65.35793110204081,
+          "width": 69.08345053225807,
+          "height": 87.05192889795919,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "decorations/gamegear/dpad.svg",
+          "x": 25.386313941176468,
+          "y": 139.07284794117646,
+          "width": 139.07284711764706,
+          "height": 139.07284711764706,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "nes": {
+      "reference": "supported-consoles/Nintendo/Famicom - NES/reference/nes-controller.jpg",
+      "referenceSha256": "d30286af9ba32db7a3da54598604934b543ca5e9867ae4e810eff811afe7d604",
+      "referenceCredit": "- [nes-controller.jpg](nes-controller.jpg) — Masayuki Uemura on How the NES Controller Came About \\| Nintendo Life — [source page](https://www.nintendolife.com/news/2015/10/masayuki_uemura_on_how_the_nes_controller_came_about)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/nes/button-a.svg",
+          "x": 775.4237285185186,
+          "y": 247.88135544444444,
+          "width": 114.93644101851852,
+          "height": 147.24576314814814,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "B": {
+          "svg": "decorations/nes/button-b.svg",
+          "x": 645.1271185185186,
+          "y": 247.88135544444444,
+          "width": 114.93644101851852,
+          "height": 146.71610212962963,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "start": {
+          "svg": "decorations/nes/start.svg",
+          "x": 462.9237293055556,
+          "y": 209.74576224999998,
+          "width": 141.9491517222222,
+          "height": 145.12711889285717,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "select": {
+          "svg": "decorations/nes/select.svg",
+          "x": 324.1525417027027,
+          "y": 209.21610123214285,
+          "width": 138.7711873108108,
+          "height": 145.6567799107143,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "decorations/nes/dpad.svg",
+          "x": 72.03389849367089,
+          "y": 157.83898349044586,
+          "width": 201.27118601265823,
+          "height": 200.21186401910828,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "snes": {
+      "reference": "supported-consoles/Nintendo/Super Famicom - SNES/reference/snes-controller.png",
+      "referenceSha256": "4ff787b9beccdf47f8e12213df59b7cc704dde1ed55117ddad4c8d0c0a6506e8",
+      "referenceCredit": "- [snes-controller.png](snes-controller.png) — 30 Jahre Super Nintendo Entertainment System - Retro-Review - game2gether — [source page](https://game2gether.de/hardware/super-nintendo-entertainment-system-retro-review/)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/snes/button-a.svg",
+          "x": 805.876180084507,
+          "y": 79.22350454929577,
+          "width": 171.03882481690144,
+          "height": 280.1678909577465,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "decorations/snes/button-b.svg",
+          "x": 660.0209859014085,
+          "y": 220.356767971831,
+          "width": 257.0828961971831,
+          "height": 190.9758657464789,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "decorations/snes/button-x.svg",
+          "x": 660.5456448169014,
+          "y": 28.331584399999997,
+          "width": 255.50891928169017,
+          "height": 192.02518354285715,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y": {
+          "svg": "decorations/snes/button-y.svg",
+          "x": 599.1605458888889,
+          "y": 78.69884544444444,
+          "width": 169.46484802777778,
+          "height": 281.7418680833333,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "start": {
+          "svg": "decorations/snes/start.svg",
+          "x": 473.4159725769231,
+          "y": 217.24230825,
+          "width": 83.55455020769232,
+          "height": 102.6350655,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "select": {
+          "svg": "decorations/snes/select.svg",
+          "x": 364.3213565769231,
+          "y": 217.24230825,
+          "width": 83.55455020769232,
+          "height": 102.6350655,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "dpad": {
+          "svg": "decorations/snes/dpad.svg",
+          "x": 97.53622677707007,
+          "y": 101.35008273913044,
+          "width": 231.31861885350318,
+          "height": 236.71641381987578,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gb": {
+      "reference": "supported-consoles/Nintendo/Game Boy family/reference/game-boy.jpg",
+      "referenceSha256": "14c34c394d1506e4ccfd6560f85f1ca35b414d577eba88ad5008314867a75a11",
+      "referenceCredit": "- [game-boy.jpg](game-boy.jpg) — 01. Original Gameboy dmg-01 (fat gameboy) – Geek Inventory — [source page](https://www.geekinventory.co.nz/products/original-gameboy-dmg-01-fat-gameboy)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/gb/button-a.svg",
+          "x": 786.3485018818461,
+          "y": 963.374029071616,
+          "width": 154.82796949661537,
+          "height": 197.00332948224,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/gb/button-b.svg",
+          "x": 625.4162045207679,
+          "y": 1039.9556046579844,
+          "width": 150.38845715404798,
+          "height": 200.3329636197209,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "decorations/gb/start.svg",
+          "x": 468.5341907,
+          "y": 1291.3411737692309,
+          "width": 132.81924426,
+          "height": 134.1695356923077,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "select": {
+          "svg": "decorations/gb/select.svg",
+          "x": 296.0792017,
+          "y": 1291.3411737692309,
+          "width": 132.81924426,
+          "height": 134.1695356923077,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "dpad": {
+          "svg": "decorations/gb/dpad.svg",
+          "x": 54.384018297674416,
+          "y": 941.1764702976743,
+          "width": 296.33740240465113,
+          "height": 296.33740240465113,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "gba": {
+      "reference": "supported-consoles/Nintendo/Game Boy Advance family/reference/game-boy-advance.jpg",
+      "referenceSha256": "0b43a9cd69174dc84b922d27fdfc2d76ff70afbf7c061d30d158a7bd6c6b8da1",
+      "referenceCredit": "- [game-boy-advance.jpg](game-boy-advance.jpg) — Game Boy Advance Consoles \\| Buy GBA & GBA SP Systems — [source page](https://www.gamersgoretro.com/collections/game-boy-advance-consoles)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/gba/button-a.svg",
+          "x": 878.6982252340425,
+          "y": 204.14201224444446,
+          "width": 68.63905353191488,
+          "height": 66.27218951111111,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/gba/button-b.svg",
+          "x": 786.3905322340426,
+          "y": 234.91124224444445,
+          "width": 68.63905353191488,
+          "height": 66.27218951111111,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "decorations/gba/start.svg",
+          "x": 101.775148,
+          "y": 344.37869804347827,
+          "width": 112.42603586956521,
+          "height": 59.17159782608695,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "select": {
+          "svg": "decorations/gba/select.svg",
+          "x": 101.775148,
+          "y": 398.816568,
+          "width": 112.42603586956521,
+          "height": 57.988165869565215,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "decorations/gba/dpad.svg",
+          "x": 51.47928959523809,
+          "y": 174.556212625,
+          "width": 153.84615380952383,
+          "height": 147.92899375,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "pce": {
+      "reference": "supported-consoles/Hudson Soft - NEC/PC Engine - TurboGrafx-16/reference/pc-engine-turbopad.jpg",
+      "referenceSha256": "1e947e2967532fa61f819e9c0ebc5c69f23a10b57a3e77e7e3561b9dba7ecc3c",
+      "referenceCredit": "- [pc-engine-turbopad.jpg](pc-engine-turbopad.jpg) — Buy PC Engine Turbo Pad Grey/Orange - used / loose (PC Engine HuCard Japanese import) - nin-nin-game.com — [source page](https://www.nin-nin-game.com/en/pc-engine-hu-card/75747-pc-engine-turbo-pad-grey-orange-pce-used-loose-en.html)\n",
+      "controls": {
+        "I": {
+          "svg": "decorations/pce/button-i.svg",
+          "x": 811.79775325,
+          "y": 234.83146090769233,
+          "width": 102.80898825,
+          "height": 168.53932615384616,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "II": {
+          "svg": "decorations/pce/button-ii.svg",
+          "x": 696.6292135,
+          "y": 234.83146090769233,
+          "width": 99.9999995,
+          "height": 168.53932615384616,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "SELECT": {
+          "svg": "decorations/pce/select.svg",
+          "x": 396.06741574999995,
+          "y": 337.64044952941174,
+          "width": 86.5168535,
+          "height": 60.1123608235294,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "RUN": {
+          "svg": "decorations/pce/run.svg",
+          "x": 518.53932575,
+          "y": 337.64044952941174,
+          "width": 86.5168535,
+          "height": 63.4831474117647,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "decorations/pce/dpad.svg",
+          "x": 51.123595129870125,
+          "y": 167.41573032258066,
+          "width": 282.58426988311686,
+          "height": 256.7415724870968,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "genesis": {
+      "reference": "supported-consoles/Sega/Genesis - Mega Drive/reference/genesis-3-button.jpg",
+      "referenceSha256": "7b84c77277f1e82baec77a58b4f03e0d07ffbb61b82b7e75060eef55e63684e5",
+      "referenceCredit": "- [genesis-3-button.jpg](genesis-3-button.jpg) — Sega Genesis 3-button controller — DKOldies image — [source page](https://cdn11.bigcommerce.com/s-ymgqt/images/stencil/original/products/47196/71640/genesis_3_button__84858.1741978578.jpg?c=2)\n- [genesis-6-button.jpg](genesis-6-button.jpg) — Sega Genesis 6-button controller — The Video Game Company — [source page](https://www.thevideogamecompany.com/products/sega-genesis-6-button-controller-gamepad-mk-1653)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/genesis/button-a.svg",
+          "x": 623.362445404762,
+          "y": 288.2096074047619,
+          "width": 113.53711819047619,
+          "height": 113.53711819047619,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/genesis/button-b.svg",
+          "x": 723.7991264047619,
+          "y": 236.8995633902439,
+          "width": 113.53711819047619,
+          "height": 111.35371221951219,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "decorations/genesis/button-c.svg",
+          "x": 826.4192143975903,
+          "y": 193.2314414047619,
+          "width": 112.44541520481928,
+          "height": 113.53711819047619,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "start": {
+          "svg": "decorations/genesis/start.svg",
+          "x": 662.8796967692308,
+          "y": 114.72859977419355,
+          "width": 106.19111546153847,
+          "height": 71.4889424516129,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "dpad": {
+          "svg": "decorations/genesis/dpad.svg",
+          "x": 122.81659341666668,
+          "y": 179.58515241666666,
+          "width": 219.43231416666669,
+          "height": 219.43231416666669,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "START": {
+          "svg": "decorations/genesis/start.svg",
+          "x": 662.8796967692308,
+          "y": 114.72859977419355,
+          "width": 106.19111546153847,
+          "height": 71.4889424516129,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "genesis6": {
+      "reference": "supported-consoles/Sega/Genesis - Mega Drive/reference/genesis-6-button.jpg",
+      "referenceSha256": "ff0b8f8a288ba8857b23dd7a2835b0338a51e7da36f1603d8870f54989f966f0",
+      "referenceCredit": "- [genesis-3-button.jpg](genesis-3-button.jpg) — Sega Genesis 3-button controller — DKOldies image — [source page](https://cdn11.bigcommerce.com/s-ymgqt/images/stencil/original/products/47196/71640/genesis_3_button__84858.1741978578.jpg?c=2)\n- [genesis-6-button.jpg](genesis-6-button.jpg) — Sega Genesis 6-button controller — The Video Game Company — [source page](https://www.thevideogamecompany.com/products/sega-genesis-6-button-controller-gamepad-mk-1653)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/genesis6/button-a.svg",
+          "x": 603.9823005000001,
+          "y": 280.973451625,
+          "width": 137.16814170588236,
+          "height": 146.01769875,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "B": {
+          "svg": "decorations/genesis6/button-b.svg",
+          "x": 703.5398224999999,
+          "y": 253.6873155510204,
+          "width": 137.90560531,
+          "height": 123.89380457142859,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C": {
+          "svg": "decorations/genesis6/button-c.svg",
+          "x": 806.047198,
+          "y": 201.32743399999998,
+          "width": 144.542772,
+          "height": 144.542772,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "decorations/genesis6/button-x.svg",
+          "x": 615.0442478108108,
+          "y": 186.578171,
+          "width": 96.60766893243243,
+          "height": 92.92035415384615,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "decorations/genesis6/button-y.svg",
+          "x": 682.1533919999999,
+          "y": 140.855457,
+          "width": 115.044248,
+          "height": 114.30678487179486,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Z": {
+          "svg": "decorations/genesis6/button-z.svg",
+          "x": 767.699115,
+          "y": 115.78171100000002,
+          "width": 115.044248,
+          "height": 103.24483794871794,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "START": {
+          "svg": "decorations/genesis6/start.svg",
+          "x": 424.04129750000004,
+          "y": 192.47787573333335,
+          "width": 150.442478,
+          "height": 87.75811286666666,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "decorations/genesis6/dpad.svg",
+          "x": 132.74336322047245,
+          "y": 141.59292025,
+          "width": 231.5634215590551,
+          "height": 227.1386425,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "neogeo": {
+      "reference": "supported-consoles/SNK/Neo Geo AES/reference/neo-geo-aes-arcade-stick.webp",
+      "referenceSha256": "b93b2cfce75f6c30d05ff515aa208b23cfea123d70fdc55c90a4e4e92adbd6af",
+      "referenceCredit": "- [neo-geo-aes-arcade-stick.webp](neo-geo-aes-arcade-stick.webp) — Neo Geo AES - Konsole 10V + Original Arcade Stick + Zubehör (JAP Version) (gebraucht) \\| Konsolenkost — [source page](https://www.konsolenkost.de/neo-geo-aes-konsole-inkl-original-arcade-stick-zubehoer-gebraucht_1036671_34577/)\n",
+      "controls": {
+        "dpad": {
+          "svg": "decorations/neogeo/joystick-ball.svg",
+          "x": 186.45833295604396,
+          "y": 182.29166704081632,
+          "width": 119.7916670879121,
+          "height": 127.08333291836733,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "decorations/neogeo/button-a.svg",
+          "x": 503.64583308441564,
+          "y": 306.24999996052634,
+          "width": 140.6249994155844,
+          "height": 110.41666713157896,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/neogeo/button-b.svg",
+          "x": 545.3124998618421,
+          "y": 218.75000004054053,
+          "width": 151.5625006381579,
+          "height": 126.04166612162163,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C": {
+          "svg": "decorations/neogeo/button-c.svg",
+          "x": 610.4166666666666,
+          "y": 142.70833296052632,
+          "width": 144.79166666666669,
+          "height": 128.1250005394737,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "D": {
+          "svg": "decorations/neogeo/button-d.svg",
+          "x": 695.8333335,
+          "y": 55.20833366666667,
+          "width": 158.333334,
+          "height": 132.29166666666669,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "START": {
+          "svg": "decorations/neogeo/start.svg",
+          "x": 500.0,
+          "y": 41.66666703846154,
+          "width": 101.04166666666667,
+          "height": 79.16666569230769,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "SELECT": {
+          "svg": "decorations/neogeo/select.svg",
+          "x": 392.70833329310346,
+          "y": 66.66666633333332,
+          "width": 75.0000004137931,
+          "height": 54.68750000000001,
+          "rotation": 0,
+          "zIndex": 5
+        }
+      }
+    },
+    "ngp": {
+      "reference": "supported-consoles/SNK/Neo Geo Pocket/reference/neo-geo-pocket.jpg",
+      "referenceSha256": "1a54173e95cc2b27b5c329e83d474f9853505e25d040ec0c5c66418394b87af3",
+      "referenceCredit": "- [neo-geo-pocket.jpg](neo-geo-pocket.jpg) — File:Neo Geo Pocket Flat Front.jpg - Wikimedia Commons — [source page](https://commons.wikimedia.org/wiki/File%3ANeo_Geo_Pocket_Flat_Front.jpg)",
+      "controls": {
+        "dpad": {
+          "svg": "decorations/ngp/thumbstick.svg",
+          "x": 88.4177871043956,
+          "y": 161.8407441648936,
+          "width": 117.89038279120878,
+          "height": 120.99276067021277,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "decorations/ngp/button-a.svg",
+          "x": 776.6287486865672,
+          "y": 218.20062064615385,
+          "width": 85.83247162686567,
+          "height": 83.76421970769229,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/ngp/button-b.svg",
+          "x": 881.0754916865673,
+          "y": 142.70941066666666,
+          "width": 85.83247162686567,
+          "height": 84.79834566666666,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "OPTION": {
+          "svg": "decorations/ngp/option.svg",
+          "x": 912.6163394615385,
+          "y": 47.052740375,
+          "width": 34.12616307692308,
+          "height": 36.19441625,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "ngpc": {
+      "reference": "supported-consoles/SNK/Neo Geo Pocket Color/reference/neo-geo-pocket-color.jpg",
+      "referenceSha256": "e6a878b9cf76f837655af3c3a754c5a05be93f185799fdd22f566c254ca6eb8a",
+      "referenceCredit": "- [neo-geo-pocket-color.jpg](neo-geo-pocket-color.jpg) — Neo Geo Pocket Color Handheld Console (Carbon Black) - Neo Geo Pocket  – A & C Games — [source page](https://acgamesonline.com/products/neo-geo-pocket-color-handheld-console-neo-geo-pocket-color-pre-owned)\n",
+      "controls": {
+        "dpad": {
+          "svg": "decorations/ngpc/thumbstick.svg",
+          "x": 82.29813703846153,
+          "y": 201.34575609375,
+          "width": 118.01242292307693,
+          "height": 123.18840581250001,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "decorations/ngpc/button-a.svg",
+          "x": 776.9151135849057,
+          "y": 223.08488654629627,
+          "width": 68.32298083018867,
+          "height": 69.35817790740741,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/ngpc/button-b.svg",
+          "x": 873.1884055849057,
+          "y": 155.7971015462963,
+          "width": 68.32298083018867,
+          "height": 69.35817790740741,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "OPTION": {
+          "svg": "decorations/ngpc/option.svg",
+          "x": 883.540372576923,
+          "y": 49.171842625000004,
+          "width": 34.161490846153846,
+          "height": 36.23188375,
+          "rotation": 0,
+          "zIndex": 4
+        }
+      }
+    },
+    "wonderswan": {
+      "reference": "supported-consoles/Bandai/WonderSwan/reference/wonderswan-handheld.jpg",
+      "referenceSha256": "53be42faa98323faf306e80f34a54c7efaa3ea441d31b59c0022e12a3ae117c7",
+      "referenceCredit": "- [wonderswan-handheld.jpg](wonderswan-handheld.jpg) — JUNK WonderSwan Console Not working SW-001 Frozen Mint 29004824279 Bandai ws \\| eBay — [source page](https://www.ebay.com/itm/364262965485)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/wonderswan/a.svg",
+          "x": 889.9903864210527,
+          "y": 380.68537952941176,
+          "width": 76.75438615789474,
+          "height": 88.13456894117647,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "B": {
+          "svg": "decorations/wonderswan/b.svg",
+          "x": 831.0161517462686,
+          "y": 438.15945598305086,
+          "width": 87.20666050746267,
+          "height": 74.9748470338983,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "START": {
+          "svg": "decorations/wonderswan/start.svg",
+          "x": 468.6073061914894,
+          "y": 507.42009125,
+          "width": 66.21004561702128,
+          "height": 33.1050225,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "X1": {
+          "svg": "decorations/wonderswan/x1.svg",
+          "x": 117.55752552941178,
+          "y": 360.9667772068965,
+          "width": 88.13456894117647,
+          "height": 75.25061658620689,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X2": {
+          "svg": "decorations/wonderswan/x2.svg",
+          "x": 178.1806587105263,
+          "y": 404.3134381,
+          "width": 75.33578957894737,
+          "height": 87.4918458,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X3": {
+          "svg": "decorations/wonderswan/x3.svg",
+          "x": 125.02882727272727,
+          "y": 461.48317240740744,
+          "width": 87.46137145454544,
+          "height": 73.98951518518518,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X4": {
+          "svg": "decorations/wonderswan/x4.svg",
+          "x": 75.7295435,
+          "y": 405.1408462608696,
+          "width": 73.807275,
+          "height": 87.73961547826086,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "Y1": {
+          "svg": "decorations/wonderswan/y1.svg",
+          "x": 101.1466640597015,
+          "y": 78.821483,
+          "width": 89.56359788059702,
+          "height": 78.27788699999999,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "Y2": {
+          "svg": "decorations/wonderswan/y2.svg",
+          "x": 164.00304414285714,
+          "y": 124.6754405882353,
+          "width": 77.05479471428572,
+          "height": 89.3096968235294,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y3": {
+          "svg": "decorations/wonderswan/y3.svg",
+          "x": 107.53204047826087,
+          "y": 183.97845130555555,
+          "width": 90.11095704347827,
+          "height": 76.29728238888889,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y4": {
+          "svg": "decorations/wonderswan/y4.svg",
+          "x": 57.89348096610169,
+          "y": 126.57802858823528,
+          "width": 76.18411906779662,
+          "height": 89.3096968235294,
+          "rotation": 0,
+          "zIndex": 3
+        }
+      }
+    },
+    "wonderswancolor": {
+      "reference": "supported-consoles/Bandai/WonderSwan Color/reference/wonderswan-color-handheld.jpg",
+      "referenceSha256": "9574caca7c4d1d7034988383bed8bd005a4635a705ccb1ba16ba42334d9d1e8f",
+      "referenceCredit": "- [wonderswan-color-handheld.jpg](wonderswan-color-handheld.jpg) — WonderSwan Color Console PEARL PINK WSC-001 Boxed Bandai 0200146970 ws \\| eBay — [source page](https://www.ebay.com/itm/303200223190)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/wonderswancolor/a.svg",
+          "x": 905.4103124705882,
+          "y": 369.2005179677419,
+          "width": 47.20406705882353,
+          "height": 60.98168006451612,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "B": {
+          "svg": "decorations/wonderswancolor/b.svg",
+          "x": 847.9316010564517,
+          "y": 424.16368950000003,
+          "width": 61.852846887096774,
+          "height": 48.558144,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "START": {
+          "svg": "decorations/wonderswancolor/start.svg",
+          "x": 409.0909095,
+          "y": 489.89898941176466,
+          "width": 61.728395,
+          "height": 31.425365176470585,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "X1": {
+          "svg": "decorations/wonderswancolor/x1.svg",
+          "x": 105.73722135593219,
+          "y": 341.37205346,
+          "width": 63.3572072881356,
+          "height": 45.79124608,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X2": {
+          "svg": "decorations/wonderswancolor/x2.svg",
+          "x": 163.9105171875,
+          "y": 381.75577577586205,
+          "width": 48.020716625,
+          "height": 61.825147448275864,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "X3": {
+          "svg": "decorations/wonderswancolor/x3.svg",
+          "x": 107.00585058196721,
+          "y": 437.7061428469388,
+          "width": 62.92432583606557,
+          "height": 46.72576130612245,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X4": {
+          "svg": "decorations/wonderswancolor/x4.svg",
+          "x": 63.34175079999999,
+          "y": 381.1253209677419,
+          "width": 49.242424400000004,
+          "height": 60.98168006451612,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "Y1": {
+          "svg": "decorations/wonderswancolor/y1.svg",
+          "x": 103.73410016666666,
+          "y": 67.00721835294118,
+          "width": 63.15469566666667,
+          "height": 47.38287029411765,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "Y2": {
+          "svg": "decorations/wonderswancolor/y2.svg",
+          "x": 160.21324366666667,
+          "y": 107.90164862295082,
+          "width": 50.50505066666667,
+          "height": 63.798274754098365,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y3": {
+          "svg": "decorations/wonderswancolor/y3.svg",
+          "x": 104.33430335593219,
+          "y": 165.81666366666667,
+          "width": 63.3572072881356,
+          "height": 48.27688666666667,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "Y4": {
+          "svg": "decorations/wonderswancolor/y4.svg",
+          "x": 59.84270826470588,
+          "y": 107.90164862295082,
+          "width": 49.92737847058824,
+          "height": 63.798274754098365,
+          "rotation": 0,
+          "zIndex": 3
+        }
+      }
+    },
+    "n64": {
+      "reference": "supported-consoles/Nintendo/Nintendo 64/reference/nintendo-64-controller.jpg",
+      "referenceSha256": "b997e5b1be0d118702d3f3b0c6bc600dccefbeff410e991eec9b41880b58df43",
+      "referenceCredit": "- [nintendo-64-controller.jpg](nintendo-64-controller.jpg) — Nintendo 64 controller — A&C Games — [source page](https://acgamesonline.com/products/nintendo-64-controller-black-solid-color-official-n64-colour)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/n64/analog-stick.svg",
+          "x": 419.68911885714283,
+          "y": 487.046631875,
+          "width": 126.42487028571429,
+          "height": 124.35233124999999,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "decorations/n64/button-a.svg",
+          "x": 711.3989634113924,
+          "y": 353.8860104113924,
+          "width": 101.55440417721519,
+          "height": 101.55440417721519,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "decorations/n64/button-b.svg",
+          "x": 636.7875644113924,
+          "y": 279.27461135897437,
+          "width": 101.55440417721519,
+          "height": 100.51813528205128,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "start": {
+          "svg": "decorations/n64/start.svg",
+          "x": 438.34196910810806,
+          "y": 289.1191711081081,
+          "width": 95.33678778378378,
+          "height": 95.33678778378378,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "C↑": {
+          "svg": "decorations/n64/c-up.svg",
+          "x": 803.1088080338983,
+          "y": 167.8756480338983,
+          "width": 75.64766793220339,
+          "height": 75.64766793220339,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "C↓": {
+          "svg": "decorations/n64/c-down.svg",
+          "x": 803.1088079666667,
+          "y": 289.1191709666667,
+          "width": 76.68393806666667,
+          "height": 76.68393806666667,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "C←": {
+          "svg": "decorations/n64/c-left.svg",
+          "x": 740.9326420338982,
+          "y": 225.90673596666664,
+          "width": 75.64766793220339,
+          "height": 76.68393806666667,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "C→": {
+          "svg": "decorations/n64/c-right.svg",
+          "x": 863.73057025,
+          "y": 228.4974093032787,
+          "width": 77.7202075,
+          "height": 78.75647639344263,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "decorations/n64/dpad.svg",
+          "x": 70.69927277741935,
+          "y": 207.29253677741934,
+          "width": 198.56259344516127,
+          "height": 198.56259344516127,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "psx": {
+      "reference": "supported-consoles/Sony/PlayStation/reference/playstation-dualshock.jpg",
+      "referenceSha256": "669ce82790a0bcf21396d56f74e1c417fb3b933d844073115678010e4c4c4d38",
+      "referenceCredit": "- [playstation-dualshock.jpg](playstation-dualshock.jpg) — Original Sony PlayStation 1 Controller (Dualshock) Grau PS1 \\| Konsolenbude.de: Spiele, Konsolen und Zubehör — [source page](https://www.konsolenbude.de/PlayStation/Original-Sony-PlayStation-1-Controller-Dualshock-Grau-PS1.html)\n",
+      "controls": {
+        "□": {
+          "svg": "decorations/psx/square.svg",
+          "x": 673.2613906293104,
+          "y": 153.477218,
+          "width": 116.90647564655173,
+          "height": 143.884892,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "△": {
+          "svg": "decorations/psx/triangle.svg",
+          "x": 736.8105515,
+          "y": 103.1175058983051,
+          "width": 141.48681,
+          "height": 115.70743360169492,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "○": {
+          "svg": "decorations/psx/circle.svg",
+          "x": 822.541966118644,
+          "y": 152.278177,
+          "width": 116.30695398305085,
+          "height": 143.884892,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "×": {
+          "svg": "decorations/psx/cross.svg",
+          "x": 737.410072118644,
+          "y": 236.211031,
+          "width": 142.68585076271188,
+          "height": 143.884892,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "start": {
+          "svg": "decorations/psx/start.svg",
+          "x": 546.6992265,
+          "y": 207.71187916,
+          "width": 86.51615248717948,
+          "height": 60.31759932,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "decorations/psx/select.svg",
+          "x": 372.302158,
+          "y": 210.431654375,
+          "width": 74.340528,
+          "height": 51.55875225,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "dpad": {
+          "svg": "decorations/psx/dpad.svg",
+          "x": 92.47617780434783,
+          "y": 123.92209452158272,
+          "width": 205.35003639130434,
+          "height": 206.57276595683453,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "psp": {
+      "reference": "supported-consoles/Sony/PlayStation Portable - PSP/reference/psp.jpg",
+      "referenceSha256": "3ca62e2f5703244da8e6e34148b44e3cbc8ba5260536dad39fc7cb0d4c79f673",
+      "referenceCredit": "- [psp.jpg](psp.jpg) — Sony PSP 2000 Slim Black Console — [source page](https://www.electronicsflip.com/store.php/electronicsflip/pd10526273/sony-psp-2000-slim-black-console)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/psp/analog-nub.svg",
+          "x": 74.771109,
+          "y": 277.212614,
+          "width": 79.348932,
+          "height": 79.348932,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "□": {
+          "svg": "decorations/psp/square.svg",
+          "x": 806.205493,
+          "y": 153.10274700000002,
+          "width": 59.003052,
+          "height": 57.985758,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "△": {
+          "svg": "decorations/psp/triangle.svg",
+          "x": 866.2258390000001,
+          "y": 97.151577,
+          "width": 56.968464,
+          "height": 56.968464,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "○": {
+          "svg": "decorations/psp/circle.svg",
+          "x": 922.177009,
+          "y": 153.10274700000002,
+          "width": 59.003052,
+          "height": 57.985758,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "×": {
+          "svg": "decorations/psp/cross.svg",
+          "x": 866.2258390000001,
+          "y": 212.10579900000002,
+          "width": 56.968464,
+          "height": 56.968464,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "start": {
+          "svg": "decorations/psp/start.svg",
+          "x": 751.1140478152173,
+          "y": 371.66338569565215,
+          "width": 58.30089736956522,
+          "height": 34.77597460869565,
+          "rotation": 0,
+          "zIndex": 12
+        },
+        "select": {
+          "svg": "decorations/psp/select.svg",
+          "x": 684.4649865510204,
+          "y": 371.1519743043478,
+          "width": 62.52984389795918,
+          "height": 35.79879739130434,
+          "rotation": 0,
+          "zIndex": 11
+        },
+        "dpad": {
+          "svg": "decorations/psp/dpad.svg",
+          "x": 20.36110361971831,
+          "y": 93.57593095804197,
+          "width": 178.88613476056338,
+          "height": 180.21843308391607,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "ds": {
+      "reference": "supported-consoles/Nintendo/Nintendo DS family/reference/nintendo-dsi.jpg",
+      "referenceSha256": "73d31313b2b88d08410993c0e6e09684592c568dce86def1d33ec98f86425c1f",
+      "referenceCredit": "- [nintendo-dsi.jpg](nintendo-dsi.jpg) — Nintendo DSi - Pokémon Central Wiki — [source page](https://wiki.pokemoncentral.it/Nintendo_DSi)\n",
+      "controls": {
+        "A": {
+          "svg": "decorations/ds/button-a.svg",
+          "x": 907.3604063809524,
+          "y": 670.0507613809524,
+          "width": 65.98984723809524,
+          "height": 65.98984723809524,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "decorations/ds/button-b.svg",
+          "x": 851.5228423170731,
+          "y": 724.6192893809524,
+          "width": 64.72081236585366,
+          "height": 65.98984723809524,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "decorations/ds/button-x.svg",
+          "x": 851.5228423170731,
+          "y": 614.2131983809523,
+          "width": 64.72081236585366,
+          "height": 65.98984723809524,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "Y": {
+          "svg": "decorations/ds/button-y.svg",
+          "x": 795.6852793809524,
+          "y": 670.0507613809524,
+          "width": 65.98984723809524,
+          "height": 65.98984723809524,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "decorations/ds/start.svg",
+          "x": 795.685279375,
+          "y": 874.365482375,
+          "width": 38.071066249999994,
+          "height": 38.071066249999994,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "select": {
+          "svg": "decorations/ds/select.svg",
+          "x": 795.685279375,
+          "y": 931.472081375,
+          "width": 38.071066249999994,
+          "height": 38.071066249999994,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "dpad": {
+          "svg": "decorations/ds/dpad.svg",
+          "x": 41.21823349519231,
+          "y": 641.2605344951924,
+          "width": 163.9679320096154,
+          "height": 163.9679320096154,
+          "rotation": 0,
+          "zIndex": 0
+        }
+      }
+    },
+    "3ds": {
+      "reference": "supported-consoles/Nintendo/Nintendo 3DS family/reference/nintendo-3ds.jpg",
+      "referenceSha256": "ba1ab16d11931d501b51b99b745e11523b01546140cd38f2a0d3b96f87e50c38",
+      "referenceCredit": "- [nintendo-3ds.jpg](nintendo-3ds.jpg) — NEW Nintendo 3DS Black System Model Console kisekae Japan Import \\| eBay — [source page](https://www.ebay.com/itm/123369915009)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/3ds/circle-pad.svg",
+          "x": 52.80898837777777,
+          "y": 616.8539323804348,
+          "width": 125.84269724444445,
+          "height": 128.08988823913043,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "A": {
+          "svg": "decorations/3ds/button-a.svg",
+          "x": 909.5505617499999,
+          "y": 707.30337075,
+          "width": 61.7977525,
+          "height": 61.7977525,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "B": {
+          "svg": "decorations/3ds/button-b.svg",
+          "x": 852.24719075,
+          "y": 760.11235975,
+          "width": 61.7977525,
+          "height": 61.7977525,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "X": {
+          "svg": "decorations/3ds/button-x.svg",
+          "x": 852.24719075,
+          "y": 653.37078675,
+          "width": 61.7977525,
+          "height": 61.7977525,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "Y": {
+          "svg": "decorations/3ds/button-y.svg",
+          "x": 796.06741575,
+          "y": 707.30337075,
+          "width": 61.7977525,
+          "height": 61.7977525,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "start": {
+          "svg": "decorations/3ds/start.svg",
+          "x": 800.0000004999999,
+          "y": 888.7640445,
+          "width": 35.955056,
+          "height": 35.955056,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "select": {
+          "svg": "decorations/3ds/select.svg",
+          "x": 800.0000004999999,
+          "y": 948.3146065,
+          "width": 35.955056,
+          "height": 35.955056,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "dpad": {
+          "svg": "decorations/3ds/dpad.svg",
+          "x": 37.80120015044248,
+          "y": 778.8598741681416,
+          "width": 156.60733769911502,
+          "height": 158.05740566371682,
+          "rotation": 0,
+          "zIndex": 1
+        }
+      }
+    }
+  }
+}

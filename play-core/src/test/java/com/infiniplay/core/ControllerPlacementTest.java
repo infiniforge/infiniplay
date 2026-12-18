@@ -37,6 +37,24 @@ public class ControllerPlacementTest {
       }
     }
   }
+  @Test public void decorativeExtentsFitWithoutChangingCapGeometryOrBindings() {
+    var caps=Map.of("B",new ControllerPlacement.Bounds(600,200,80,80),"A",new ControllerPlacement.Bounds(720,160,80,80));
+    var trim=Map.of("B",new ControllerPlacement.Bounds(570,160,140,170),"A",new ControllerPlacement.Bounds(690,120,140,170));
+    for(boolean p:new boolean[]{false,true}) {
+      double w=p?360:800,h=p?800:360;
+      var fit=indexed(ControllerPlacement.fit(PadLayout.defaults(Console.NES,p),caps,w,h,p,false,h*.5,trim));
+      double scale=fit.get("B").size()*Math.min(w,h)/80;
+      assertEquals(120*scale,(fit.get("A").x()-fit.get("B").x())*w,1e-8);
+      assertEquals(-40*scale,(fit.get("A").y()-fit.get("B").y())*h,1e-8);
+      for(String key:List.of("A","B")) {
+        var c=fit.get(key);var cap=caps.get(key);var b=trim.get(key);
+        double left=c.x()*w+(b.x()-cap.centerX())*scale;
+        double top=c.y()*h+(b.y()-cap.centerY())*scale;
+        assertTrue(left>=0 && left+b.width()*scale<=w);
+        assertTrue(top>=0 && top+b.height()*scale<=h);
+      }
+    }
+  }
   @Test public void keypadsAndDualDirectionClustersAreCoherentGroups() {
     assertEquals("keypad",ControllerPlacement.cluster(PadLayout.defaults(Console.JAGUAR,true).stream().filter(c->c.key()>=2000).findFirst().orElseThrow(),false));
     var ws=PadLayout.defaults(Console.WONDERSWAN,true);

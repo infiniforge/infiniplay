@@ -2,6 +2,10 @@ package com.infiniplay
 
 import android.content.res.AssetManager
 import android.graphics.Picture
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.RectF
+import android.util.LruCache
 import android.util.Log
 import com.caverock.androidsvg.SVG
 import com.infiniplay.core.Console
@@ -23,6 +27,21 @@ internal class ControllerArtwork(private val assets: AssetManager) {
             .onFailure { Log.w("InfiniPlay", "Could not load controller artwork layouts", it) }
             .getOrNull()
     }
+    private val decorationIndex by lazy {
+        runCatching { JSONObject(assets.open("controllers/decorations.json").bufferedReader().use {it.readText()}) }
+            .onFailure {Log.w("InfiniPlay", "Could not load controller decorations",it)}.getOrNull()
+    }
+    private val decorationSurfaces = mutableMapOf<Console,Map<String,Surface>>()
+    fun decorations(system: Console): Map<String,Surface> = decorationSurfaces.getOrPut(system) {
+        val profile=index?.getJSONObject("consoles")?.optString(system.name).orEmpty()
+        val data=decorationIndex?.getJSONObject("profiles")?.optJSONObject(profile)?.optJSONObject("controls")
+            ?: return@getOrPut emptyMap()
+        data.keys().asSequence().associateWith {id->
+            val v=data.getJSONObject(id)
+            Surface(v.getString("svg"),ControllerPlacement.Bounds(v.getDouble("x"),v.getDouble("y"),v.getDouble("width"),v.getDouble("height")),v.getDouble("rotation").toFloat(),v.getInt("zIndex"))
+        }
+    }
+
     private val surfaces = mutableMapOf<String, Map<String, Surface>>()
     private val pictures = mutableMapOf<String, Picture?>()
 
@@ -41,6 +60,24 @@ internal class ControllerArtwork(private val assets: AssetManager) {
                 entry.getDouble("rotation").toFloat(),
                 entry.getInt("zIndex"),
             )
+        }
+    }
+
+    private val decorationCache=object:LruCache<String,Bitmap>(8*1024*1024) {
+        override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
+    }
+
+    fun decorationBitmap(surface:Surface, pixels:Float):Bitmap? {
+        val edge=((pixels.toInt()+31)/32*32).coerceIn(32,768)
+        val key="${surface.svg}:$edge"
+        decorationCache.get(key)?.let {return it}
+        val picture=picture(surface)?:return null
+        val largest=maxOf(surface.bounds.width(),surface.bounds.height())
+        val w=(edge*surface.bounds.width()/largest).toInt().coerceAtLeast(1)
+        val h=(edge*surface.bounds.height()/largest).toInt().coerceAtLeast(1)
+        return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawPicture(picture,RectF(0f,0f,w.toFloat(),h.toFloat()))
+            decorationCache.put(key,it)
         }
     }
 

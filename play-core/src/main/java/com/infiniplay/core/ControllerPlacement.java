@@ -31,6 +31,10 @@ public final class ControllerPlacement {
   }
   public static List<PadLayout.Control> fit(List<PadLayout.Control> controls,Map<String,Bounds> surfaces,
       double width,double height,boolean portrait,boolean dual,double displayBottom) {
+    return fit(controls,surfaces,width,height,portrait,dual,displayBottom,Map.of());
+  }
+  public static List<PadLayout.Control> fit(List<PadLayout.Control> controls,Map<String,Bounds> surfaces,
+      double width,double height,boolean portrait,boolean dual,double displayBottom,Map<String,Bounds> decorations) {
     if(width<=0 || height<=0) return controls;
     double shortEdge=Math.min(width,height), pad=shortEdge*.025, gap=shortEdge*.035;
     boolean keypadOnly=controls.size()==16 && controls.stream().allMatch(c->c.kind()==PadLayout.Kind.BUTTON);
@@ -98,8 +102,18 @@ public final class ControllerPlacement {
           boxes.put(c.id(),new Bounds(i*144+60-bw/2,60-bh/2,bw,bh));
         }
       }
-      double l=boxes.values().stream().mapToDouble(Bounds::x).min().orElse(0),t=boxes.values().stream().mapToDouble(Bounds::y).min().orElse(0);
-      double r=boxes.values().stream().mapToDouble(Bounds::right).max().orElse(1),b=boxes.values().stream().mapToDouble(Bounds::bottom).max().orElse(1);
+      var footprints=new ArrayList<Bounds>();
+      for(var c:list) {
+        var box=boxes.get(c.id());footprints.add(box);
+        var source=surfaces.get(c.id());var trim=decorations.get(c.id());
+        if(source!=null && trim!=null) {
+          double ratio=Math.max(box.width(),box.height())/Math.max(source.width(),source.height());
+          footprints.add(new Bounds(box.centerX()+(trim.x()-source.centerX())*ratio,
+              box.centerY()+(trim.y()-source.centerY())*ratio,trim.width()*ratio,trim.height()*ratio));
+        }
+      }
+      double l=footprints.stream().mapToDouble(Bounds::x).min().orElse(0),t=footprints.stream().mapToDouble(Bounds::y).min().orElse(0);
+      double r=footprints.stream().mapToDouble(Bounds::right).max().orElse(1),b=footprints.stream().mapToDouble(Bounds::bottom).max().orElse(1);
       double scale=Math.min(area.width()/(r-l),area.height()/(b-t));
       // Avoid turning a solitary option button into an enormous full-width control.
       double largest=boxes.values().stream().mapToDouble(v->Math.max(v.width(),v.height())).max().orElse(1);

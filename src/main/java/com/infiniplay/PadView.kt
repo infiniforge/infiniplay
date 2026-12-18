@@ -35,8 +35,8 @@ class PadView(context: Context) : ViewGroup(context) {
         for(group in listOf("X","Y","C")) {
             val members=controls.filter {compositeGroup(it)==group}
             if(members.size==4) {
-                val bounds=RectF(rect(members.first()))
-                members.drop(1).forEach {bounds.union(rect(it))}
+                val bounds=RectF(decoratedBounds(members.first()))
+                members.drop(1).forEach {bounds.union(decoratedBounds(it))}
                 result.add(PadLayout.Control("group:$group", "$group directions", PadLayout.Kind.DPAD,
                     if(group=="Y")3 else if(group=="C")4 else 0, 0xff444444.toInt(),
                     (bounds.centerX()/max(1,width)).toDouble(),(bounds.centerY()/max(1,height)).toDouble(),
@@ -101,7 +101,7 @@ class PadView(context: Context) : ViewGroup(context) {
         for(c in directionalControls()) {
             val bar=directionBars[c.id()]?:continue
             bar.visibility=if(controlsVisible && !editing)View.VISIBLE else View.GONE
-            val bounds=rect(c)
+            val bounds=inputRect(c)
             val x=(bounds.right+dp(4)).toInt().coerceIn(0,max(0,width-dp(48)))
             val y=(bounds.centerY()-dp(24)).toInt().coerceIn(0,max(0,height-dp(48)))
             bar.layout(x,y,x+dp(48),y+dp(48))
@@ -138,7 +138,7 @@ class PadView(context: Context) : ViewGroup(context) {
         val density=resources.displayMetrics.density.toDouble()
         val bottom=ScreenLayout.fit(system,max(1,width).toDouble(),max(1,height).toDouble(),portrait,directionStore.gap(system)).last().destination().bottom()
         return ControllerPlacement.fit(PadLayout.defaults(system, portrait),artwork.surfaces(system).mapValues {it.value.bounds},
-            width/density,height/density,portrait,system.dual(),bottom/density)
+            width/density,height/density,portrait,system.dual(),bottom/density,artwork.decorations(system).mapValues {it.value.bounds})
     }
 
     fun screenFooter(portrait: Boolean): Double {
@@ -201,6 +201,7 @@ class PadView(context: Context) : ViewGroup(context) {
     private var dragX = 0f
     private var dragY = 0f
     private var pinchSpan = 0.0
+    private val decorationPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
@@ -224,10 +225,32 @@ class PadView(context: Context) : ViewGroup(context) {
         return RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
     }
 
+    private fun decorationRect(c: PadLayout.Control): RectF? {
+        val cap=artwork.surfaces(system)[c.id()]?.bounds?:return null
+        val trim=artwork.decorations(system)[c.id()]?.bounds?:return null
+        val r=rect(c)
+        val scale=r.width()/cap.width().toFloat()
+        val x=r.centerX()+(trim.x()-cap.centerX()).toFloat()*scale
+        val y=r.centerY()+(trim.y()-cap.centerY()).toFloat()*scale
+        return RectF(x,y,x+trim.width().toFloat()*scale,y+trim.height().toFloat()*scale)
+    }
+
+    private fun decoratedBounds(c: PadLayout.Control) = rect(c).apply {decorationRect(c)?.let {union(it)}}
+    private fun inputRect(c: PadLayout.Control) =
+        if(c.kind()==PadLayout.Kind.DPAD || c.kind()==PadLayout.Kind.STICK)decoratedBounds(c) else rect(c)
+
+    private fun floatingOffset(c: PadLayout.Control): PointF {
+        val grouped=compositeGroup(c)?.let {g->directionalControls().firstOrNull {it.id()=="group:$g"}}
+        val direction=grouped?:c
+        val origin=touch.floatingOrigin(direction.id())?:return PointF(0f,0f)
+        val base=rect(direction)
+        return PointF(origin.x()-base.centerX(),origin.y()-base.centerY())
+    }
+
     fun controllerBounds(): RectF? {
         val first = controls.firstOrNull() ?: return null
-        return rect(first).apply {
-            for (i in 1 until controls.size) union(rect(controls[i]))
+        return decoratedBounds(first).apply {
+            for (i in 1 until controls.size) union(decoratedBounds(controls[i]))
         }
     }
 
@@ -289,16 +312,23 @@ class PadView(context: Context) : ViewGroup(context) {
             }
         if (!controlsVisible) return
         val surfaces = artwork.surfaces(system)
+        val decorations=artwork.decorations(system)
+        // Fixed material and shell legends stay still when their moving keycap depresses.
+        for(c in controls.sortedBy {decorations[it.id()]?.zIndex?:Int.MAX_VALUE}) {
+            val decoration=decorations[c.id()]?:continue
+            val r=decorationRect(c)?:continue
+            val bitmap=artwork.decorationBitmap(decoration,max(r.width(),r.height()))?:continue
+            val shift=floatingOffset(c);r.offset(shift.x,shift.y)
+            val cap=rect(c).apply {offset(shift.x,shift.y)}
+            val save=canvas.save();canvas.rotate(decoration.rotation,cap.centerX(),cap.centerY())
+            canvas.drawBitmap(bitmap,null,r,decorationPaint);canvas.restoreToCount(save)
+        }
         for (slot in controls.indices.sortedBy { surfaces[controls[it].id()]?.zIndex ?: Int.MAX_VALUE }) {
             val c = controls[slot]
             val r = rect(c)
             val grouped=compositeGroup(c)?.let {g->directionalControls().firstOrNull {it.id()=="group:$g"}}
-            val groupOrigin=grouped?.let {touch.floatingOrigin(it.id())}
-            if(groupOrigin!=null && grouped!=null) {
-                val base=rect(grouped);r.offset(groupOrigin.x()-base.centerX(),groupOrigin.y()-base.centerY())
-            }
             val origin = touch.floatingOrigin(c.id())
-            if (origin != null) r.offset(origin.x() - r.centerX(), origin.y() - r.centerY())
+            val offset=floatingOffset(c);r.offset(offset.x,offset.y)
             val button = touch.button(c.id())
             val bitBase=lane(c)*4
             val directionMask=directionBits shr bitBase
@@ -384,8 +414,8 @@ class PadView(context: Context) : ViewGroup(context) {
         if (!controlsVisible) return null
         val ordered = controls.asReversed()
         // Composite directional footprints include the spaces between separate keycaps.
-        if(!editing) directionalControls().firstOrNull {rect(it).contains(x,y)}?.let {return it}
-        ordered.firstOrNull { rect(it).contains(x, y) }?.let { return it }
+        if(!editing) directionalControls().firstOrNull {inputRect(it).contains(x,y)}?.let {return it}
+        ordered.firstOrNull { inputRect(it).contains(x, y) }?.let { return it }
         val fluid = !editing && touchSettings().mode() == TouchController.Mode.FLUID
         if (!editing && (lightGun || system.dual()) &&
             screens.lastOrNull()?.destination()?.contains(x.toDouble(), y.toDouble()) == true) return null
@@ -399,7 +429,7 @@ class PadView(context: Context) : ViewGroup(context) {
         var closestDirection: PadLayout.Control? = null
         var directionDistance = Float.POSITIVE_INFINITY
         for (control in ordered + directionalControls().filter {it.id().startsWith("group:")}) {
-            val bounds = rect(control)
+            val bounds = inputRect(control)
             val dx = abs(x - bounds.centerX())
             val dy = abs(y - bounds.centerY())
             val squared = dx * dx + dy * dy
@@ -488,12 +518,15 @@ class PadView(context: Context) : ViewGroup(context) {
                 val c = hit(event.getX(i), event.getY(i))
                 if (c != null) {
                     if (touch.manages(c)) {
-                        val bounds = rect(c)
+                        val bounds = inputRect(c)
+                        val cap=rect(c)
+                        val rx=max(cap.centerX()-bounds.left,bounds.right-cap.centerX())
+                        val ry=max(cap.centerY()-bounds.top,bounds.bottom-cap.centerY())
                         touch.begin(id, controls.indexOf(c), c,
                             TouchController.Point(event.getX(i), event.getY(i)),
-                            TouchController.Point(bounds.centerX(), bounds.centerY()),
-                            if(c.kind()==PadLayout.Kind.DPAD)max(bounds.width(),bounds.height())/2 else bounds.width()/2,
-                            if(c.kind()==PadLayout.Kind.DPAD)max(bounds.width(),bounds.height())/2 else bounds.height()/2,
+                            TouchController.Point(cap.centerX(), cap.centerY()),
+                            if(c.kind()==PadLayout.Kind.DPAD)max(rx,ry) else rx,
+                            if(c.kind()==PadLayout.Kind.DPAD)max(rx,ry) else ry,
                             18 * resources.displayMetrics.density)
                     } else fingers[id] = c.id()
                 } else if (

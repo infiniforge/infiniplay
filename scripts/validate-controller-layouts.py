@@ -9,19 +9,20 @@ import subprocess
 root=Path(__file__).resolve().parents[1]
 out=root/'build/controller-layouts';out.mkdir(parents=True,exist_ok=True)
 art=json.loads((root/'src/main/assets/controllers/layouts.json').read_text())
+decor=json.loads((root/'src/main/assets/controllers/decorations.json').read_text())
 probe=out/'LayoutProbe.java'
 probe.write_text('''import com.infiniplay.core.*;
 import java.util.*;
 public class LayoutProbe {
  public static void main(String[] args) {
-  var scanner=new Scanner(System.in);var surfaces=new HashMap<String,Map<String,ControllerPlacement.Bounds>>();
+  var scanner=new Scanner(System.in);var surfaces=new HashMap<String,Map<String,ControllerPlacement.Bounds>>();var decorations=new HashMap<String,Map<String,ControllerPlacement.Bounds>>();
   while(scanner.hasNextLine()) {
    var f=scanner.nextLine().split("\\t");
-   if(f[0].equals("S")) {surfaces.computeIfAbsent(f[1],k->new HashMap<>()).put(f[2],new ControllerPlacement.Bounds(Double.parseDouble(f[3]),Double.parseDouble(f[4]),Double.parseDouble(f[5]),Double.parseDouble(f[6])));continue;}
+   if(f[0].equals("S") || f[0].equals("T")) {(f[0].equals("S")?surfaces:decorations).computeIfAbsent(f[1],k->new HashMap<>()).put(f[2],new ControllerPlacement.Bounds(Double.parseDouble(f[3]),Double.parseDouble(f[4]),Double.parseDouble(f[5]),Double.parseDouble(f[6])));continue;}
    var system=Console.valueOf(f[1]);double w=Double.parseDouble(f[2]),h=Double.parseDouble(f[3]);boolean p=w<h;
    var defaults=PadLayout.defaults(system,p);
    double bottom=ScreenLayout.fit(system,w,h,p,system.defaultGap).get(system.dual()?1:0).destination().bottom();
-   var fit=ControllerPlacement.fit(defaults,surfaces.getOrDefault(system.name(),Map.of()),w,h,p,system.dual(),bottom);
+   var fit=ControllerPlacement.fit(defaults,surfaces.getOrDefault(system.name(),Map.of()),w,h,p,system.dual(),bottom,decorations.getOrDefault(system.name(),Map.of()));
    boolean keypad=defaults.size()==16;
    for(var c:fit)System.out.println(String.join("\\t",system.name(),f[2],f[3],c.id(),""+c.x(),""+c.y(),""+c.size(),ControllerPlacement.cluster(c,keypad),c.kind().name()));
   }
@@ -35,6 +36,10 @@ for system in systems:
     profile=art['profiles'].get(art['consoles'].get(system,''),{})
     for name,c in profile.get('controls',{}).items():
         rows.append('\t'.join(map(str,('S',system,name,c['x'],c['y'],c['width'],c['height']))))
+for system in systems:
+    profile=decor['profiles'].get(art['consoles'].get(system,''),{})
+    for name,c in profile.get('controls',{}).items():
+        rows.append('\t'.join(map(str,('T',system,name,c['x'],c['y'],c['width'],c['height']))))
 sizes=[(320,568),(360,800),(412,915),(600,960),(800,1280)]
 sizes += [(h,w) for w,h in sizes]
 for system in systems:
@@ -51,6 +56,13 @@ for line in result.stdout.splitlines():
     box=(x*w-bw/2,y*h-bh/2,bw,bh)
     assert all(v==v for v in box), (system,name,box)
     assert box[0]>=-.01 and box[1]>=-.01 and box[0]+bw<=w+.01 and box[1]+bh<=h+.01,(system,w,h,name,box)
+    trim=decor['profiles'].get(art['consoles'].get(system,''),{}).get('controls',{}).get(name)
+    if trim and surface:
+        scale=bw/surface['width']
+        dx=x*w+(trim['x']-surface['x']-surface['width']/2)*scale
+        dy=y*h+(trim['y']-surface['y']-surface['height']/2)*scale
+        dw,dh=trim['width']*scale,trim['height']*scale
+        assert dx>=-.01 and dy>=-.01 and dx+dw<=w+.01 and dy+dh<=h+.01,(system,w,h,name,'decoration outside safe view',(dx,dy,dw,dh))
     layouts[system,w,h].append((name,box,cluster))
 for (system,w,h),controls in layouts.items():
     by_group=collections.defaultdict(list)

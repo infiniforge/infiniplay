@@ -1,0 +1,480 @@
+{
+  "nes": {
+    "ring": 0.1,
+    "plates": [
+      {
+        "controls": [
+          "button-b"
+        ],
+        "bounds": [
+          637,
+          299,
+          108,
+          108
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.08
+      },
+      {
+        "controls": [
+          "button-a"
+        ],
+        "bounds": [
+          760,
+          299,
+          108,
+          108
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.08
+      },
+      {
+        "controls": [
+          "select",
+          "start"
+        ],
+        "bounds": [
+          334,
+          304,
+          265,
+          96
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.12
+      }
+    ],
+    "labels": {
+      "button-b": [
+        [
+          710,
+          412,
+          48,
+          29,
+          "red"
+        ]
+      ],
+      "button-a": [
+        [
+          833,
+          412,
+          48,
+          29,
+          "red"
+        ]
+      ],
+      "select": [
+        [
+          343,
+          250,
+          123,
+          39,
+          "red"
+        ]
+      ],
+      "start": [
+        [
+          481,
+          250,
+          109,
+          39,
+          "red"
+        ]
+      ]
+    }
+  },
+  "snes": {
+    "plates": [
+      {
+        "controls": [
+          "dpad"
+        ],
+        "bounds": [
+          118,
+          150,
+          220,
+          225
+        ]
+      },
+      {
+        "controls": [
+          "button-a",
+          "button-b",
+          "button-x",
+          "button-y"
+        ],
+        "bounds": [
+          596,
+          80,
+          360,
+          365
+        ]
+      }
+    ],
+    "labels": {
+      "select": [
+        [
+          373,
+          333,
+          79,
+          31,
+          "dark"
+        ]
+      ],
+      "start": [
+        [
+          478,
+          333,
+          78,
+          31,
+          "dark"
+        ]
+      ]
+    }
+  },
+  "jaguar": {
+    "ring": 0.1,
+    "plates": [
+      {
+        "controls": [
+          "dpad"
+        ],
+        "bounds": [
+          163,
+          181,
+          194,
+          173
+        ]
+      },
+      {
+        "controls": [
+          "key-1",
+          "key-2",
+          "key-3",
+          "key-4",
+          "key-5",
+          "key-6",
+          "key-7",
+          "key-8",
+          "key-9",
+          "key-star",
+          "key-0",
+          "key-pound"
+        ],
+        "bounds": [
+          295,
+          456,
+          420,
+          319
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.13
+      }
+    ],
+    "labels": {
+      "button-a": [
+        [
+          720,
+          158,
+          40,
+          27,
+          "light"
+        ]
+      ],
+      "button-b": [
+        [
+          651,
+          218,
+          40,
+          30,
+          "light"
+        ]
+      ],
+      "button-c": [
+        [
+          592,
+          287,
+          37,
+          28,
+          "light"
+        ]
+      ],
+      "pause": [
+        [
+          393,
+          293,
+          45,
+          63,
+          "light"
+        ]
+      ],
+      "option": [
+        [
+          460,
+          294,
+          46,
+          62,
+          "light"
+        ]
+      ]
+    }
+  },
+  "vectrex": {
+    "plates": [
+      {
+        "controls": [
+          "stick-cap"
+        ],
+        "bounds": [
+          270,
+          314,
+          144,
+          132
+        ]
+      }
+    ],
+    "labels": {
+      "button-1": [
+        [
+          485,
+          405,
+          20,
+          28,
+          "red"
+        ]
+      ],
+      "button-2": [
+        [
+          568,
+          405,
+          20,
+          28,
+          "red"
+        ]
+      ],
+      "button-3": [
+        [
+          651,
+          405,
+          20,
+          28,
+          "red"
+        ]
+      ],
+      "button-4": [
+        [
+          734,
+          405,
+          20,
+          28,
+          "red"
+        ]
+      ]
+    }
+  },
+  "gb": {
+    "labels": {
+      "button-a": [
+        [
+          783,
+          1181,
+          100,
+          72,
+          "blue"
+        ]
+      ],
+      "button-b": [
+        [
+          632,
+          1242,
+          100,
+          72,
+          "blue"
+        ]
+      ],
+      "select": [
+        [
+          292,
+          1408,
+          132,
+          51,
+          "blue"
+        ]
+      ],
+      "start": [
+        [
+          450,
+          1408,
+          132,
+          51,
+          "blue"
+        ]
+      ]
+    }
+  },
+  "gba": {
+    "plates": [
+      {
+        "controls": [
+          "start"
+        ],
+        "bounds": [
+          166,
+          650,
+          70,
+          37
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.35
+      },
+      {
+        "controls": [
+          "select"
+        ],
+        "bounds": [
+          166,
+          696,
+          70,
+          37
+        ],
+        "shape": "rounded-rectangle",
+        "radius": 0.35
+      }
+    ]
+  },
+  "ds": {
+    "labels": {
+      "start": [
+        [
+          763,
+          714,
+          86,
+          27,
+          "dark"
+        ]
+      ],
+      "select": [
+        [
+          763,
+          759,
+          86,
+          27,
+          "dark"
+        ]
+      ]
+    }
+  },
+  "3ds": {
+    "labels": {
+      "start": [
+        [
+          797,
+          831,
+          84,
+          27,
+          "light"
+        ]
+      ],
+      "select": [
+        [
+          797,
+          884,
+          84,
+          27,
+          "light"
+        ]
+      ]
+    }
+  },
+  "pce": {
+    "labels": {
+      "select": [
+        [
+          408,
+          782,
+          83,
+          35,
+          "midlight"
+        ]
+      ],
+      "run": [
+        [
+          516,
+          782,
+          83,
+          35,
+          "midlight"
+        ]
+      ],
+      "button-ii": [
+        [
+          673,
+          650,
+          100,
+          61,
+          "red"
+        ]
+      ],
+      "button-i": [
+        [
+          778,
+          650,
+          99,
+          61,
+          "red"
+        ]
+      ]
+    },
+    "plates": [
+      {
+        "controls": [
+          "dpad"
+        ],
+        "bounds": [
+          108,
+          595,
+          247,
+          225
+        ]
+      }
+    ]
+  },
+  "atari2600": {
+    "plates": [
+      {
+        "controls": [
+          "joystick-handle"
+        ],
+        "bounds": [
+          294,
+          272,
+          454,
+          454
+        ]
+      }
+    ]
+  },
+  "3do": {
+    "autoInk": "light"
+  },
+  "saturn": {
+    "autoInk": "midlight"
+  },
+  "genesis6": {
+    "autoInk": "midlight"
+  },
+  "neogeo": {
+    "autoInk": "midlight"
+  },
+  "mastersystem": {
+    "autoInk": "light"
+  },
+  "sg1000": {
+    "autoInk": "blue"
+  },
+  "gamegear": {
+    "autoInk": "light"
+  },
+  "psx": {
+    "autoInk": "dark"
+  }
+}
