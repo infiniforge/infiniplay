@@ -27,6 +27,8 @@ public final class PadLayout {
     }
   }
   public static List<Control> defaults(Console system, boolean portrait) {
+    var modern=ModernLayouts.create(system,portrait);
+    if(modern!=null)return modern;
     var extended=ExtendedLayouts.create(system,portrait);
     if(extended!=null) return extended;
     List<Control> vintage = VintageLayouts.create(system, portrait);

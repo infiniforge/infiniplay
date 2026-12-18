@@ -1,10 +1,10 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.5.13 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.6.0 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
 - Vectrex cartridges use bundled VecX with an analog joystick, four numbered buttons and a tall display. Select `.vec` ROMs; supply your own 8,192-byte `vecx.bin` when prompted. Vectrex playback was confirmed by the user on 2026-12-04.
-- Twenty-six compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS.
+- Thirty compiled-in cores cover [vintage systems and cartridge handhelds](docs/systems.md), including Atari 2600/5200/7800/Lynx, SG-1000/Master System/Game Gear, NES/FDS, GB/GBC, PC Engine/CD, Mega Drive/CD/32X, SNES, Neo Geo AES/MVS, Virtual Boy, GBA, Neo Geo Pocket/Color and WonderSwan/Color, plus N64, PlayStation, PSP, DS and 3DS. [Later console engines](docs/modern-engines.md) add Dreamcast, GameCube, PlayStation 2 and original Xbox.
 - Automatic light-gun detection for known NES, Master System, Genesis and SNES games, with per-game manual overrides and tap/drag aiming. See [touch light guns](docs/lightguns.md).
 - SC-3000 .sc programs through PicoDrive, with hardware and on-screen keyboard input. FCEUmm can connect the Famicom Family BASIC keyboard expansion.
 - Optional Master System paddle control and Genesis Plus GX Mega Mouse, with a touch slider, touchscreen gestures and Android mouse input. See [paddle and mouse controls](docs/paddle-mouse.md).
@@ -19,7 +19,7 @@ Tap Open to browse Virtual root, or Recents/Favorites for their system folders. 
 
 ## Build independently
 
-Install JDK 17+, Android SDK platform 36, Python 3, GNU Make, Clang and Git. Desktop builds also need NDK 27+ and CMake 3.22.1; specify your installed NDK with the Android Gradle toolchain configuration if necessary. The wrapper downloads Gradle/AGP/Kotlin and dependencies. Large PSP/3DS source builds need several GiB of free disk space; `PLAY_NATIVE_JOBS` controls compiler parallelism (default 2). No sibling application source or build artifacts are used.
+Install JDK 17+, Android SDK platform 36, Python 3, GNU Make, Clang and Git. Desktop builds also need NDK 27+ and CMake 3.22.1; specify your installed NDK with the Android Gradle toolchain configuration if necessary. The wrapper downloads Gradle/AGP/Kotlin and dependencies. See [later-engine prerequisites](docs/modern-engines.md#standalone-builds) for Xbox native dependencies and its Android 10/Vulkan requirement. Large core source builds need several GiB of free disk space; `PLAY_NATIVE_JOBS` controls compiler parallelism (default 2). No sibling application source or build artifacts are used.
 
 ```sh
 git clone --recurse-submodules https://github.com/infiniforge/infiniplay.git

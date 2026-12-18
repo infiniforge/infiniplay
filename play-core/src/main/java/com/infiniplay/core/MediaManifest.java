@@ -24,10 +24,12 @@ public final class MediaManifest {
       throw new IllegalArgumentException("Empty media filename");
     return String.join("/", parts);
   }
+  public static String rewriteGdi(String text,java.util.function.UnaryOperator<String> resolve) {return GdiManifest.rewrite(text,resolve);}
   public static List<String> references(String filename, String text) {
     if (text.length() > 1024 * 1024)
       throw new IllegalArgumentException("Media manifest is too large");
     String ext = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    if (ext.equals("gdi")) return GdiManifest.references(text);
     if (ext.equals("ccd")) {
       try {return org.infiniforge.vault.disc.CloneCd.parse(filename,text).references().stream().map(MediaManifest::path).toList();}
       catch(java.io.IOException error){throw new IllegalArgumentException(error.getMessage(),error);}

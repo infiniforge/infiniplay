@@ -45,6 +45,12 @@ public final class Firmware {
         List.of(new Required("neogeo.zip", "Neo Geo MVS BIOS archive", List.of()));
       case "fceumm_fds" ->
         List.of(new Required("disksys.rom", "Famicom Disk System BIOS", List.of(8192L)));
+      case "xemu" -> List.of(
+          new Required("xemu/mcpx_1.0.bin", "Xbox MCPX boot ROM", List.of(512L)),
+          new Required("xemu/Complex_4627v1.03.bin", "Xbox flash BIOS", List.of(262144L,1048576L)));
+      case "flycast" -> List.of(
+          new Required("dc/dc_boot.bin", "Dreamcast boot ROM", List.of(2097152L)),
+          new Required("dc/dc_flash.bin", "Dreamcast flash ROM", List.of(131072L)));
       case "pcsx_rearmed" ->
         List.of(new Required("scph5501.bin",
             "PlayStation BIOS (512 KiB; selected BIOS will use this core filename)",

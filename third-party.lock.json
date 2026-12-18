@@ -162,6 +162,30 @@
       "path": "third_party/vecx",
       "url": "https://github.com/libretro/libretro-vecx.git",
       "commit": "dccff5402a16d1ea7c112095a8e42632bf149506"
+    },
+    {
+      "name": "flycast",
+      "path": "third_party/flycast",
+      "url": "https://github.com/flyinghead/flycast.git",
+      "commit": "fbe185a064750d94dea8d6a81657a1a89b49d1a9"
+    },
+    {
+      "name": "dolphin",
+      "path": "third_party/dolphin",
+      "url": "https://github.com/libretro/dolphin.git",
+      "commit": "255dd775a7b32dd3f92fb6f82a82d2bcf93f8bc0"
+    },
+    {
+      "name": "play_ps2",
+      "path": "third_party/play_ps2",
+      "url": "https://github.com/jpd002/Play-.git",
+      "commit": "c15873b58aeaa6ae6dd0e2886b6d4804afa9c76d"
+    },
+    {
+      "name": "xemu",
+      "path": "third_party/xemu",
+      "url": "https://github.com/WizzardSK/xemu-libretro.git",
+      "commit": "68c4854cbca5421df6a45bf4f76ecafa35ce9234"
     }
   ],
   "vendored_files": [

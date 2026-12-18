@@ -838,6 +838,7 @@ class PlayActivity : Activity() {
                                 "z64",
                                 "n64",
                                 "v64",
+                                "gdi", "cdi", "gcm", "rvz", "gcz", "dol", "xiso",
                                 "cue",
                                 "chd",
                                 "pbp",

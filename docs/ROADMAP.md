@@ -27,7 +27,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [x] Virtual Boy
 - [x] Nintendo 64 — bundled Mupen64Plus-Next
 - [x] Game Boy Advance — bundled mGBA; gpSP remains a manual core import
-- [ ] GameCube
+- [?] GameCube — bundled Dolphin Libretro; generated DOL startup probe, retail/device validation pending
 - [x] Nintendo DS — bundled DeSmuME; DSi support remains unimplemented
 - [?] Nintendo 3DS — bundled Citra; decrypted content and OpenGL ES 3.2 required
 - [ ] Nintendo Wii
@@ -43,7 +43,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [x] 32X
 - [ ] Sega CD + 32X
 - [?] Saturn — bundled Beetle Saturn; BIOS required
-- [ ] Dreamcast
+- [?] Dreamcast — bundled Flycast; generated SH-4 ELF startup probe, retail/device validation pending
 
 ## NEC
 
@@ -63,13 +63,13 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 ## Sony
 
 - [?] PlayStation — bundled PCSX-ReARMed; user BIOS required
-- [ ] PlayStation 2
+- [?] PlayStation 2 — bundled Play!; ART/GLES and generated MIPS program checks, retail/device validation pending
 - [?] PlayStation Portable — bundled PPSSPP
 - [ ] PlayStation Vita
 
 ## Microsoft
 
-- [ ] Original Xbox
+- [?] Original Xbox — bundled xemu Libretro; Vulkan host and native API checks, BIOS/game boot validation pending
 
 ## Other consoles and handhelds
 

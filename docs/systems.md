@@ -29,6 +29,10 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | WonderSwan | Beetle WonderSwan | `.ws` | None |
 | WonderSwan Color | Beetle WonderSwan | `.wsc` | None |
 | Nintendo 64 | Mupen64Plus-Next + GLideN64/HLE RSP | `.z64`, `.n64`, `.v64` | None for ordinary cartridges; 64DD is not exposed |
+| Sega Dreamcast | Flycast, ARM64 JIT/GLES | `.gdi` + tracks, `.cdi`, `.chd`, `.cue`, `.m3u`, homebrew `.elf` | `dc/dc_boot.bin` (2 MiB), `dc/dc_flash.bin` (128 KiB) |
+| Nintendo GameCube | Dolphin Libretro, ARM64 JIT/GLES | `.gcm`, `.iso`, `.rvz`, `.gcz`, `.dol` | Free core data ships with Play |
+| PlayStation 2 | Play!, ARM64 JIT/GLES | `.iso`, `.cue`, `.chd`, homebrew `.elf`; selected PS2 `.cso` | HLE firmware |
+| Original Xbox | xemu Libretro, ARM64 TCG/Vulkan | `.iso`, `.xiso` | Android 10+, compatible Vulkan GPU, `xemu/mcpx_1.0.bin` (512 bytes), `xemu/Complex_4627v1.03.bin` (256 KiB or 1 MiB) |
 | PlayStation | PCSX-ReARMed, ARM64 recompiler/NEON GPU | `.cue` + tracks, `.chd`, `.pbp`, `.m3u`, PS-X `.exe` | `scph5500.bin` / `scph5501.bin` / `scph5502.bin`, 524,288 bytes; only the media region is requested via InfiniSelect |
 | PlayStation Portable | PPSSPP, GLES | `.iso`, `.cso`, `.pbp`, homebrew `.elf` | None; pinned replacement fonts and core data ship with Play |
 | Nintendo DS | DeSmuME, software renderer/ARM interpreter | `.nds` | None for the bundled HLE profile; melonDS remains a firmware-requiring manual alternative |
@@ -119,3 +123,5 @@ Vectrex uses pinned VecX with software vector rendering, a 33:41 display, analog
 Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.
 
 3DO input: the session explicitly connects Opera port 0 as a standard joypad and disables unused ports, with one active input device for compatibility. Touch controls include A/B/C, L/R, P and X plus the D-pad. Native checks inspect Opera’s peripheral bus for every direction/button press and release; game/device controller acceptance remains pending.
+
+See [later-console engines](modern-engines.md) for streaming adapters, Xbox CHD limitations, build prerequisites and validation scope.

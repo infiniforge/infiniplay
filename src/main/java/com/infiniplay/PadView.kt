@@ -123,6 +123,10 @@ class PadView(context: Context) : ViewGroup(context) {
     var selectedId: String? = null
     var pressed: Set<Int> = emptySet()
     var onKeys: (String, Set<Int>) -> Unit = { _, _ -> }
+    var onRightAnalog: (Float, Float) -> Unit = { _, _ -> }
+    private fun stick(control: PadLayout.Control, x: Float, y: Float) {
+        if(control.key()==2) onRightAnalog(x,y) else onAnalog(x,y)
+    }
     var onAnalog: (Float, Float) -> Unit = { _, _ -> }
     var onFrameButton: (Int, Int, TouchController.ButtonState, Boolean) -> Unit = { _, _, _, _ -> }
     var onFramePad: (Int, Float, Float, Boolean) -> Unit = { _, _, _, _ -> }
@@ -156,7 +160,7 @@ class PadView(context: Context) : ViewGroup(context) {
 
         override fun rawDirections() = true
         override fun direction(pointer: Int, control: PadLayout.Control, displacement: TouchController.Point) {
-            if(control.kind()==PadLayout.Kind.STICK) {onAnalog(displacement.x(),displacement.y());return}
+            if(control.kind()==PadLayout.Kind.STICK) {stick(control,displacement.x(),displacement.y());return}
             val settings=touchSettings()
             val gate=gates.getOrPut(control.id()) { DirectionalGate() }
             val value=gate.evaluate(config(control),displacement.x().toDouble(),displacement.y().toDouble(),
@@ -577,7 +581,7 @@ class PadView(context: Context) : ViewGroup(context) {
                 val y = (event.getY(i) - r.centerY()) / (r.height() / 2)
                 when (c.kind()) {
                     PadLayout.Kind.STICK -> {
-                        onAnalog(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
+                        stick(c,x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
                         analog = true
                     }
                     PadLayout.Kind.DPAD -> Unit // Every D-pad is owned by TouchController's angular path.
@@ -597,7 +601,7 @@ class PadView(context: Context) : ViewGroup(context) {
                 if(lightGun) onLightGun(p[0].toFloat(),p[1].toFloat(),true) else onStylus(p[0].toFloat(),p[1].toFloat())
             }
         }
-        if (!analog && !touch.hasAnalogPointer()) onAnalog(0f, 0f)
+        if (!analog && !touch.hasAnalogPointer()) {onAnalog(0f, 0f);onRightAnalog(0f,0f)}
         invalidate()
         return true
     }
@@ -615,6 +619,7 @@ class PadView(context: Context) : ViewGroup(context) {
         fingers.clear()
         stylus = null
         onAnalog(0f, 0f)
+        onRightAnalog(0f,0f)
         if(lightGun) onLightGun(-1f,-1f,false) else onStylus(-10f,-10f)
     }
 

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Check ARM64 packaging, 16 KiB ELF segments and portable native dependencies."""
 from pathlib import Path
-import sys,zipfile,tempfile,subprocess,struct,re,os
+import sys,zipfile,tempfile,subprocess,struct,re,os,json
 ROOT=Path(__file__).resolve().parents[1]
 apk=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'InfiniPlay-debug.apk'
-expected={'vecx','jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','libretrodroid'}
+expected={'vecx','jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','flycast','dolphin','play_ps2','xemu','libretrodroid'}
 names={'lib'+name+'.so'for name in expected}
+xemu_dependencies=json.loads((ROOT/'build/standalone-cores/xemu-dependencies.json').read_text())
+assert xemu_dependencies.pop('xemu_libretro.so')=='libxemu.so'
+assert all(re.fullmatch(r'libplay_xemu_[a-zA-Z0-9_]+\.so',name) for name in xemu_dependencies.values())
+names.update(xemu_dependencies.values())
 # Explicitly declared Vault/Store/Sound native payloads; retain an exact inventory.
 names.update({'libc++_shared.so','lib7-Zip-JBinding.so','libzstd-jni-1.5.7-11.so',
  'libinfiniext.so','libinfiniopenmpt.so','libopenmpt.so','libmpg123.so','libvorbis.so',
  'libvorbisfile.so','libogg.so','libinfinivlcpcm.so','libinfinismaf.so','libvlc.so','libvlcjni.so'})
-allowed={'libc.so','libm.so','libdl.so','libz.so','liblog.so','libandroid.so','libEGL.so','libGLESv2.so','libGLESv3.so','libOpenSLES.so','libmediandk.so'}
+allowed={'libc.so','libm.so','libdl.so','libz.so','liblog.so','libandroid.so','libEGL.so','libGLESv2.so','libGLESv3.so','libOpenSLES.so','libmediandk.so','libvulkan.so'}
 def dex_defines_class(data, descriptor):
     def uint(offset):
         return struct.unpack_from('<I', data, offset)[0]

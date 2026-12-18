@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.5.13"
+        versionCode = 35
+        versionName = "0.6.0"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -131,16 +131,25 @@ tasks.configureEach { if (name.startsWith("configureCMake")) dependsOn(prepareHo
 
 val buildStandaloneCores by
     tasks.registering(Exec::class) {
+        outputs.dir(layout.buildDirectory.dir("standalone-cores/jni"))
+        outputs.file(layout.buildDirectory.file("standalone-cores/xemu-dependencies.json"))
         inputs.files(
             "scripts/build-standalone-cores.py",
+            "scripts/build-xemu-core.py",
+            "xemu-termux-dependencies.json",
             "scripts/source-view.py",
             "third-party.lock.json",
             "src/main/cpp/standalone-overrides.cmake",
+            "src/main/cpp/play_ps2_io.cpp",
             "src/main/cpp/termux-compat/syslog.h",
         )
         outputs.files(
             layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libppsspp.so"),
             layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libcitra.so"),
+            layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libflycast.so"),
+            layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libdolphin.so"),
+            layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libplay_ps2.so"),
+            layout.buildDirectory.file("standalone-cores/jni/arm64-v8a/libxemu.so"),
         )
         doFirst {
             commandLine(

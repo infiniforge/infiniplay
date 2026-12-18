@@ -136,11 +136,13 @@ internal class CdAudioSession private constructor(private val context:Context,pr
         val text=file.readText()
         val audioSectors=if(file.extension.equals("cue",true))CueAudio.audioOnlySectors(text) else emptyMap()
         val audioTails = if (file.extension.equals("cue", true)) CueAudio.trailingRawAudio(text) else emptyMap()
-        val output=if(file.extension.equals("m3u",true)) text.lineSequence().joinToString("\n") {line ->
+        val output=if(file.extension.equals("gdi",true)) {
+            MediaManifest.rewriteGdi(text) {ref->data(inside(file.parentFile!!,ref)).path()}
+        } else if(file.extension.equals("m3u",true)) text.lineSequence().joinToString("\n") {line ->
             val trimmed=line.trim()
             if(trimmed.isEmpty() || trimmed.startsWith("#"))line else {
                 val source=inside(file.parentFile!!,trimmed)
-                if(source.extension.lowercase() in setOf("cue","m3u"))manifest(source).name else data(source).path()
+                if(source.extension.lowercase() in setOf("cue","m3u","gdi"))manifest(source).name else data(source).path()
             }
         } else {
             CueAudio.rewriteFiles(text,
@@ -230,7 +232,7 @@ internal class CdAudioSession private constructor(private val context:Context,pr
             }
             val session=CdAudioSession(context,entry,cancelled,rawPcm)
             try {
-                if(entry.extension.lowercase() in setOf("cue","m3u")) {
+                if(entry.extension.lowercase() in setOf("cue","m3u","gdi")) {
                     session.directory.mkdirs()
                     session.entry=session.manifest(entry)
                 } else if(cdSystem) {

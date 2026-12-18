@@ -42,10 +42,10 @@ internal object RemoteMedia {
         return null
     }
     /** Sparse private scaffolding lets existing metadata parsers keep their local path contract. */
-    fun prepare(node: MediaSources.Node, target: File, root: File, trustSourceSize: Boolean = false): Boolean {
+    fun prepare(node: MediaSources.Node, target: File, root: File, trustSourceSize: Boolean = false, maxBytes: Long = 4L*1024*1024*1024): Boolean {
         val source=node.reference ?: return false
         val size = node.size?.takeIf { trustSourceSize } ?: node.device()?.size ?: return false
-        require(size in 1..(4L*1024*1024*1024))
+        require(size in 1..maxBytes) { "Media file exceeds the selected system's size limit" }
         target.parentFile!!.mkdirs()
         RandomAccessFile(target,"rw").use { it.setLength(size) }
         save(root,target,Reference(source,size,0,size))

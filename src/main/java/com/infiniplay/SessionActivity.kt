@@ -371,7 +371,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         worker.execute {
             val prepared=runCatching {
                 CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
-                    rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems)
+                    rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems || game.system in setOf(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX))
             }
             runOnUiThread {
                 if(isDestroyed || isFinishing) {prepared.getOrNull()?.close();return@runOnUiThread}
@@ -446,6 +446,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
     }
 
     private fun startGame() {
+        // Play! attaches its emulation worker through its public Framework JVM API.
+        if(core.id()=="play_ps2") System.loadLibrary("play_ps2")
+        if(core.id()=="xemu") check(android.os.Build.VERSION.SDK_INT>=29) {"The Xbox core requires Android 10 or newer"}
         cdAudio?.registerNativeFiles()
         val path =
             if (core.bundled()) File(applicationInfo.nativeLibraryDir, core.file()).absolutePath
@@ -470,8 +473,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
             GLRetroViewData(this).apply {
                 coreFilePath = path
                 gameFilePath = cdAudio?.entry?.absolutePath ?: File(filesDir, "games/${game.file}").absolutePath
+                if(core.id()=="xemu") gameFilePath="content://com.infiniplay.emulator-vfs$gameFilePath"
                 systemDirectory =
-                    File(filesDir, "firmware/${core.id()}").apply { mkdirs() }.absolutePath
+                    (when(core.id()) {"xemu"->File(filesDir,"saves/xemu/system");"play_ps2"->File(filesDir,"saves/play_ps2");else->File(filesDir, "firmware/${core.id()}")}).apply { mkdirs() }.absolutePath
                 savesDirectory = ramFile.parentFile!!.apply { mkdirs() }.absolutePath
                 saveRAMState =
                     runCatching {
@@ -531,6 +535,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 onKeys = { s, k -> keys("touch:$s", 0, k) }
                 onAnalog = { x, y ->
                     analog("touch:stick", 0, GLRetroView.MOTION_SOURCE_ANALOG_LEFT, x, y)
+                }
+                onRightAnalog = { x, y ->
+                    analog("touch:right-stick", 0, GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, x, y)
                 }
                 onFrameButton = { slot, key, state, cancelTap ->
                     if (ready && active && !starting && !menu)
@@ -973,7 +980,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
         if (
             !paddleAxis && stick == GLRetroView.MOTION_SOURCE_ANALOG_LEFT &&
-                game.system !in setOf(Console.ATARI5200, Console.N64, Console.PSP, Console.THREEDS)
+                game.system !in setOf(Console.ATARI5200, Console.N64, Console.PSP, Console.THREEDS, Console.DREAMCAST, Console.GAMECUBE, Console.PS2, Console.XBOX)
         ) {
             applyChanges(
                 port,

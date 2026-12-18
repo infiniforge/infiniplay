@@ -27,6 +27,12 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     python3 scripts/test-region-host.py
     python3 scripts/test-touch-host.py
     python3 scripts/test-audio-resume.py
+    python3 scripts/test-ps2-io.py
+    python3 scripts/test-vulkan-host.py
+    python3 scripts/test-modern-art.py --core play_ps2
+    python3 scripts/test-modern-art.py --core xemu
+    timeout 60 python3 scripts/test-xemu-core.py
+    python3 scripts/test-modern-cores.py
     python3 scripts/test-controller-decorations.py
     python3 scripts/validate-controller-layouts.py
     python3 scripts/test-sms-fm.py

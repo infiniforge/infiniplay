@@ -126,7 +126,7 @@ class MediaImport(
         PlayDiagnostics.snapshot("import",mapOf("directory" to id,"name" to item.name,"system" to system.name,"source" to PlayDiagnostics.source(item.authoritativeUri),"stage" to "starting"))
         PlayDiagnostics.event("import.start","name=${item.name} system=$system bytes=${item.sizeBytes}")
         val maxBytes=8L*1024*1024*1024
-        val maxFile=4L*1024*1024*1024
+        val maxFile=if(system in setOf(Console.PS2,Console.XBOX)) maxBytes else 4L*1024*1024*1024
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
@@ -147,10 +147,11 @@ class MediaImport(
                         PlayDiagnostics.event("import.file","file=$safe source bytes=${src.size}")
                         val target=File(directory,safe)
                         val extension=safe.substringAfterLast('.').lowercase()
-                        val positional=system in CdLoading.systems && extension !in setOf("cue","toc","ccd","m3u","nrg","sub")
+                        require(system!=Console.XBOX || extension!="chd") {"This Xbox core requires ISO/XISO for random-access streaming; CHD is not supported through its VFS"}
+                        val positional=system in (CdLoading.systems + setOf(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX)) && extension !in setOf("cue","toc","ccd","m3u","gdi","nrg","sub","elf","dol")
                         if(positional) {
                             progress("Opening random-access media $safe…",null,null)
-                            require(RemoteMedia.prepare(src,target,directory)) {"The selected source cannot provide random access to $safe through InfiniSelect"}
+                            require(RemoteMedia.prepare(src,target,directory,maxBytes=maxFile)) {"The selected source cannot provide random access to $safe through InfiniSelect"}
                             if(media.estimatedDisc && extension=="iso")require(target.length()%2048==0L) {"Estimated ISO track must use 2048-byte sectors"}
                             bytes+=target.length();require(bytes<=maxBytes) {"Media set exceeds 8 GiB"}
                             return safe
@@ -179,7 +180,7 @@ class MediaImport(
                             replacements[safe]=directory.toPath().relativize(cue.toPath()).toString()
                             return replacements.getValue(safe)
                         }
-                        if (extension !in setOf("cue", "toc", "ccd", "m3u")) {
+                        if (extension !in setOf("cue", "toc", "ccd", "m3u", "gdi")) {
                             bytes += MediaSources.copyBounded(src, target, minOf(maxFile, maxBytes - bytes)) { done, total ->
                                 progress("Copying $safe…", done, total)
                             }

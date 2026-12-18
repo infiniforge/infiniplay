@@ -9,6 +9,7 @@ import java.io.File
 
 /** Debug-only, generated-media probe run with ART; no UI, commercial media or installed app required. */
 object MediaImportSmoke {
+ @JvmStatic external fun probeRange(path:String,offset:Long,length:Int):ByteArray?
  @JvmStatic external fun probeData(path:String):ByteArray?
  @JvmStatic external fun probeVfs(path:String,cue:String,corePath:String,raw:Boolean):String?
  @JvmStatic fun main(args:Array<String>) {
@@ -639,6 +640,7 @@ object MediaImportSmoke {
     check(probeVfs(File(session.entry.parentFile,ref).absolutePath,session.entry.absolutePath,args[2],true)==null)
    }
    evidence.appendText("PASS cached encoded audio uses the shared nonblocking reader without reimport\n")
+   ModernDiscSmoke.verify(context,work,evidence)
    MediaHandleSmoke.verify(context,work,evidence)
    CdRelocationSmoke.verify(context,evidence)
    PlayDiagnostics.nativeCapture(context)

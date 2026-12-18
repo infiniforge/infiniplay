@@ -31,18 +31,30 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_infiniplay_MediaImportSmoke_probeV
     retro_vfs_file_handle *a=nullptr,*b=nullptr;
     auto vfs=playPrivateVfsInterface(nullptr);
     do {
-        retro_vfs_interface_info info{4,nullptr};
-        if(Environment::callback_environment(RETRO_ENVIRONMENT_GET_VFS_INTERFACE,&info)) {error="Accepted unsupported VFS v4";break;}
-        info={3,nullptr};
-        if(!Environment::callback_environment(RETRO_ENVIRONMENT_GET_VFS_INTERFACE,&info) || !info.iface || info.required_interface_version!=3) {error="VFS v3 negotiation failed";break;}
+        retro_vfs_interface_info info{5,nullptr};
+        if(Environment::callback_environment(RETRO_ENVIRONMENT_GET_VFS_INTERFACE,&info)) {error="Accepted unsupported VFS v5";break;}
+        info={4,nullptr};
+        if(!Environment::callback_environment(RETRO_ENVIRONMENT_GET_VFS_INTERFACE,&info) || !info.iface || info.required_interface_version!=4) {error="VFS v4 negotiation failed";break;}
         vfs=info.iface;
         a=vfs->open(path,RETRO_VFS_FILE_ACCESS_READ,0);b=vfs->open(path,RETRO_VFS_FILE_ACCESS_READ,0);
         if(!a || !b){error="Could not open PCM through frontend VFS";break;}
         auto size=vfs->size(a);
+        struct Vfs4 {retro_vfs_interface prefix;int (*stat64)(const char*,int64_t*);};
+        int64_t statSize=0;auto extended=reinterpret_cast<Vfs4*>(vfs);
+        if(!extended->stat64 || !(extended->stat64(path,&statSize)&RETRO_VFS_STAT_IS_VALID) || statSize!=size){error="VFS v4 64-bit stat failed";break;}
+        const std::string xboxAlias=std::string("content://com.infiniplay.emulator-vfs")+path;
+        auto aliased=vfs->open(xboxAlias.c_str(),RETRO_VFS_FILE_ACCESS_READ,0);
+        if(!aliased || vfs->size(aliased)!=size){if(aliased)vfs->close(aliased);error="Xbox private VFS alias failed";break;}
+        vfs->close(aliased);
         if(size<=44 || (size-(raw?0:44))%2352){error="Incorrect CD sector/PCM size";break;}
         char head[44];
         if(vfs->read(a,head,44)!=44 || (!raw && (memcmp(head,"RIFF",4) || memcmp(head+8,"WAVE",4)))){error="Missing WAVE header through Android proxy";break;}
         if(vfs->tell(b)!=0 || vfs->seek(a,-4096,RETRO_VFS_SEEK_POSITION_END)!=size-4096){error="Independent VFS cursors/late seek failed";break;}
+        if(size>=192*1024) {
+            std::vector<char> block(192*1024);
+            if(vfs->seek(b,0,RETRO_VFS_SEEK_POSITION_START)!=0 || vfs->read(b,block.data(),block.size())!=(int64_t)block.size()){error="Large VFS read did not complete through bounded transfers";break;}
+            vfs->seek(b,0,RETRO_VFS_SEEK_POSITION_START);
+        }
         char tail[4096];if(vfs->read(a,tail,sizeof(tail))!=sizeof(tail) || vfs->read(a,tail,1)!=0){error="Late positional read or EOF failed";break;}
         std::vector<char> samples((size_t)std::min<int64_t>(4096,size-44));
         if(vfs->seek(b,raw?0:44,RETRO_VFS_SEEK_POSITION_START)!=(raw?0:44) || vfs->read(b,samples.data(),samples.size())!=(int64_t)samples.size()){error="Independent early read failed";break;}
@@ -103,4 +115,20 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_infiniplay_MediaImportSmoke_pro
  char data[32]{};auto n=api->read(stream,data,sizeof(data));api->close(stream);
  if(n!=sizeof(data))return nullptr;
  auto result=env->NewByteArray(sizeof(data));env->SetByteArrayRegion(result,0,sizeof(data),(jbyte*)data);return result;
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_infiniplay_MediaImportSmoke_probeRange(JNIEnv* env,jclass,jstring input,jlong offset,jint length) {
+    if(offset<0 || length<=0 || length>1024*1024)return nullptr;
+    retro_vfs_interface_info info{4,nullptr};
+    if(!Environment::callback_environment(RETRO_ENVIRONMENT_GET_VFS_INTERFACE,&info))return nullptr;
+    const char* path=env->GetStringUTFChars(input,nullptr);
+    auto file=info.iface->open(path,RETRO_VFS_FILE_ACCESS_READ,0);
+    env->ReleaseStringUTFChars(input,path);
+    if(!file)return nullptr;
+    std::vector<char> data(length);jbyteArray result=nullptr;
+    if(info.iface->seek(file,offset,RETRO_VFS_SEEK_POSITION_START)==offset && info.iface->read(file,data.data(),length)==length) {
+        result=env->NewByteArray(length);
+        if(result)env->SetByteArrayRegion(result,0,length,reinterpret_cast<const jbyte*>(data.data()));
+    }
+    info.iface->close(file);return result;
 }

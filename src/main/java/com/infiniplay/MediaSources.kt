@@ -228,7 +228,7 @@ internal class MediaSources(
             return entries.keys.filter {it.startsWith(prefix) && '/' !in it.removePrefix(prefix)}
         }
         fun entry(probe:Boolean,optionalAudio:Boolean): Node {
-            val descriptors = entries.keys.filter { it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
+            val descriptors = entries.keys.filter { it.endsWith(".gdi",true) || it.endsWith(".cue",true) || it.endsWith(".ccd",true) || it.endsWith(".toc",true) || it.endsWith(".m3u",true) }
             require(descriptors.size <= MediaManifest.MAX_FILES) { "Too many media descriptors" }
             if(probe && descriptors.size==1 && entries.keys.all { path ->
                 path==descriptors.single() || !ArchiveMedia.playable(path) || path.substringAfterLast('.').lowercase() in

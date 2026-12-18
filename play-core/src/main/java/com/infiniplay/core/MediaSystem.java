@@ -33,6 +33,10 @@ public final class MediaSystem {
     name = name.substring(name.lastIndexOf('/') + 1);
     String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     return switch (extension) {
+      case "xiso" -> Console.XBOX;
+      case "gdi", "cdi" -> Console.DREAMCAST;
+      case "gcm", "rvz", "gcz", "dol" -> Console.GAMECUBE;
+      case "cso" -> selected == Console.PS2 ? Console.PS2 : Console.PSP;
       case "vec" -> Console.VECTREX;
       case "j64", "jag", "abs", "cof" -> Console.JAGUAR;
       case "ch8", "c8", "hc8" -> Console.CHIP8;
@@ -43,7 +47,6 @@ public final class MediaSystem {
       case "ngc", "ngpc" -> Console.NGPC;
       case "ws" -> Console.WONDERSWAN;
       case "wsc" -> Console.WONDERSWANCOLOR;
-      case "cso" -> Console.PSP;
       case "nds" -> Console.DS;
       case "3ds", "cci", "cxi", "3dsx" -> Console.THREEDS;
       case "z64", "n64", "v64" -> Console.N64;

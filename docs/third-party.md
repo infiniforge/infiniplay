@@ -19,6 +19,12 @@ InfiniPlay's application code and LibretroDroid-derived host are GPL-3.0-or-late
 | Beetle NeoPop, neopop_uk, Mednafen and Libretro contributors | [libretro/beetle-ngp-libretro](https://github.com/libretro/beetle-ngp-libretro) | `third_party/ngp/COPYING`, GPL-2.0-or-later and per-file notices |
 | Beetle WonderSwan, Mednafen and Libretro contributors | [libretro/beetle-wswan-libretro](https://github.com/libretro/beetle-wswan-libretro) | `third_party/wswan/COPYING`, GPL-2.0-or-later and per-file notices |
 | Geolith, Rupert Carmichael and contributors | [libretro/geolith-libretro](https://github.com/libretro/geolith-libretro) | `third_party/geolith/LICENSE`, BSD-3-Clause |
+| Flycast and contributors | [flyinghead/flycast](https://github.com/flyinghead/flycast) | `third_party/flycast/LICENSE`, GPL-2.0; per-file and nested dependency notices retained |
+| Dolphin and contributors | [libretro/dolphin](https://github.com/libretro/dolphin) | `third_party/dolphin/COPYING` and `LICENSES/`; whole repository compatible with GPL-3.0 |
+| Play!, Jean-Philip Desjardins and contributors | [jpd002/Play-](https://github.com/jpd002/Play-) | `third_party/play_ps2/License.txt`, BSD-2-Clause; Framework/CodeGen/Nuanceur notices retained |
+| xemu Libretro, xemu/QEMU and contributors | [WizzardSK/xemu-libretro](https://github.com/WizzardSK/xemu-libretro) | `third_party/xemu/COPYING`, GPL-2.0; per-file/nested dependency notices retained |
+| xemu-dashboard and included third-party assets | [xemu-project/xemu-dashboard](https://github.com/xemu-project/xemu-dashboard) | `third_party/xemu/data/xbox_hdd-LICENSE.txt`, retained in offline notices; open replacement dashboard, no Microsoft software |
+| Xbox Termux native dependency closure | Versions in `xemu-termux-dependencies.json`; source recipes at [termux/termux-packages](https://github.com/termux/termux-packages) | `licenses/xemu-termux/`: GLib (LGPL-2.1+), libepoxy (MIT), libsamplerate (BSD), libusb (LGPL-2.1+), PCRE2 (BSD), libiconv (LGPL), Android support (per-file BSD/MIT), xxHash (BSD), zlib (zlib license) |
 | Oboe, Google and contributors | LibretroDroid's pinned Oboe submodule | `third_party/libretrodroid/libretrodroid/src/main/cpp/oboe/LICENSE`, Apache-2.0 |
 | libretro-common contributors | Pinned source inside respective upstream checkouts | Per-file notices in each `libretro-common` tree |
 | libinfiniselect / libinfinistream, InfiniForge contributors | `libraries/` pins in [dependencies.lock.json](../dependencies.lock.json) | Respective library `LICENSE` files |

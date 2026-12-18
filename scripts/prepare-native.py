@@ -63,7 +63,7 @@ subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 # Advance exactly once per core frame, including frames batched by fast-forward.
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretrodroid.cpp'
-s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"')
+s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"')
 # Prefer the host's VFS header to the identically named libretro-common header.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(source.parent/'vfs/vfs.h')+'"')
 needle='    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();'
@@ -85,6 +85,9 @@ s=s.replace(needle, needle+'\n    playTouchInput.reset();')
 needle='void LibretroDroid::destroy() {\n    std::lock_guard<std::mutex> lock(coreLock);'
 assert s.count(needle)==1
 s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+needle='        video->onNewFrame(data, width, height, pitch);'
+assert s.count(needle)==1
+s=s.replace(needle,'        data = playVulkanFrame(data, width, height, pitch);\n'+needle)
 write(out/'libretrodroid.cpp',s)
 
 # A rejected Android output stream leaves emulation running with dropped samples.
@@ -260,20 +263,31 @@ source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/environment.cp
 s=source.read_text()
 needle='void Environment::callback_retro_log(enum retro_log_level level, const char *fmt, ...) {'
 assert s.count(needle)==1
-s='#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include <cstdio>\n'+s
+s='#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include "play_vulkan.h"\n#include <cstdio>\n'+s
 # Relocation changes quoted-include lookup: disambiguate the host's VFS class
 # from libretro-common's header with the same suffix.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/vfs/vfs.h')+'"')
 needle='    if (!useVirtualFileSystem) {'
 assert s.count(needle)==1
-s=s.replace(needle,'''    if (playHasPrivateFiles()) {
-        if (vfsInterfaceInfo->required_interface_version > 3) return false;
-        vfsInterfaceInfo->required_interface_version = 3;
+s=s.replace(needle,'''    if (playHasPrivateFiles() || useVirtualFileSystem) {
+        if (vfsInterfaceInfo->required_interface_version > 4) return false;
+        vfsInterfaceInfo->required_interface_version = 4;
         static auto fallback = libretrodroid::VFS::getInterface();
         vfsInterfaceInfo->iface = playPrivateVfsInterface(fallback);
         return true;
     }
     if (!useVirtualFileSystem || vfsInterfaceInfo->required_interface_version > libretrodroid::VFS::SUPPORTED_VERSION) {''')
+# Never approve a desktop-GL/Vulkan context while returning EGL/GLES callbacks.
+needle='bool Environment::environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback) {'
+assert s.count(needle)==1
+s=s.replace(needle,needle+"\n    auto type = hw_render_callback->context_type;\n    if (type == RETRO_HW_CONTEXT_VULKAN) { if (!playVulkanRender(hw_render_callback)) return false; }\n    else if (type != RETRO_HW_CONTEXT_OPENGLES2 && type != RETRO_HW_CONTEXT_OPENGLES3 && type != RETRO_HW_CONTEXT_OPENGLES_VERSION) return false;")
+s=s.replace('    useHWAcceleration = true;', '    useHWAcceleration = !playVulkanActive();')
+needle='bool Environment::callback_environment(unsigned cmd, void *data) {'
+assert s.count(needle)==1
+s=s.replace(needle,needle+'\n    if (playVulkanEnvironment(cmd, data)) return true;')
+needle='void Environment::deinitialize() {'
+assert s.count(needle)==1
+s=s.replace(needle,needle+'\n    playVulkanRelease();')
 needle='    va_start(argptr, fmt);'
 assert s.count(needle)==1
 s=s.replace(needle,needle+"\n    va_list copy; va_copy(copy,argptr); char message[2048];\n    vsnprintf(message,sizeof(message),fmt,copy); va_end(copy);\n    playDiagnosticCoreLog((int)level,message);")

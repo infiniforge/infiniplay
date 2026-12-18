@@ -8,8 +8,10 @@ parts=['InfiniPlay '+version+'\nCopyright 2026 InfiniForge contributors\nApp cod
 parts.append((ROOT/'docs/acknowledgments.md').read_text())
 header=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretro/libretro-common/include/libretro.h'
 parts.append('Libretro API header license\n'+header.read_text().split('*/',1)[0]+'*/')
-for filename in ('dependencies.lock.json','third-party.lock.json','LICENSE','licenses/llvm-libcxx.txt'):
+for filename in ('dependencies.lock.json','third-party.lock.json','LICENSE','licenses/llvm-libcxx.txt','third_party/xemu/data/xbox_hdd-LICENSE.txt'):
     parts.append(filename+'\n'+(ROOT/filename).read_text())
+for file in sorted((ROOT/'licenses/xemu-termux').glob('*.txt')):
+    parts.append(str(file.relative_to(ROOT))+'\n'+file.read_text())
 names={'license','license.txt','license.md','copying','copying.txt','copyright','copyright.txt','notice','notice.txt','unlicense','licenses'}
 seen=set()
 for directory in ('third_party','libraries'):

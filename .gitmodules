@@ -103,3 +103,16 @@
 [submodule "third_party/vecx"]
 	path = third_party/vecx
 	url = https://github.com/libretro/libretro-vecx.git
+[submodule "third_party/flycast"]
+	path = third_party/flycast
+	url = https://github.com/flyinghead/flycast.git
+[submodule "third_party/dolphin"]
+	path = third_party/dolphin
+	url = https://github.com/libretro/dolphin.git
+[submodule "third_party/play_ps2"]
+	path = third_party/play_ps2
+	url = https://github.com/jpd002/Play-.git
+[submodule "third_party/xemu"]
+	path = third_party/xemu
+	url = https://github.com/WizzardSK/xemu-libretro.git
+	branch = libretro
