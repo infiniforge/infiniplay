@@ -3,6 +3,12 @@
 #include "play_touch_input.h"
 
 PlayTouchInput playTouchInput;
+std::atomic<uint64_t> playEmulatedFrames{0};
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_infiniplay_NativeScreens_emulatedFrames(JNIEnv*, jclass) {
+    return static_cast<jlong>(playEmulatedFrames.load(std::memory_order_relaxed));
+}
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_infiniplay_NativeScreens_touchButton(JNIEnv*, jclass, jint slot, jint key,

@@ -297,6 +297,33 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
     }
     private var mediaRegion: MediaRegion.Region? = null
+    private var frameRateLabel: TextView? = null
+    private var frameRateStart = 0L
+    private var frameRateFrames = 0L
+
+    private fun resetFrameRate() {
+        frameRateStart = 0L
+        frameRateLabel?.text = "FPS · —"
+    }
+
+    private fun updateFrameRate() {
+        val label = frameRateLabel ?: return
+        if (label.visibility != View.VISIBLE || !active || !ready || menu) {
+            frameRateStart = 0L
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        val count = NativeScreens.emulatedFrames()
+        if (frameRateStart == 0L) {
+            frameRateStart = now
+            frameRateFrames = count
+        } else if (now - frameRateStart >= 1000) {
+            label.text = String.format(java.util.Locale.ROOT, "FPS · %.1f", (count - frameRateFrames) * 1000.0 / (now - frameRateStart))
+            frameRateStart = now
+            frameRateFrames = count
+        }
+    }
+
     private var frames = 0
     private var cdAudio:CdAudioSession?=null
     private val audioClosing=java.util.concurrent.atomic.AtomicBoolean()
@@ -587,8 +614,21 @@ open class SessionActivity : Activity(), LifecycleOwner {
             row.visibility=View.GONE
             stereoRow=row;area.addView(row,FrameLayout.LayoutParams(-1,-2))
         }
-        area.addView(modeToggle, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT))
         val density = resources.displayMetrics.density
+        frameRateLabel = TextView(this).apply {
+            text = "FPS · —"
+            textSize = 13f
+            setTextColor(0xffffffff.toInt())
+            setBackgroundColor(0xaa000000.toInt())
+            setPadding((6*density).toInt(), (3*density).toInt(), (6*density).toInt(), (3*density).toInt())
+            visibility = if (store.showFrameRate()) View.VISIBLE else View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        area.addView(frameRateLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            rightMargin = (64*density).toInt()
+            topMargin = (10*density).toInt()
+        })
+        area.addView(modeToggle, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT))
         area.addView(
             PlayUi.sessionMenuButton(this) { openMenu() }.also { menuControl=it },
             FrameLayout.LayoutParams(
@@ -716,6 +756,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                     }
                     is GLRetroView.GLRetroEvents.FrameRendered -> {
                         if (coreFailed) return@collect
+                        updateFrameRate()
                         if (active && ready && !menu) {
                             pad.updateButtonLamps(NativeScreens.buttonPressMask(), NativeScreens.fireRateMask())
                         }
@@ -1074,6 +1115,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         releasePhysicalKeyboard()
         releaseMouseInput()
         menu = true
+        resetFrameRate()
         // Switching render modes does not wait for an in-flight disc read or GL frame.
         retro.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
     }
@@ -1230,6 +1272,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 "Reset game",
                 "Return to library",
             )
+        val dualScreen = game.system == Console.DS || game.system == Console.THREEDS
+        if (!dualScreen) menuItems.removeAt(6)
         if (core.id() == "mupen64plus_next") {
             val mode = if (store.n64Deinterlace(game.id)) "On" else "Off"
             menuItems.add("N64 bob deinterlacing: $mode")
@@ -1240,6 +1284,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 menuItems.add("Trim bottom edge · $state")
             }
         } else -1
+        val frameRateIndex = menuItems.size
+        menuItems.add("Frame rate counter · ${if (store.showFrameRate()) "On" else "Off"}")
         val touchSettingsIndex = menuItems.size
         menuItems.add("Touch controls")
         val gunMenuIndex=if(TouchLightGun.choices(game.system).size>1) menuItems.size else -1
@@ -1264,6 +1310,14 @@ open class SessionActivity : Activity(), LifecycleOwner {
         AlertDialog.Builder(this)
             .setTitle(game.name)
             .setItems(menuItems.toTypedArray()) { _, n ->
+                if (n == frameRateIndex) {
+                    val enabled = !store.showFrameRate()
+                    store.showFrameRate(enabled)
+                    frameRateLabel?.visibility = if (enabled) View.VISIBLE else View.GONE
+                    resetFrameRate()
+                    resumeFromMenu()
+                    return@setItems
+                }
                 if (n == touchSettingsIndex) {
                     touchControllerDialog(this, touchSettings, ::updateTouchController, ::resumeFromMenu)
                     return@setItems
@@ -1284,7 +1338,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 if(n==keyboardMenuIndex) { toggleFamicomKeyboard();return@setItems }
                 if(n==regionMenuIndex) {chooseRegion();return@setItems}
                 if (n == videoStandardIndex) { chooseSegaCdVideoStandard(); return@setItems }
-                when (n) {
+                when (if (!dualScreen && n >= 6) n + 1 else n) {
                     0 -> resumeFromMenu()
                     1 -> {
                         resumeFromMenu()
@@ -1485,6 +1539,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
     override fun onResume() {
         super.onResume()
         active = true
+        PlayDiagnostics.event("session.resume", "ready=$ready menu=$menu")
         touchHandler.removeCallbacks(memoryWatch);touchHandler.post(memoryWatch)
         revealControls();stereoRow?.visibility=View.GONE
         touchIdle.touch(SystemClock.uptimeMillis(),0);scheduleControlsHide()
@@ -1499,6 +1554,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
     }
 
     override fun onPause() {
+        PlayDiagnostics.event("session.pause", "ready=$ready menu=$menu")
         touchHandler.removeCallbacks(memoryWatch)
         touchHandler.removeCallbacks(hideControls)
         (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(sensorListener)
@@ -1513,6 +1569,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
         active = false
         if (::retro.isInitialized && !restarting) registry.currentState = Lifecycle.State.STARTED
+        resetFrameRate()
         super.onPause()
     }
 

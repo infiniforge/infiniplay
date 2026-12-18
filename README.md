@@ -58,3 +58,5 @@ CD sessions use [best-effort audio](docs/cd-loading.md). Play reads the timing n
 Debug builds share [standard screenshot/log export actions](docs/debug-actions.md).
 
 Favorites can save complete offline media under `infini/play/media/favorites/`, including disc companions. Supported monolithic Mode-1/CDDA BIN sets offer ISO + FLAC/MP3 + CUE ZIP export, retaining originals. [Browser and offline favorites](docs/browser.md).
+
+The in-game setup menu includes a persistent **Frame rate counter** toggle. It reports completed emulated frames per second, including batched frames. **Screen spacing** is available only for DS and 3DS.

@@ -19,6 +19,8 @@ public final class NativeScreens {
   public static native void resetTouchInput();
   /** Snapshot of pressed scheduled touch buttons, safe to read from the UI thread. */
   public static native long buttonPressMask();
+  /** Completed retro_run calls, including batched frames. */
+  public static native long emulatedFrames();
   /** Snapshot of the fire-rate rings, safe to read from the UI thread. */
   public static native long fireRateMask();
   public static native int detectGun(String corePath);

@@ -40,6 +40,9 @@ class PlayStore(private val context: Context) {
         write(name, json)
     }
 
+    fun showFrameRate() = read("settings.json").optBoolean("showFrameRate", false)
+    fun showFrameRate(value: Boolean) = update("settings.json") { it.put("showFrameRate", value) }
+
     fun virtualBoyDisplay() =
         read("settings.json").optString("virtualBoyDisplay", "red & cyan").takeIf {
             it in listOf("disabled", "red & cyan", "red & blue")

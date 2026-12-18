@@ -137,3 +137,7 @@ The generated Saturn CHD source view accepts RW/RW_RAW track metadata and
 projects stored subchannel bytes into the existing raw-sector API. It reuses
 the native CHD reader and retains original Q bytes, including CRC errors.
 The upstream core checkout is unchanged.
+
+The in-session setup menu offers a persistent Frame rate counter toggle (off by default). Its overlay samples a thread-safe count of completed `retro_run` calls once per second, including batched core frames. Pauses restart the sampling interval. This measures emulation cadence, not unique game animation frames or game-logic ticks. Screen spacing is shown only for DS/3DS.
+
+Audio diagnostics record session pause/resume, Android stream start/stop results and state, plus ten-second input frame and nonzero-batch totals. These distinguish core silence from a stopped output stream after an interruption; they do not establish audible device output.

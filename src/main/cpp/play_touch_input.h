@@ -181,3 +181,5 @@ public:
 };
 
 extern PlayTouchInput playTouchInput;
+
+extern std::atomic<uint64_t> playEmulatedFrames;

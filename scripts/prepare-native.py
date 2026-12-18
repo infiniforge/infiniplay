@@ -71,6 +71,7 @@ assert s.count(needle)==1
 s=s.replace(needle, '''    for (size_t i = 0; i < frames * frameSpeed; i++) {
         playTouchInput.advance();
         core->retro_run();
+        playEmulatedFrames.fetch_add(1, std::memory_order_relaxed);
     }''')
 needle='    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);'
 assert s.count(needle)==1
@@ -91,7 +92,27 @@ source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/audio.cpp'
 s=source.read_text()
 needle='    fifoBuffer->write(data, frames * 2);'
 assert s.count(needle)==1, 'Pinned host audio callback changed'
-s=s.replace(needle,'    if (fifoBuffer) fifoBuffer->write(data, frames * 2);')
+s=s.replace('#include "audio.h"', '#include "audio.h"\n#include <chrono>')
+s=s.replace(needle, """    // Report core output separately from Android stream state, without retaining PCM.
+    static auto lastReport = std::chrono::steady_clock::now();
+    static uint64_t inputFrames = 0, nonzeroBatches = 0;
+    inputFrames += frames;
+    for (size_t i = 0; i < frames * 2; ++i) {
+        if (data[i] != 0) { ++nonzeroBatches; break; }
+    }
+    auto now = std::chrono::steady_clock::now();
+    if (now - lastReport >= std::chrono::seconds(10)) {
+        LOGI("Audio input: frames=%llu nonzero_batches=%llu requested=%d state=%s",
+             (unsigned long long)inputFrames, (unsigned long long)nonzeroBatches,
+             (int)startRequested, stream ? oboe::convertToText(stream->getState()) : "absent");
+        inputFrames = nonzeroBatches = 0;
+        lastReport = now;
+    }
+    if (fifoBuffer) fifoBuffer->write(data, frames * 2);""")
+for operation in ('Start', 'Stop'):
+    needle = f'        stream->request{operation}();'
+    assert s.count(needle) == 1
+    s=s.replace(needle, '{\n            auto result = stream->request'+operation+'();\n            LOGI("Audio request'+operation+': %s state=%s", oboe::convertToText(result), oboe::convertToText(stream->getState()));\n        }')
 write(out/'audio.cpp',s)
 
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/input.cpp'
