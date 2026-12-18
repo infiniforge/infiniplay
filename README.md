@@ -1,6 +1,6 @@
 # InfiniPlay
 
-Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.6.3 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
+Standalone Android emulator frontend that runs Libretro cores inside the app. Version 0.6.4 targets ARM64 Android 8.0+ and OpenGL ES 3.0. RetroArch is not required.
 
 - Jaguar cartridges (Virtual Jaguar), 3DO (Opera), Saturn (Beetle Saturn), and CHIP-8/Super-CHIP/XO-CHIP (JAXE) are bundled in 0.5.0; [firmware and validation limits](docs/systems.md#version-050-batch) apply.
 - Vectrex cartridges use bundled VecX with an analog joystick, four numbered buttons and a tall display. Select `.vec` ROMs; supply your own 8,192-byte `vecx.bin` when prompted. Vectrex playback was confirmed by the user on 2026-12-04.
@@ -59,4 +59,4 @@ Debug builds share [standard screenshot/log export actions](docs/debug-actions.m
 
 Favorites can save complete offline media under `infini/play/media/favorites/`, including disc companions. Supported monolithic Mode-1/CDDA BIN sets offer ISO + FLAC/MP3 + CUE ZIP export, retaining originals. [Browser and offline favorites](docs/browser.md).
 
-The in-game setup menu includes a persistent **Frame rate counter** toggle. It reports completed emulated frames per second, including batched frames. **Screen spacing** is available only for DS and 3DS.
+The in-game setup menu includes a persistent **Frame rate counter** toggle. It reports fresh core video frames per second separately from emulation speed (100% is normal speed). Speed follows generated audio time; cores without audio show an interval estimate marked `~`. **Screen spacing** is available only for DS and 3DS.

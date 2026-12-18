@@ -24,6 +24,12 @@ Play! uses the Framework stdio stream API through an app-owned Bionic cookie bri
 
 Dreamcast explicitly connects its standard controller on Port A and initializes Ports B–D as disconnected before loading content, allowing Flycast to attach the default VMU. GameCube and PS2 have separate left/right analog sticks. Xbox includes both sticks, both triggers, Back/Start and black/white buttons. The common responsive cluster layout and Fluid Controls apply in both orientations. Right-stick release is independent of the left stick.
 
+## Dreamcast timing
+
+The host explicitly enables Flycast's `reicast_vblank_pacing`: each frontend interval advances one emulated vblank, including loading screens or 30 FPS games that do not draw every vblank. Threaded rendering remains enabled. Without that option Flycast can advance multiple vblanks during one frontend call, so counting calls does not measure game speed.
+
+The optional overlay counts fresh core video callbacks separately from speed. Speed uses the duration of generated PCM, counted before audio output or muting; silent sound samples still count. A core that has not provided audio uses an interval-based estimate marked `~`. A 30 FPS game can therefore show about 30 FPS and 100% speed. Debug `core.timing` records also include duplicate frames, core-call rate, target timing and the speed-clock source. Pause/resume restarts the measurement window.
+
 ## Vulkan presentation
 
 The host implements the public Libretro Vulkan device-negotiation interface, queue locking, image/semaphore synchronization and teardown. One reusable host-visible staging buffer transfers the selected core image into the existing GLES compositor. This keeps the controller, screen effects and lifecycle paths common. This first presentation bridge performs a GPU-to-CPU copy and GLES upload; device performance must be measured before claiming native-speed Xbox playback.

@@ -21,6 +21,8 @@ public final class NativeScreens {
   public static native long buttonPressMask();
   /** Completed retro_run calls, including batched frames. */
   public static native long emulatedFrames();
+  /** Fresh video, duplicates, emulated nanoseconds, core calls, target millihertz, generated-audio nanoseconds and samples. */
+  public static native long[] frameStats();
   /** Snapshot of the fire-rate rings, safe to read from the UI thread. */
   public static native long fireRateMask();
   public static native long directionMask();

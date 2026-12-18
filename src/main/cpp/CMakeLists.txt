@@ -94,6 +94,6 @@ if(PLAY_TERMUX)
 endif()
 
 # Vulkan-only Libretro cores keep the existing GLES presentation/overlay path.
-target_sources(libretrodroid PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/play_vulkan.cpp")
+target_sources(libretrodroid PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/play_vulkan.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/play_frame_stats.cpp")
 target_include_directories(libretrodroid PRIVATE "${PLAY_ROOT}/third_party/xemu/ui" "${PLAY_ROOT}/third_party/citra/externals/vulkan-headers/include")
 target_link_libraries(libretrodroid vulkan)

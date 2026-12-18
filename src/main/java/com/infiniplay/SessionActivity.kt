@@ -299,29 +299,40 @@ open class SessionActivity : Activity(), LifecycleOwner {
     private var mediaRegion: MediaRegion.Region? = null
     private var frameRateLabel: TextView? = null
     private var frameRateStart = 0L
-    private var frameRateFrames = 0L
+    private var frameRateSnapshot = LongArray(7)
+    private var frameRateLog = 0L
 
     private fun resetFrameRate() {
         frameRateStart = 0L
-        frameRateLabel?.text = "FPS · —"
+        frameRateLabel?.text = "FPS · —  Speed · —"
     }
 
     private fun updateFrameRate() {
-        val label = frameRateLabel ?: return
-        if (label.visibility != View.VISIBLE || !active || !ready || menu) {
+        if (!active || !ready || menu) {
             frameRateStart = 0L
             return
         }
         val now = SystemClock.elapsedRealtime()
-        val count = NativeScreens.emulatedFrames()
-        if (frameRateStart == 0L) {
-            frameRateStart = now
-            frameRateFrames = count
-        } else if (now - frameRateStart >= 1000) {
-            label.text = String.format(java.util.Locale.ROOT, "FPS · %.1f", (count - frameRateFrames) * 1000.0 / (now - frameRateStart))
-            frameRateStart = now
-            frameRateFrames = count
+        if (frameRateStart != 0L && now - frameRateStart < 1000) return
+        val stats = NativeScreens.frameStats()
+        if (frameRateStart != 0L) {
+            val elapsed = now - frameRateStart
+            val fps = (stats[0] - frameRateSnapshot[0]) * 1000.0 / elapsed
+            // Generated PCM measures guest time even when video duplicates or I/O stalls.
+            val clock = if (stats[6] > 0L) 5 else 2
+            val speed = (stats[clock] - frameRateSnapshot[clock]) / (elapsed * 10000.0)
+            val format = if (clock == 5) "FPS · %.1f  Speed · %.0f%%" else "FPS · %.1f  Speed · ~%.0f%%"
+            frameRateLabel?.text = String.format(java.util.Locale.ROOT, format, fps, speed)
+            if (now - frameRateLog >= 10000) {
+                frameRateLog = now
+                PlayDiagnostics.event("core.timing", String.format(java.util.Locale.ROOT,
+                    "core=%s video_fps=%.2f speed_percent=%.1f core_calls_s=%.2f duplicates=%d target_hz=%.3f clock=%s",
+                    core.id(), fps, speed, (stats[3] - frameRateSnapshot[3]) * 1000.0 / elapsed,
+                    stats[1] - frameRateSnapshot[1], stats[4] / 1000.0, if (clock == 5) "audio" else "core_intervals"))
+            }
         }
+        frameRateStart = now
+        frameRateSnapshot = stats
     }
 
     private var frames = 0

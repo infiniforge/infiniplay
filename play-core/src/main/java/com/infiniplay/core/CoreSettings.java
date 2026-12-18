@@ -30,7 +30,7 @@ public final class CoreSettings {
   public static Map<String, String> defaults(String id) {
     return switch (id) {
       case "xemu" -> Map.of("xemu_renderer","vulkan");
-      case "flycast" -> Map.of("reicast_hle_bios","disabled", "reicast_internal_resolution","640x480");
+      case "flycast" -> Map.of("reicast_hle_bios","disabled", "reicast_internal_resolution","640x480", "reicast_vblank_pacing","enabled");
       case "dolphin" -> Map.of("dolphin_renderer","Hardware", "dolphin_libretro_vfs_enabled","enabled");
       case "opera" -> Map.of("opera_active_devices","1");
       case "beetle_saturn" -> Map.of("beetle_saturn_cdimagecache","disabled");

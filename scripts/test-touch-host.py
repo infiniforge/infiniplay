@@ -49,6 +49,7 @@ source = out / "probe.cpp"
 source.write_text(r'''
 #include "libretrodroid.h"
 #include "play_touch_input.h"
+#include "play_frame_stats.h"
 #include "libretro.h"
 #include <android/input.h>
 #include <cassert>
@@ -247,9 +248,15 @@ int main(int argc, char** argv) {
     assert(trace && frames);
     touch.setPad(0, .25, 0);
     host.setFrameSpeed(4);
+    playFrameStats.reset();
     host.step();
     host.step();
     assert(frames() == 8 && trace() == 0x11);
+    auto timing = playFrameStats.snapshot();
+    assert(timing[3] == 8 && std::abs(timing[2] - 133333333LL) < 100);
+    host.handleAudioCallback(nullptr, 44100); // Count generated samples even with output disabled/absent.
+    timing = playFrameStats.snapshot();
+    assert(timing[5] == 1000000000LL && timing[6] == 44100);
     dlclose(core);
     host.destroy();
     assert(!touch.steering(22));

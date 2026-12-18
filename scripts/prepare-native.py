@@ -67,7 +67,7 @@ subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 # Advance exactly once per core frame, including frames batched by fast-forward.
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretrodroid.cpp'
-s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"\n#include "play_diagnostics.h"')
+s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"\n#include "play_diagnostics.h"\n#include "play_frame_stats.h"')
 # Prefer the host's VFS header to the identically named libretro-common header.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(source.parent/'vfs/vfs.h')+'"')
 needle='    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();'
@@ -76,22 +76,23 @@ s=s.replace(needle, '''    for (size_t i = 0; i < frames * frameSpeed; i++) {
         playTouchInput.advance();
         core->retro_run();
         playEmulatedFrames.fetch_add(1, std::memory_order_relaxed);
+        playFrameStats.completed();
     }''')
 needle='    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);'
 assert s.count(needle)==1
-s=s.replace(needle, '    playTouchInput.setFps(system_av_info.timing.fps);\n'+needle)
+s=s.replace(needle, '    playTouchInput.setFps(system_av_info.timing.fps);\n    playFrameStats.setRate(system_av_info.timing.fps);\n    playFrameStats.setSampleRate(system_av_info.timing.sample_rate);\n    playFrameStats.consumeRateChange();\n'+needle)
 needle='void LibretroDroid::pause() {'
 assert s.count(needle)==1
 s=s.replace(needle, needle+'\n    playTouchInput.reset();')
 needle='void LibretroDroid::resetGlobalVariables() {'
 assert s.count(needle)==1
-s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+s=s.replace(needle, needle+'\n    playTouchInput.reset();\n    playFrameStats.reset();')
 needle='void LibretroDroid::destroy() {\n    std::lock_guard<std::mutex> lock(coreLock);'
 assert s.count(needle)==1
 s=s.replace(needle, needle+'\n    playTouchInput.reset();')
 needle='        video->onNewFrame(data, width, height, pitch);'
 assert s.count(needle)==1
-s=s.replace(needle,'        data = playVulkanFrame(data, width, height, pitch);\n'+needle)
+s=s.replace(needle,'        data = playVulkanFrame(data, width, height, pitch);\n        playFrameStats.video(data != nullptr);\n'+needle)
 # Flycast builds its Maple devices while loading content, before the GL surface exists.
 needle='    core->retro_init();'
 assert s.count(needle)==1
@@ -104,6 +105,21 @@ s=s.replace(needle,needle+"""
         playDiagnosticCoreLog(1, "Flycast controllers initialized before content: Port A joypad, Ports B-D disconnected");
     }
 """)
+# Honor runtime PAL/NTSC or core interval changes before the next paced step.
+needle='    unsigned frames = 1;'
+assert s.count(needle)==1
+s=s.replace(needle,"""    if (playFrameStats.consumeRateChange()) {
+        const double fps = playFrameStats.getRate();
+        fpsSync = std::make_unique<FPSSync>(fps, screenRefreshRate);
+        playTouchInput.setFps(fps);
+    }
+"""+needle)
+needle='size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {'
+assert s.count(needle)==1
+s=s.replace(needle,needle+'\n    playFrameStats.audio(frames);')
+needle='void LibretroDroid::callback_audio_sample(int16_t left, int16_t right) {'
+assert s.count(needle)==1
+s=s.replace(needle,needle+'\n    playFrameStats.audio(1);')
 write(out/'libretrodroid.cpp',s)
 
 # A rejected Android output stream leaves emulation running with dropped samples.
@@ -279,7 +295,7 @@ source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/environment.cp
 s=source.read_text()
 needle='void Environment::callback_retro_log(enum retro_log_level level, const char *fmt, ...) {'
 assert s.count(needle)==1
-s='#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include "play_vulkan.h"\n#include <cstdio>\n'+s
+s='#include "play_frame_stats.h"\n#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include "play_vulkan.h"\n#include <cstdio>\n'+s
 # Relocation changes quoted-include lookup: disambiguate the host's VFS class
 # from libretro-common's header with the same suffix.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/vfs/vfs.h')+'"')
@@ -300,7 +316,7 @@ s=s.replace(needle,needle+"\n    auto type = hw_render_callback->context_type;\n
 s=s.replace('    useHWAcceleration = true;', '    useHWAcceleration = !playVulkanActive();')
 needle='bool Environment::callback_environment(unsigned cmd, void *data) {'
 assert s.count(needle)==1
-s=s.replace(needle,needle+'\n    if (playVulkanEnvironment(cmd, data)) return true;')
+s=s.replace(needle,needle+'\n    if (cmd == RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO && data) { const auto& timing = static_cast<retro_system_av_info*>(data)->timing; playFrameStats.setRate(timing.fps); playFrameStats.setSampleRate(timing.sample_rate); }\n    if (playVulkanEnvironment(cmd, data)) return true;')
 needle='void Environment::deinitialize() {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+'\n    playVulkanRelease();')

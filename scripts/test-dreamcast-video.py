@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='dc-visual-') as tmp:
  host.framebuffer.restype=C.c_size_t
  host.present.argtypes=[C.c_void_p,C.c_uint,C.c_uint,C.c_size_t]
  hw.framebuffer=E.FRAMEBUFFER(host.framebuffer)
- core=N.Core('flycast',Path(tmp),{'reicast_hle_bios':'enabled','reicast_internal_resolution':'640x480'},hw)
+ core=N.Core('flycast',Path(tmp),{'reicast_hle_bios':'enabled','reicast_internal_resolution':'640x480','reicast_vblank_pacing':'enabled'},hw)
  counts=[0,0];colors=[]
  def video(data,w,h,pitch):
   counts[bool(data)]+=1

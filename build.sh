@@ -34,6 +34,9 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     timeout 60 python3 scripts/test-xemu-core.py
     python3 scripts/test-modern-cores.py
     python3 scripts/test-dreamcast-video.py
+    python3 scripts/test-dreamcast-pacing.py
+    python3 scripts/test-frame-stats.py
+    python3 scripts/test-frame-stats-art.py
     python3 scripts/test-controller-decorations.py
     python3 scripts/validate-controller-layouts.py
     python3 scripts/test-sms-fm.py

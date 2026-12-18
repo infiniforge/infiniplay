@@ -24,6 +24,9 @@ public class ModernSystemsTest {
     assertEquals(Console.PS2,MediaSystem.fromFilename("game.cso",Console.PS2));
     assertEquals(Console.PSP,MediaSystem.fromFilename("game.cso",null));
   }
+  @Test public void dreamcastUsesVblankPacingForTheHostClock() {
+    assertEquals("enabled",CoreSettings.defaults("flycast").get("reicast_vblank_pacing"));
+  }
   @Test public void dualSticksAndAllShouldersAreReachableWithoutGestures() {
     for(Console system:List.of(Console.GAMECUBE,Console.PS2,Console.XBOX)) for(boolean portrait:new boolean[]{true,false}) {
       var controls=PadLayout.defaults(system,portrait);
