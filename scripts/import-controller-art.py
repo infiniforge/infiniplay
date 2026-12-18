@@ -46,6 +46,10 @@ PADS = {
     "ds": ("Nintendo/Nintendo DS family", "DS", "button-a=A button-b=B button-x=X button-y=Y start select"),
     "3ds": ("Nintendo/Nintendo 3DS family", "THREEDS",
             "circle-pad=stick button-a=A button-b=B button-x=X button-y=Y start select"),
+    "dreamcast": ("Sega/Dreamcast", "DREAMCAST", "analog-stick=stick dpad button-a=A button-b=B button-x=X button-y=Y start"),
+    "gamecube": ("Nintendo/GameCube", "GAMECUBE", "left-stick=stick c-stick=right-stick dpad button-a=A button-b=B button-x=X button-y=Y start"),
+    "xbox": ("Microsoft/Xbox", "XBOX", "left-stick=stick right-stick dpad button-a=A button-b=B button-x=X button-y=Y button-white=white button-black=black back=select start"),
+    "ps2": ("Sony/PlayStation 2", "PS2", "left-stick=stick right-stick dpad cross=× circle=○ square=□ triangle=△ start select"),
     "sc3000-keyboard": ("Sega/SC-3000", "", ""),
 }
 
@@ -110,6 +114,10 @@ def import_pack(source, out):
 
     # The Genesis and Sega CD Start buttons share the same SVG and coordinates.
     profiles["genesis"]["controls"]["START"] = profiles["genesis"]["controls"]["start"]
+    vmu=Path(__file__).resolve().parents[1]/"artwork/controller-references/vmu/assets.json"
+    if vmu.exists():
+        profiles["vmu"]=json.loads(vmu.read_text())["profile"]
+        consoles["VMU"]="vmu"
     data = {"consoles": consoles, "profiles": profiles}
     (out / "layouts.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 

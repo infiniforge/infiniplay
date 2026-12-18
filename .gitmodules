@@ -116,3 +116,6 @@
 	path = third_party/xemu
 	url = https://github.com/WizzardSK/xemu-libretro.git
 	branch = libretro
+[submodule "third_party/vemulator"]
+	path = third_party/vemulator
+	url = https://github.com/libretro/vemulator-libretro.git

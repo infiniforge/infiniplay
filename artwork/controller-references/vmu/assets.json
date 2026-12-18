@@ -1,0 +1,71 @@
+{
+  "profile": {
+    "model": "Sega Dreamcast Visual Memory Unit HKT-7000",
+    "source": "app-owned measured VMU reference",
+    "sourceLayoutSha256": "d808c0f1b904fa6efa10ab2e613eeb580c340f9340ed350f3ca7c811587de68e",
+    "referenceCredit": "Evan-Amos, Sega-Dreamcast-VMU.jpg, public domain; https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-VMU.jpg",
+    "controls": {
+      "dpad": {
+        "svg": "vmu/dpad.svg",
+        "x": 190.76923076923077,
+        "y": 858.4615384615385,
+        "width": 189.23076923076923,
+        "height": 184.6153846153846,
+        "rotation": 0,
+        "zIndex": 1
+      },
+      "A": {
+        "svg": "vmu/A.svg",
+        "x": 466.15384615384613,
+        "y": 987.6923076923077,
+        "width": 83.07692307692308,
+        "height": 83.07692307692308,
+        "rotation": 0,
+        "zIndex": 1
+      },
+      "B": {
+        "svg": "vmu/B.svg",
+        "x": 601.5384615384615,
+        "y": 975.3846153846154,
+        "width": 95.38461538461539,
+        "height": 92.3076923076923,
+        "rotation": 0,
+        "zIndex": 1
+      }
+    }
+  },
+  "decoration": {
+    "reference": "artwork/controller-references/vmu/reference.jpg",
+    "referenceSha256": "5258ac44e88102f62b47f978b1d8ee3f3f195bd3790f624a6077e19ffe3a207e",
+    "referenceCredit": "Evan-Amos, Sega-Dreamcast-VMU.jpg, public domain; https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-VMU.jpg",
+    "controls": {
+      "dpad": {
+        "svg": "decorations/vmu/dpad.svg",
+        "x": 186.92307692307693,
+        "y": 854.6153846153846,
+        "width": 196.92307692307693,
+        "height": 192.30769230769232,
+        "rotation": 0,
+        "zIndex": 1
+      },
+      "A": {
+        "svg": "decorations/vmu/A.svg",
+        "x": 462.3076923076923,
+        "y": 983.8461538461538,
+        "width": 90.76923076923077,
+        "height": 148.46153846153845,
+        "rotation": 0,
+        "zIndex": 1
+      },
+      "B": {
+        "svg": "decorations/vmu/B.svg",
+        "x": 597.6923076923077,
+        "y": 971.5384615384615,
+        "width": 103.07692307692308,
+        "height": 150.0,
+        "rotation": 0,
+        "zIndex": 1
+      }
+    }
+  }
+}

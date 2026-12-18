@@ -37,7 +37,7 @@ else:
     common += ['-DCMAKE_TOOLCHAIN_FILE='+str(Path(args.ndk)/'build/cmake/android.toolchain.cmake'),
                '-DANDROID_ABI=arm64-v8a', '-DANDROID_PLATFORM=android-26', '-DANDROID_STL=c++_static']
 configs = {
- 'flycast': ['-DLIBRETRO=ON', '-DUSE_GLES=ON', '-DUSE_VULKAN=OFF', '-DUSE_OPENMP=OFF',
+ 'flycast': ['-DCMAKE_PROJECT_flycast_libretro_INCLUDE='+str(ROOT/'src/main/cpp/standalone-overrides.cmake'), '-DLIBRETRO=ON', '-DUSE_GLES=ON', '-DUSE_VULKAN=OFF', '-DUSE_OPENMP=OFF',
              '-DUSE_HOST_LIBZIP=OFF', '-DUSE_HOST_LIBCHDR=OFF', '-DUSE_LUA=OFF', '-DUSE_BREAKPAD=OFF'],
  'dolphin': ['-DLIBRETRO=ON', '-DENABLE_QT=OFF', '-DENABLE_NOGUI=OFF', '-DENABLE_TESTS=OFF',
              '-DENABLE_VULKAN=OFF', '-DENABLE_CUBEB=OFF', '-DENABLE_ALSA=OFF', '-DENABLE_PULSEAUDIO=OFF',

@@ -31,7 +31,12 @@
     "PSX": "psx",
     "PSP": "psp",
     "DS": "ds",
-    "THREEDS": "3ds"
+    "THREEDS": "3ds",
+    "DREAMCAST": "dreamcast",
+    "GAMECUBE": "gamecube",
+    "XBOX": "xbox",
+    "PS2": "ps2",
+    "VMU": "vmu"
   },
   "profiles": {
     "vectrex": {
@@ -1968,6 +1973,353 @@
         }
       }
     },
+    "dreamcast": {
+      "model": "Sega Dreamcast controller (supplied color variant)",
+      "source": "Sega/Dreamcast",
+      "sourceLayoutSha256": "2f14268fd2b01c85f5f51668612263de841dfb7a91d48e8c8f562a93b16bcf2d",
+      "referenceCredit": "- [dreamcast-controller.webp](dreamcast-controller.webp) — Consolevariations - Sega Dreamcast Keyboard [EU] \\| Consolevariations — [source page](https://consolevariations.com/collectibles/sega-dreamcast-keyboard-eu)\n",
+      "controls": {
+        "stick": {
+          "svg": "dreamcast/analog-stick.svg",
+          "x": 44.534413,
+          "y": 263.157895,
+          "width": 147.773279,
+          "height": 147.773279,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "dpad": {
+          "svg": "dreamcast/dpad.svg",
+          "x": 108.783517,
+          "y": 492.4924,
+          "width": 165.28306,
+          "height": 161.875162,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "dreamcast/button-a.svg",
+          "x": 811.740891,
+          "y": 476.720648,
+          "width": 77.935223,
+          "height": 77.935223,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "B": {
+          "svg": "dreamcast/button-b.svg",
+          "x": 900.809717,
+          "y": 391.700405,
+          "width": 75.910931,
+          "height": 77.935223,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "dreamcast/button-x.svg",
+          "x": 722.672065,
+          "y": 391.700405,
+          "width": 77.935223,
+          "height": 77.935223,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "Y": {
+          "svg": "dreamcast/button-y.svg",
+          "x": 812.753036,
+          "y": 306.680162,
+          "width": 77.935223,
+          "height": 77.935223,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "dreamcast/start.svg",
+          "x": 459.797026,
+          "y": 719.117627,
+          "width": 95.421148,
+          "height": 80.085606,
+          "rotation": 0,
+          "zIndex": 6
+        }
+      }
+    },
+    "gamecube": {
+      "model": "Nintendo GameCube DOL-003",
+      "source": "Nintendo/GameCube",
+      "sourceLayoutSha256": "288515bf1ea5cafb60842bd86e571dfc7c77610e89a275a9381f95f5c78522e8",
+      "referenceCredit": "- [gamecube-controller.jpg](gamecube-controller.jpg) — Nintendo GameCube Controller AUTHENTIC Official  OEM Wii  DOL-003 Tested \\| eBay — [source page](https://www.ebay.com/itm/126678033181)\n",
+      "controls": {
+        "stick": {
+          "svg": "gamecube/left-stick.svg",
+          "x": 102.967098,
+          "y": 174.059929,
+          "width": 162.309048,
+          "height": 157.902468,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "right-stick": {
+          "svg": "gamecube/c-stick.svg",
+          "x": 596.504113,
+          "y": 409.811986,
+          "width": 154.964747,
+          "height": 157.168038,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "dpad": {
+          "svg": "gamecube/dpad.svg",
+          "x": 264.541716,
+          "y": 420.094007,
+          "width": 139.541716,
+          "height": 138.072855,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "A": {
+          "svg": "gamecube/button-a.svg",
+          "x": 766.157462,
+          "y": 198.589894,
+          "width": 126.909518,
+          "height": 126.909518,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "gamecube/button-b.svg",
+          "x": 668.625147,
+          "y": 282.021152,
+          "width": 76.380729,
+          "height": 76.380729,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "gamecube/button-x.svg",
+          "x": 902.027027,
+          "y": 182.87309,
+          "width": 73.443008,
+          "height": 109.430082,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "Y": {
+          "svg": "gamecube/button-y.svg",
+          "x": 738.983549,
+          "y": 111.633373,
+          "width": 116.774383,
+          "height": 69.036428,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "start": {
+          "svg": "gamecube/start.svg",
+          "x": 484.87074,
+          "y": 239.424207,
+          "width": 46.269095,
+          "height": 44.065805,
+          "rotation": 0,
+          "zIndex": 7
+        }
+      }
+    },
+    "xbox": {
+      "model": "Microsoft Xbox Duke",
+      "source": "Microsoft/Xbox",
+      "sourceLayoutSha256": "7553fe73e10ebdcd74328efbf09829b3942da8299e84d22338ca09765b5308f2",
+      "referenceCredit": "- [xbox-duke-controller.jpg](xbox-duke-controller.jpg) — Were You A Fan Of The Original Xbox 'Duke' Controller? - Talking Point \\| Pure Xbox — [source page](https://www.purexbox.com/news/2020/10/talking_point_were_you_a_fan_of_the_original_xbox_duke_controller)\n",
+      "controls": {
+        "stick": {
+          "svg": "xbox/left-stick.svg",
+          "x": 144.838213,
+          "y": 171.032357,
+          "width": 117.103236,
+          "height": 114.021572,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "right-stick": {
+          "svg": "xbox/right-stick.svg",
+          "x": 690.292758,
+          "y": 395.993837,
+          "width": 112.48074,
+          "height": 104.776579,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "dpad": {
+          "svg": "xbox/dpad.svg",
+          "x": 197.226502,
+          "y": 372.881356,
+          "width": 143.297381,
+          "height": 144.838213,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "A": {
+          "svg": "xbox/button-a.svg",
+          "x": 807.395994,
+          "y": 294.298921,
+          "width": 52.38829,
+          "height": 66.255778,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "B": {
+          "svg": "xbox/button-b.svg",
+          "x": 808.936826,
+          "y": 209.553159,
+          "width": 52.38829,
+          "height": 61.633282,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "xbox/button-x.svg",
+          "x": 725.731895,
+          "y": 254.237288,
+          "width": 57.010786,
+          "height": 66.255778,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "Y": {
+          "svg": "xbox/button-y.svg",
+          "x": 727.272727,
+          "y": 163.328197,
+          "width": 53.929122,
+          "height": 64.714946,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "white": {
+          "svg": "xbox/button-white.svg",
+          "x": 768.875193,
+          "y": 95.531587,
+          "width": 40.061633,
+          "height": 49.306626,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "black": {
+          "svg": "xbox/button-black.svg",
+          "x": 850.539291,
+          "y": 138.674884,
+          "width": 36.979969,
+          "height": 47.765794,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "xbox/back.svg",
+          "x": 412.942989,
+          "y": 513.097072,
+          "width": 55.469954,
+          "height": 26.194145,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "start": {
+          "svg": "xbox/start.svg",
+          "x": 543.913713,
+          "y": 513.097072,
+          "width": 55.469954,
+          "height": 26.194145,
+          "rotation": 0,
+          "zIndex": 10
+        }
+      }
+    },
+    "ps2": {
+      "model": "Sony PlayStation 2 DualShock 2",
+      "source": "Sony/PlayStation 2",
+      "sourceLayoutSha256": "f4dc16cf04d1cbe5500dfc3d628579fea1aa022a458381209a0b222977a57c87",
+      "referenceCredit": "- [playstation-2-dualshock2.jpg](playstation-2-dualshock2.jpg) — Originální ovladač Sony PlayStation 2 (Dualshock 2) černý — [source page](https://www.kaufland.cz/product/2283111/)",
+      "controls": {
+        "stick": {
+          "svg": "ps2/left-stick.svg",
+          "x": 283.653846,
+          "y": 304.086538,
+          "width": 126.201923,
+          "height": 126.201923,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "right-stick": {
+          "svg": "ps2/right-stick.svg",
+          "x": 579.326923,
+          "y": 304.086538,
+          "width": 126.201923,
+          "height": 126.201923,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "ps2/dpad.svg",
+          "x": 123.898237,
+          "y": 143.028846,
+          "width": 153.745994,
+          "height": 158.754006,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "×": {
+          "svg": "ps2/cross.svg",
+          "x": 762.019231,
+          "y": 265.625,
+          "width": 67.307692,
+          "height": 66.105769,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "○": {
+          "svg": "ps2/circle.svg",
+          "x": 846.153846,
+          "y": 187.5,
+          "width": 68.509615,
+          "height": 68.509615,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "□": {
+          "svg": "ps2/square.svg",
+          "x": 680.288462,
+          "y": 188.701923,
+          "width": 66.105769,
+          "height": 66.105769,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "△": {
+          "svg": "ps2/triangle.svg",
+          "x": 760.817308,
+          "y": 110.576923,
+          "width": 69.711538,
+          "height": 70.913462,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "start": {
+          "svg": "ps2/start.svg",
+          "x": 567.107372,
+          "y": 214.142628,
+          "width": 49.579327,
+          "height": 27.544071,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "ps2/select.svg",
+          "x": 389.423077,
+          "y": 213.942308,
+          "width": 38.461538,
+          "height": 24.038462,
+          "rotation": 0,
+          "zIndex": 7
+        }
+      }
+    },
     "sc3000-keyboard": {
       "model": "Sega SC-3000 export rubber keyboard (accented legends)",
       "source": "Sega/SC-3000",
@@ -2531,6 +2883,41 @@
           "height": 26.422764,
           "rotation": 0,
           "zIndex": 63
+        }
+      }
+    },
+    "vmu": {
+      "model": "Sega Dreamcast Visual Memory Unit HKT-7000",
+      "source": "app-owned measured VMU reference",
+      "sourceLayoutSha256": "d808c0f1b904fa6efa10ab2e613eeb580c340f9340ed350f3ca7c811587de68e",
+      "referenceCredit": "Evan-Amos, Sega-Dreamcast-VMU.jpg, public domain; https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-VMU.jpg",
+      "controls": {
+        "dpad": {
+          "svg": "vmu/dpad.svg",
+          "x": 190.76923076923077,
+          "y": 858.4615384615385,
+          "width": 189.23076923076923,
+          "height": 184.6153846153846,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "vmu/A.svg",
+          "x": 466.15384615384613,
+          "y": 987.6923076923077,
+          "width": 83.07692307692308,
+          "height": 83.07692307692308,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "vmu/B.svg",
+          "x": 601.5384615384615,
+          "y": 975.3846153846154,
+          "width": 95.38461538461539,
+          "height": 92.3076923076923,
+          "rotation": 0,
+          "zIndex": 1
         }
       }
     }

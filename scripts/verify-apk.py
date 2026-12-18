@@ -4,7 +4,7 @@ from pathlib import Path
 import sys,zipfile,tempfile,subprocess,struct,re,os,json
 ROOT=Path(__file__).resolve().parents[1]
 apk=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'InfiniPlay-debug.apk'
-expected={'vecx','jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','flycast','dolphin','play_ps2','xemu','libretrodroid'}
+expected={'vemulator','vecx','jaguar','opera','saturn','jaxe','quicknes','gambatte','fceumm','genesis','picodrive','pce','handy','stella','atari800','prosystem','snes9x','vb','geolith','mgba','ngp','wswan','pcsx','desmume','mupen64plus','ppsspp','citra','flycast','dolphin','play_ps2','xemu','libretrodroid'}
 names={'lib'+name+'.so'for name in expected}
 xemu_dependencies=json.loads((ROOT/'build/standalone-cores/xemu-dependencies.json').read_text())
 assert xemu_dependencies.pop('xemu_libretro.so')=='libxemu.so'

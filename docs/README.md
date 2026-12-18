@@ -44,3 +44,5 @@ Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice
 [Reference-derived controller bezels and legends](touch-controls.md#cluster-bezels-and-printed-legends) describes the SVG assets, regeneration, credits and render cache.
 
 - [Dreamcast, GameCube, PS2 and Xbox engines](modern-engines.md): build prerequisites, streaming and validation limits.
+
+- [Dreamcast VMU: live LCD, standalone launch and checkpoint return](vmu.md)

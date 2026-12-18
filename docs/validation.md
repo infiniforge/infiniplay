@@ -639,3 +639,11 @@ Dreamcast controller regression (0.6.3): the user screenshot confirms rendered g
 Dreamcast pacing regression (0.6.4): an original SH4 program reads its emulated hardware timer while producing no new video images. Without Flycast vblank pacing, 60 frontend calls advanced about 38 guest seconds in the observed diagnostic run; with pacing enabled, they advanced 0.988 seconds. `test-dreamcast-pacing.py` checks that 60 calls cannot advance more than about one guest second, independently of video callbacks, and compares generated-audio duration with the emulated timer. Busy-device core timeouts can advance less time; they must never create a catch-up speedup. The visual/Maple probe retains its video and controller checks with pacing enabled. Native counter checks cover fresh/duplicate frames, rate changes, generated-audio time, stalled audio progress, fast-forward intervals and reset; compiled host checks cover batched calls and audio counting without an output device. These fixtures do not establish sustained retail-game speed.
 
 The 0.6.4 full build passed, including the pacing, visual, controller, shared-host and counter checks. The APK counter JNI contract was also verified under Android ART with its seven-field snapshot. Actual Jet Grind Radio speed and feel remain for user confirmation.
+
+VMU checks: `scripts/test-vmu-core.py` executes an original LC86 program,
+verifies live A/Up input in the 48×32 LCD, batched audio, three complete load/run/
+unload cycles and source preservation. `VmuMediaTest` covers fragmented FAT
+chains, DCI normalization and invalid media. `test-dreamcast-video.py` also
+checks actual Maple LCD writes, complete card snapshots, bounds rejection and
+checkpoint restoration. All 42 controller profiles fit ten portrait/landscape
+viewports. Full interactive handoff and retail mini-game coverage remain pending.

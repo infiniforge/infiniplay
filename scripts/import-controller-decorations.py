@@ -188,6 +188,8 @@ def import_decorations(catalog):
             'referenceCredit':layout['profiles'][profile]['referenceCredit'],'controls':records}
         composite.thumbnail((700,700));composite.save(preview_dir/(profile+'-trim.png'))
         print(profile,len(records),flush=True)
+    vmu=ROOT/'artwork/controller-references/vmu/assets.json'
+    if vmu.exists():result['profiles']['vmu']=json.loads(vmu.read_text())['decoration']
     (dest.parent/'decorations.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
     print(f'Imported {total} traced bezel/legend layers across {len(result["profiles"])} controller references')
 

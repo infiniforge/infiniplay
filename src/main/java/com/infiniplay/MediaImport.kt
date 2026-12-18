@@ -126,7 +126,7 @@ class MediaImport(
         PlayDiagnostics.snapshot("import",mapOf("directory" to id,"name" to item.name,"system" to system.name,"source" to PlayDiagnostics.source(item.authoritativeUri),"stage" to "starting"))
         PlayDiagnostics.event("import.start","name=${item.name} system=$system bytes=${item.sizeBytes}")
         val maxBytes=8L*1024*1024*1024
-        val maxFile=if(system in setOf(Console.PS2,Console.XBOX)) maxBytes else 4L*1024*1024*1024
+        val maxFile=if(system==Console.VMU) 131104L else if(system in setOf(Console.PS2,Console.XBOX)) maxBytes else 4L*1024*1024*1024
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
@@ -316,7 +316,14 @@ class MediaImport(
                 progress(if(system in CdLoading.systems) "Finalizing disc layout…" else "Finishing game import…",null,null)
                 val boot=CdBootMedia.prepare(directory,imported,maxBytes-bytes)
                 PlayDiagnostics.event("import.cd.paths","entry=${boot.entry()} links=${boot.links()} copied=${boot.copiedBytes()} files=${boot.files()}")
-                val entry=boot.entry()
+                var entry=boot.entry()
+                if(system==Console.VMU) {
+                    val source=File(directory,entry)
+                    require(source.length()<=131104L) {"VMU media exceeds 128 KiB plus its header"}
+                    val program=VmuMedia.program(source.name,source.readBytes())
+                    entry="standalone/program.vms"
+                    File(directory,entry).apply {parentFile!!.mkdirs();writeBytes(program.bytes())}
+                }
                 File(directory,".media-import-v4").writeText("4\n")
                 File(directory,".numbered-disc-v1").writeText("1\n")
                 PlayDiagnostics.snapshot("import",mapOf("directory" to id,"entry" to entry,"stage" to "ready","system" to system.name))

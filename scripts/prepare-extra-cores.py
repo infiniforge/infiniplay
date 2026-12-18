@@ -9,7 +9,7 @@ def write(path,text):
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-source';OUT.mkdir(parents=True,exist_ok=True)
 view_spec=util.spec_from_file_location("source_view",Path(__file__).with_name("source-view.py"))
 view_module=util.module_from_spec(view_spec);view_spec.loader.exec_module(view_module)
-CORES={'vecx':'Makefile.libretro','jaguar':'Makefile','opera':'Makefile','saturn':'Makefile','jaxe':'Makefile.libretro','genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
+CORES={'vemulator':'Makefile','vecx':'Makefile.libretro','jaguar':'Makefile','opera':'Makefile','saturn':'Makefile','jaxe':'Makefile.libretro','genesis':'Makefile.libretro','picodrive':'Makefile.libretro','pce':'Makefile','handy':'Makefile','stella':'Makefile','atari800':'Makefile','prosystem':'Makefile','snes9x':'Makefile.libretro','vb':'Makefile','geolith':'libretro/Makefile','ngp':'Makefile','wswan':'Makefile','pcsx':'Makefile.libretro','desmume':'desmume/src/frontend/libretro/Makefile.libretro','mupen64plus':'Makefile'}
 cmake=[]
 for name,makefile in CORES.items():
  root=ROOT/'third_party'/name
@@ -295,6 +295,39 @@ static void picodrive_sc3000_poll_keyboard(void) {
             generated=OUT/'vecx-libretro.c';write(generated,text);patched.append(generated.resolve())
         else:patched.append(source)
     sources=patched
+ if name=='vemulator':
+    patched=[]
+    for source in sources:
+        if source.name not in ('main.cpp','flash.cpp','ram.cpp'):patched.append(source);continue
+        text=source.read_text()
+        if source.name=='main.cpp':
+            assert text.count("strchr(path, '.')")==1
+            text=text.replace("strchr(path, '.')","strrchr(path, '.')")
+            text=text.replace('RETRO_API void retro_run(void)', '''static int16_t play_vmu_pcm[1094];
+static size_t play_vmu_frames;
+static void play_vmu_sample(int16_t l,int16_t r) {
+ if(play_vmu_frames<547) {play_vmu_pcm[2*play_vmu_frames]=l;play_vmu_pcm[2*play_vmu_frames+1]=r;++play_vmu_frames;}
+}
+RETRO_API void retro_run(void)''')
+            text=text.replace('vmu->audio->generateSignal(audio_cb);', '''play_vmu_frames=0;
+ retro_audio_sample_t collect=play_vmu_sample;
+ vmu->audio->generateSignal(collect);
+ size_t expected=32768/60;
+ if(play_vmu_frames==1) {memset(play_vmu_pcm,0,sizeof(play_vmu_pcm));play_vmu_frames=expected;}
+ if(audio_batch_cb)audio_batch_cb(play_vmu_pcm,play_vmu_frames);
+ else if(audio_cb)for(size_t n=0;n<play_vmu_frames;++n)audio_cb(play_vmu_pcm[2*n],play_vmu_pcm[2*n+1]);''')
+        elif source.name=='flash.cpp':
+            import re
+            text=re.sub(r'new byte\[([^]]+)\];',r'new byte[\1]();',text)
+            text=text.replace('IsRealFlash   = true;','flashWriter = nullptr;\n\tIsRealFlash   = true;')
+            text=text.replace('   flashWriter = NULL;', '   flashWriter = NULL;\n   delete []userData;delete []directory;delete []FAT;delete []rootBlock;delete []data;')
+            text=text.replace('   IsSaveEnabled = enableSave;', '   delete []romData;\n   IsSaveEnabled = enableSave;')
+        else:
+            import re
+            text=re.sub(r'new byte\[([^]]+)\];',r'new byte[\1]();',text)
+        generated=OUT/('vmu-'+source.name);write(generated,text);patched.append(generated.resolve())
+    sources=patched
+    flags+=['-I'+str(root)]
  cmake.append('add_library('+name+' SHARED\n'+''.join('  "'+str(p)+'"\n'for p in dict.fromkeys(sources))+')\n')
  cmake.append('target_compile_options('+name+' PRIVATE\n'+''.join('  [=['+f+']=]\n'for f in dict.fromkeys(flags))+')\n')
  cmake.append('target_link_libraries('+name+' PRIVATE m z)\n')

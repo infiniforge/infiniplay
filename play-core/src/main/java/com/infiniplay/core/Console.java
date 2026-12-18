@@ -34,6 +34,7 @@ public enum Console {
   WONDERSWAN("WonderSwan", 224.0 / 144, 0),
   WONDERSWANCOLOR("WonderSwan Color", 224.0 / 144, 0),
   N64("Nintendo 64", 4.0 / 3, 0),
+  VMU("Dreamcast VMU", 48.0 / 32, 0),
   DREAMCAST("Sega Dreamcast", 4.0 / 3, 0),
   GAMECUBE("Nintendo GameCube", 4.0 / 3, 0),
   XBOX("Original Xbox", 4.0 / 3, 0),

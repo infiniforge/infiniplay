@@ -3,7 +3,7 @@ import java.util.*;
 public final class CoreCatalog {
   public record Core(String id, String title, Console system, boolean bundled, String file) {}
   public static final List<Core> ALL =
-      List.of(built("vecx","VecX",Console.VECTREX,"vecx"),
+      List.of(built("vemulator","VeMUlator",Console.VMU,"vemulator"),built("vecx","VecX",Console.VECTREX,"vecx"),
           built("virtualjaguar","Virtual Jaguar",Console.JAGUAR,"jaguar"),
           built("opera","Opera",Console.THREEDO,"opera"),
           built("beetle_saturn","Beetle Saturn",Console.SATURN,"saturn"),

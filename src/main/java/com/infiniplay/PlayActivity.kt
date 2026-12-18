@@ -838,7 +838,7 @@ class PlayActivity : Activity() {
                                 "z64",
                                 "n64",
                                 "v64",
-                                "gdi", "cdi", "gcm", "rvz", "gcz", "dol", "xiso",
+                                "vms", "dci", "vmu", "gdi", "cdi", "gcm", "rvz", "gcz", "dol", "xiso",
                                 "cue",
                                 "chd",
                                 "pbp",
@@ -873,7 +873,10 @@ class PlayActivity : Activity() {
             PlayDiagnostics.event("launch.return","result=$result mode=${if(request==44)"compatibility" else "isolated"}")
             val session=sessionRequest
             session?.trace?.event("debug.launch.return", "result=$result mode=${if(request==44)"compatibility" else "isolated"}")
-            val restartGame = if (result == RESULT_OK) data?.getStringExtra("restartGame") else null
+            val allowFallback=request==43 && result!=RESULT_OK && session!=null && SessionStartup.canFallback(this,session)
+            val vmuResume=if(!allowFallback)VmuHandoff.resumeFor(this,session?.game?:data?.getStringExtra("finishedGame")) else null
+            val restartGame = (if(result==RESULT_OK)data?.getStringExtra("launchVmu") else null)
+                ?: (if (result == RESULT_OK) data?.getStringExtra("restartGame") else null) ?: vmuResume
             if (restartGame != null) {
                 sessionRequest = null
                 val game = store.games().firstOrNull { it.id == restartGame } ?: return

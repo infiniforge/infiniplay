@@ -335,6 +335,10 @@ open class SessionActivity : Activity(), LifecycleOwner {
         frameRateSnapshot = stats
     }
 
+    private var vmuFrameAt = 0L
+    private var vmuAvailable = false
+    private var handoffVmu: String? = null
+    private var restoreVmuCheckpoint = false
     private var frames = 0
     private var cdAudio:CdAudioSession?=null
     private val audioClosing=java.util.concurrent.atomic.AtomicBoolean()
@@ -374,6 +378,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
         check(core.system()==game.system) {"The selected engine ${core.id()} does not support ${game.system}."}
         val missing=Firmware.missing(core.id(),File(filesDir,"firmware/${core.id()}"),mediaRegion)
         check(missing.isEmpty()) {"Required firmware is missing or invalid: ${missing.joinToString {it.name()}}"}
+        restoreVmuCheckpoint = core.id()=="flycast" && VmuHandoff.pending(this,game.id)
+        if(restoreVmuCheckpoint)menu=true
         recordSession("starting")
         PlayDiagnostics.event("session.start","game=${game.name} core=${core.id()} entry=${game.file}")
         requestedOrientation = store.orientation()
@@ -541,6 +547,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 system = game.system
                 gameId = game.id
                 onDirectionalEditor = {open -> if(open)pauseForMenu() else resumeFromMenu()}
+                onVmuTap = { showVmuStandaloneDialog() }
                 preview = false
                 onGeometry = { geometry() }
                 onKeys = { s, k -> keys("touch:$s", 0, k) }
@@ -766,6 +773,10 @@ open class SessionActivity : Activity(), LifecycleOwner {
                             }
                             if (game.system == Console.NES && core.id() == "fceumm")
                                 retro.setControllerType(4, if (famicomKeyboardConnected) famicomFamilyKeyboardDevice else 1)
+                            if(core.id()=="flycast") {
+                                vmuAvailable=NativeScreens.vmuConnect(File(applicationInfo.nativeLibraryDir,core.file()).absolutePath)
+                                PlayDiagnostics.event("vmu.screen.connected","available=$vmuAvailable")
+                            }
                             applyLightGun()
                             NativeScreens.setN64Deinterlace(
                                 core.id() == "mupen64plus_next" && store.n64Deinterlace(game.id)
@@ -773,10 +784,15 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         }
                         geometry()
                         mediaCommand(0, 0)
+                        if(restoreVmuCheckpoint)restoreDreamcastAfterVmu()
                     }
                     is GLRetroView.GLRetroEvents.FrameRendered -> {
                         if (coreFailed) return@collect
                         updateFrameRate()
+                        if(vmuAvailable && active && ready && pad.controlsVisible && SystemClock.uptimeMillis()-vmuFrameAt>=100) {
+                            vmuFrameAt=SystemClock.uptimeMillis()
+                            NativeScreens.vmuLcd()?.let(pad::updateVmu)
+                        }
                         if (active && ready && !menu) {
                             pad.updateButtonLamps(NativeScreens.buttonPressMask(), NativeScreens.fireRateMask())
                             pad.updateDirectionFeedback(NativeScreens.directionMask())
@@ -1305,6 +1321,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 menuItems.add("Trim bottom edge · $state")
             }
         } else -1
+        val vmuMenuIndex=if(core.id()=="flycast")menuItems.size else -1
+        if(vmuMenuIndex>=0)menuItems.add("VMU · launch standalone")
         val frameRateIndex = menuItems.size
         menuItems.add("Frame rate counter · ${if (store.showFrameRate()) "On" else "Off"}")
         val directionIndex = if(pad.directionalControls().isNotEmpty())menuItems.size else -1
@@ -1340,6 +1358,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         .setOnCancelListener {resumeFromMenu()}.show()
                     return@setItems
                 }
+                if(n==vmuMenuIndex) {showVmuStandaloneDialog();return@setItems}
                 if (n == frameRateIndex) {
                     val enabled = !store.showFrameRate()
                     store.showFrameRate(enabled)
@@ -1488,6 +1507,56 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
     }
 
+    private fun showVmuStandaloneDialog() {
+        if(!ready || core.id()!="flycast")return
+        pauseForMenu()
+        AlertDialog.Builder(this).setTitle("Launch VMU standalone?")
+            .setMessage("Save a Dreamcast checkpoint and run a copy of this VMU's mini-game? Returning from the VMU restores Dreamcast. Its memory card and your manual state slot stay unchanged.")
+            .setPositiveButton("Launch VMU") {_,_->
+                loadingOverlay.show("Saving Dreamcast checkpoint…")
+                retro.queueEvent {
+                    val capture=runCatching {
+                        val card=NativeScreens.vmuCard()?:error("The VMU in Port A is unavailable")
+                        VmuMedia.program("card.bin",card)
+                        val state=retro.serializeState(false)
+                        require(state.isNotEmpty()) {"This Dreamcast core could not create a checkpoint"}
+                        state to card
+                    }
+                    worker.execute {
+                        val result=capture.mapCatching {(state,card)->VmuHandoff.prepare(this,game,state,card)}
+                        runOnUiThread {
+                            result.fold({child->handoffVmu=child.id;quit()}, {error->
+                                PlayDiagnostics.failure("vmu.handoff.failed",error)
+                                loadingOverlay.hide()
+                                AlertDialog.Builder(this).setTitle("VMU could not launch").setMessage(error.message)
+                                    .setPositiveButton("Return to Dreamcast") {_,_->resumeFromMenu()}
+                                    .setOnCancelListener {resumeFromMenu()}.show()
+                            })
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Keep playing") {_,_->resumeFromMenu()}
+            .setOnCancelListener {resumeFromMenu()}.show()
+    }
+
+    private fun restoreDreamcastAfterVmu() {
+        retro.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        worker.execute {
+            val state=runCatching {VmuHandoff.state(this,game.id)}
+            state.onSuccess {bytes->retro.queueEvent {
+                val restored=runCatching {StereoVideo.discontinuity();retro.unserializeState(bytes,false)}
+                runOnUiThread {
+                    if(restored.getOrDefault(false)) {
+                        restoreVmuCheckpoint=false
+                        VmuHandoff.restored(this,game.id)
+                        resumeFromMenu()
+                    } else showPreparationError(restored.exceptionOrNull()?:IllegalStateException("Dreamcast rejected its VMU checkpoint"))
+                }
+            }}.onFailure {error->runOnUiThread {showPreparationError(error)}}
+        }
+    }
+
     private fun saveState() {
         retro.queueEvent {
             val result = runCatching { retro.serializeState(false) }
@@ -1544,11 +1613,15 @@ open class SessionActivity : Activity(), LifecycleOwner {
     override fun finish() {
         cdAudio?.stopRemoteReads()
         PlayDiagnostics.event("session.finish","ready=$ready failed=$coreFailed")
-        if (restarting) {
+        val returningFromVmu=!restarting && ::game.isInitialized && game.system==Console.VMU && VmuHandoff.resumeFor(this,game.id)!=null
+        if (restarting || handoffVmu!=null || returningFromVmu) {
+            restarting=true
             // The next compatibility session can start in this process before Android destroys this Activity.
             closeSession()
-            setResult(RESULT_OK, android.content.Intent().putExtra("restartGame", game.id))
-        } else setResult(RESULT_OK)
+            setResult(RESULT_OK, if(handoffVmu!=null)android.content.Intent().putExtra("launchVmu",handoffVmu)
+                else if(returningFromVmu)android.content.Intent().putExtra("finishedGame",game.id)
+                else android.content.Intent().putExtra("restartGame", game.id))
+        } else setResult(RESULT_OK,android.content.Intent().putExtra("finishedGame",if(::game.isInitialized)game.id else ""))
         super.finish()
     }
 
@@ -1620,6 +1693,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
 
     private fun closeSession() {
         ready = false
+        if(vmuAvailable) {NativeScreens.vmuClose();vmuAvailable=false}
         if (::retro.isInitialized && registry.currentState != Lifecycle.State.DESTROYED)
             registry.currentState = Lifecycle.State.DESTROYED
         audioClosing.set(true)

@@ -30,7 +30,11 @@ for addr,value in [(0xa05f8044,0x00800005),(0xa05f8050,0),(0xa05f8054,0),(0xa05f
 for addr,value in [
  (0x8c030000,0x00000001),(0x8c030004,0x0c040000),(0x8c030008,0x01002009),(0x8c03000c,0x01000000),
  (0x8c030010,0x00000000),(0x8c030014,0x0c040100),(0x8c030018,0x00000101),
- (0x8c03001c,0x80010000),(0x8c030020,0x0c040200),(0x8c030024,0x00006001),
+ (0x8c03001c,0x00010000),(0x8c030020,0x0c040200),(0x8c030024,0x00006001),
+ # Last Maple DMA sends a complete 48x32 monochrome LCD image to A1.
+ (0x8c030028,0x80000032),(0x8c03002c,0x0c040300),(0x8c030030,0x3200010c),
+ (0x8c030034,0x04000000),(0x8c030038,0),
+ *[(0x8c03003c+i*4,0xffffffff) for i in range(48)],
  (0xa05f6ce8,1),(0xa05f6c04,0x0c030000),(0xa05f6c14,1),(0xa05f6c18,1)]:store(addr,value)
 lit(0,0xa5000000);lit(1,0xf800)
 loop=len(words);emit(0x2011);emit(0xa000|((loop-(len(words)+2))&4095));emit(9)
@@ -74,9 +78,26 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='dc-visual-') as tmp:
   vmu=C.string_at(pointer+0x40100,8)
   assert vmu[0]==5 and struct.unpack_from('<I',vmu,4)[0]&0x02000000, 'VMU was not recognized in Port A slot 1: '+vmu.hex()
   assert C.c_uint32.from_address(pointer+0x40200).value==0xffffffff, 'Unused Port B should remain disconnected'
+  core.lib.play_vmu_lcd.argtypes=[C.c_void_p,C.c_size_t]
+  core.lib.play_vmu_card.argtypes=[C.c_void_p,C.c_size_t]
+  lcd=(C.c_ubyte*1536)();card=(C.c_ubyte*131072)()
+  assert core.lib.play_vmu_lcd(lcd,1536)==1 and bytes(lcd)==bytes([1])*1536, 'Live VMU LCD callback did not capture Maple pixels'
+  assert core.lib.play_vmu_card(card,131072)==1, 'Maple VMU snapshot failed'
+  assert bytes(card)[255*512:255*512+16]==bytes([0x55])*16, 'VMU snapshot is not a formatted card'
+  assert core.lib.play_vmu_card(card,131071)==0 and core.lib.play_vmu_lcd(lcd,1535)==0
+  state_size=core.lib.retro_serialize_size()
+  assert 0<state_size<=128*1024*1024
+  checkpoint=C.create_string_buffer(state_size)
+  assert core.lib.retro_serialize(checkpoint,state_size), 'Dreamcast VMU checkpoint failed'
+  C.c_uint32.from_address(pointer+0x20000).value=0
+  assert core.lib.retro_unserialize(checkpoint,state_size), 'Dreamcast VMU checkpoint restoration failed'
+  pointer=core.lib.retro_get_memory_data(2)
+  assert C.c_uint32.from_address(pointer+0x20000).value==0x51a7c0de, 'Checkpoint did not restore Dreamcast RAM'
+  restored_card=(C.c_ubyte*131072)()
+  assert core.lib.play_vmu_card(restored_card,131072)==1 and bytes(restored_card)==bytes(card), 'Checkpoint changed the VMU card'
   assert counts[1]>=30, 'Flycast returned duplicated frames without rendering'
   red=sum(r>200 and g<20 and b<20 for r,g,b,a in colors)
   assert red>=30, 'Host displayed black instead of the generated red framebuffer: '+str(sorted(set(colors)))
-  print('PASS Dreamcast visual: original SH4 framebuffer program, Port A controller/A/trigger/VMU and disconnected Port B, real core FBO and shared host presenter; '+str(red)+' red frames verified by GLES readback',flush=True)
+  print('PASS Dreamcast visual: original SH4 framebuffer program, Port A controller/A/trigger/VMU and disconnected Port B, real core FBO and shared host presenter; '+str(red)+' red frames verified by GLES readback; live LCD/card and checkpoint restoration passed',flush=True)
  finally:
   core.close(loaded);hw.close();hw.release()

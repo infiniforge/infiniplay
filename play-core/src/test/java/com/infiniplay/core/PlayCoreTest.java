@@ -13,7 +13,7 @@ public class PlayCoreTest {
     for (Console s : Console.values())
       for (boolean portrait : List.of(true, false)) {
         var c = PadLayout.defaults(s, portrait);
-        assertTrue(c.size() >= 4);
+        assertTrue(c.size() >= (s==Console.VMU?3:4));
         assertEquals(c.size(), c.stream().map(PadLayout.Control::id).distinct().count());
         for (var b : c) {
           assertTrue(b.x() >= 0 && b.x() <= 1);

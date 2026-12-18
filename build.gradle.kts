@@ -12,8 +12,8 @@ android {
         applicationId = "com.infiniplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.6.4"
+        versionCode = 40
+        versionName = "0.7.0"
         ndk { abiFilters.add("arm64-v8a") }
         if (!termuxNative) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -85,6 +85,7 @@ val buildTermuxNative by
             file("scripts/build-native.py"),
             file("scripts/mupen-asm-defines.py"),
             file("src/main/cpp/play_private_vfs.cpp"),
+            file("src/main/cpp/play_vmu_bridge.cpp"),
             file("src/main/cpp/play_private_vfs.h"),
             file("src/main/cpp/play_diagnostics.cpp"),
             file("src/main/cpp/play_diagnostics.h"),
@@ -101,7 +102,7 @@ val buildTermuxNative by
         outputs.files(
             listOf(
                     "liblibretrodroid.so",
-                    "libjaguar.so", "libopera.so", "libsaturn.so", "libjaxe.so",
+                    "libvemulator.so", "libjaguar.so", "libopera.so", "libsaturn.so", "libjaxe.so",
                     "libquicknes.so",
                     "libgambatte.so",
                     "libfceumm.so",
@@ -140,6 +141,7 @@ val buildStandaloneCores by
             "scripts/source-view.py",
             "third-party.lock.json",
             "src/main/cpp/standalone-overrides.cmake",
+            "src/main/cpp/flycast_vmu_adapter.cpp",
             "src/main/cpp/play_ps2_io.cpp",
             "src/main/cpp/termux-compat/syslog.h",
         )

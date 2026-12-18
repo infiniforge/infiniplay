@@ -7,11 +7,16 @@ final class ModernLayouts {
     return new PadLayout.Control(id,label,kind,key,color,x,y,size);
   }
   static List<PadLayout.Control> create(Console system,boolean portrait) {
+    if(system==Console.VMU) return List.of(
+      c("dpad","D-pad",DPAD,0,0xff727779,.2,portrait?.79:.55,.28),
+      c("A","A",BUTTON,96,0xff727779,.83,portrait?.77:.48,.14),
+      c("B","B",BUTTON,97,0xff727779,.66,portrait?.86:.65,.14));
     if(!Set.of(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX).contains(system))return null;
     var out=new ArrayList<PadLayout.Control>();
     double y=portrait?.75:.55, lower=portrait?.9:.83, shoulder=portrait?.59:.14;
     out.add(c("stick","Analog",STICK,1,0xff888888,.16,y,.23));
     out.add(c("dpad","D-pad",DPAD,0,0xff444444,.16,lower,.20));
+    if(system==Console.DREAMCAST)out.add(c("vmu-screen","VMU",BUTTON,-1,0xff879f86,.48,portrait?.72:.55,.20));
     if(system!=Console.DREAMCAST)
       out.add(c("right-stick",system==Console.GAMECUBE?"C":"Right analog",STICK,2,system==Console.GAMECUBE?0xffe6cc45:0xff666666,.72,lower,.20));
     if(system==Console.GAMECUBE) {

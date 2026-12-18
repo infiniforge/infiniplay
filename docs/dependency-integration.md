@@ -163,3 +163,18 @@ The generated host video presenter unbinds `GL_ARRAY_BUFFER` before supplying it
 For Flycast, the generated host initializes all four controller ports immediately after `retro_init` and before loading content: a standard joypad on Port A and no devices on Ports B–D. The setup uses public Libretro callbacks and records a native diagnostic. Connecting only after the GL surface appears is too late for the initial Maple device construction. The generated SH4 probe also issues Maple DMA queries to verify Port A button/trigger state, VMU recognition and Port B absence.
 
 The host separately counts fresh video callbacks, duplicates, completed core intervals and generated PCM duration through the app-owned frame-statistics module. PCM time is counted before output/mute checks, while core intervals provide an explicitly approximate fallback for cores with no audio. Public runtime AV timing callbacks update the stored rate and the next host pacing interval. Flycast enables its supported vblank-pacing option instead of changing its emulation implementation.
+
+## VMU and live Dreamcast accessory
+
+VeMUlator source adaptations are generated into `build/native-source/vmu-*`:
+last-dot extension detection (dotted provider/private paths), initialized RAM/flash
+allocation, initialized flash writer and released flash buffers, plus batching
+the public single-sample audio callbacks through the host's existing batch API.
+DCI is normalized by the app's bounded metadata adapter, avoiding the upstream
+unsigned DCI reversal loop. No vendor checkout is modified.
+
+Flycast compiles `flycast_vmu_adapter.cpp` through the standalone CMake override.
+It observes the existing LCD callback and reads the current card through Maple
+RawDma while paused. The generated version script adds only `play_vmu_*` to
+upstream's exports. `play_vmu_bridge.cpp` holds a reference to the loaded library
+and provides bounded JNI copies; it owns no storage implementation.

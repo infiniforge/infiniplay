@@ -11,6 +11,7 @@ public final class ControllerPlacement {
   }
   public static String cluster(PadLayout.Control c, boolean keypadOnly) {
     String id=c.id().toUpperCase(Locale.ROOT);
+    if(id.equals("VMU-SCREEN")) return "accessory";
     if(keypadOnly) return "keypad";
     if(id.matches("START|SELECT|RESET|PAUSE|OPTION.*|MODE|RUN|ROTATE|P") || c.key()==108 || c.key()==109) return "options";
     if(c.key()>=2000) return "keypad";
@@ -56,9 +57,10 @@ public final class ControllerPlacement {
     if(groups.containsKey("options")) areas.put("options",new Bounds(width*.15,height-pad-optionH,width*.70,optionH));
     if(groups.containsKey("keypad"))areas.put("keypad",keypadOnly?
         new Bounds(pad,top,width-2*pad,available):new Bounds(width*(portrait?.24:.37),top,width*(portrait?.52:.26),keypadH));
+    if(groups.containsKey("accessory"))areas.put("accessory",new Bounds(width*.37,top+available*.20,width*.26,Math.min(shortEdge*.23,available*.30)));
     var left=new ArrayList<String>(); var right=new ArrayList<String>();
     for(var e:groups.entrySet()) {
-      String k=e.getKey(); if(k.equals("options")||k.equals("keypad"))continue;
+      String k=e.getKey(); if(k.equals("options")||k.equals("keypad")||k.equals("accessory"))continue;
       double mean=e.getValue().stream().mapToDouble(PadLayout.Control::x).average().orElse(.5);
       if(k.equals("left shoulder") || (k.startsWith("direction:") && mean<.5))left.add(k);else right.add(k);
     }

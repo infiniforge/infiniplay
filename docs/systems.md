@@ -29,6 +29,7 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | WonderSwan | Beetle WonderSwan | `.ws` | None |
 | WonderSwan Color | Beetle WonderSwan | `.wsc` | None |
 | Nintendo 64 | Mupen64Plus-Next + GLideN64/HLE RSP | `.z64`, `.n64`, `.v64` | None for ordinary cartridges; 64DD is not exposed |
+| Dreamcast VMU | VeMUlator, HLE | `.vms`, `.dci`, `.vmu`, raw 128 KiB `.bin` mini-game cards | None; [VMU behavior and limitations](vmu.md) |
 | Sega Dreamcast | Flycast, ARM64 JIT/GLES | `.gdi` + tracks, `.cdi`, `.chd`, `.cue`, `.m3u`, homebrew `.elf` | `dc/dc_boot.bin` (2 MiB), `dc/dc_flash.bin` (128 KiB) |
 | Nintendo GameCube | Dolphin Libretro, ARM64 JIT/GLES | `.gcm`, `.iso`, `.rvz`, `.gcz`, `.dol` | Free core data ships with Play |
 | PlayStation 2 | Play!, ARM64 JIT/GLES | `.iso`, `.cue`, `.chd`, homebrew `.elf`; selected PS2 `.cso` | HLE firmware |

@@ -476,5 +476,17 @@
   },
   "psx": {
     "autoInk": "dark"
+  },
+  "dreamcast": {
+    "autoInk": "dark"
+  },
+  "gamecube": {
+    "autoInk": "dark"
+  },
+  "xbox": {
+    "autoInk": "light"
+  },
+  "ps2": {
+    "autoInk": "light"
   }
 }

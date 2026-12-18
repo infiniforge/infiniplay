@@ -24,6 +24,7 @@ public record ControllerTheme(
         new ControllerTheme(0xffb8bac5, 0xff6a6399, 0xffffffff, 0xff7666a4, "⏏ EJECT", false);
       case MEGADRIVE, SEGACD, SEGA32X, MASTERSYSTEM, SC3000, SG1000, GAMEGEAR ->
         new ControllerTheme(0xff30313a, 0xff40434a, 0xffeeeeee, 0xffb74145, "⏏ OPEN", false);
+      case VMU -> new ControllerTheme(0xffdedcda,0xff727779,0xff32365d,0xff879f86,"",false);
       case DREAMCAST -> new ControllerTheme(0xffdedcda,0xff727779,0xff181818,0xffe6772f,"⏏ OPEN",true);
       case GAMECUBE -> new ControllerTheme(0xff544388,0xff999999,0xffffffff,0xff4cb7a1,"⏏ OPEN",true);
       case XBOX -> new ControllerTheme(0xff252525,0xff666666,0xffffffff,0xff67b42c,"⏏ EJECT",false);

@@ -186,6 +186,12 @@
       "path": "third_party/xemu",
       "url": "https://github.com/WizzardSK/xemu-libretro.git",
       "commit": "68c4854cbca5421df6a45bf4f76ecafa35ce9234"
+    },
+    {
+      "name": "vemulator",
+      "path": "third_party/vemulator",
+      "url": "https://github.com/libretro/vemulator-libretro.git",
+      "commit": "27a062f6ae532e5028e4fb54f523cc689e78146a"
     }
   ],
   "vendored_files": [

@@ -33,6 +33,7 @@ public final class MediaSystem {
     name = name.substring(name.lastIndexOf('/') + 1);
     String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     return switch (extension) {
+      case "vms", "dci", "vmu" -> Console.VMU;
       case "xiso" -> Console.XBOX;
       case "gdi", "cdi" -> Console.DREAMCAST;
       case "gcm", "rvz", "gcz", "dol" -> Console.GAMECUBE;

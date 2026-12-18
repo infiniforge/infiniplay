@@ -29,3 +29,5 @@ Offline MP3 export uses Jump3r 1.0.5 (`de.sciss:jump3r:1.0.5`), the Java LAME po
 Touch-control SVGs are from the InfiniForge controller surface catalog. Reference credits and source layout fingerprints are included with the bundled artwork. SVG rendering uses AndroidSVG 1.4 by Paul LeBeau (Apache-2.0). https://github.com/BigBadaboom/androidsvg
 
 Dreamcast support uses **Flycast**, GameCube support uses **Dolphin Libretro**, PlayStation 2 support uses **Play!** by Jean-Philip Desjardins and contributors, and Xbox support uses **xemu Libretro**, xemu and QEMU contributors. Thank you to the Libretro team for the common core, VFS and Vulkan interfaces. Original upstream sources and dependency license texts remain available in the pinned checkouts and offline notices.
+
+Standalone VMU emulation uses **VeMUlator** by Mahmoud Jaoune and Libretro contributors, GPL-3.0-or-later. The pinned upstream source and license ship in the offline notices. VMU control artwork was traced from Evan-Amos’s public-domain [VMU photograph](https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-VMU.jpg); credits and hashes accompany the assets.

@@ -13,6 +13,26 @@ class PadView(context: Context) : ViewGroup(context) {
         set(value) {if(field!=value) {release();directionConfigs.clear();field=value}}
     var gameId: String? = null
     var onDirectionalEditor: (Boolean) -> Unit = {}
+    var onVmuTap: () -> Unit = {}
+    private val vmuPointers = mutableSetOf<Int>()
+    private val vmuBitmap = Bitmap.createBitmap(48,32,Bitmap.Config.ARGB_8888)
+    private var vmuPixels = ByteArray(48*32)
+    fun updateVmu(pixels:ByteArray) {
+        if(pixels.size!=48*32 || pixels.contentEquals(vmuPixels))return
+        vmuPixels=pixels.copyOf()
+        vmuBitmap.setPixels(IntArray(pixels.size) {if(pixels[it].toInt()!=0)0xff32365d.toInt() else 0xff879f86.toInt()},0,48,0,0,48,32)
+        if(controlsVisible)invalidate()
+    }
+    private fun drawVmu(canvas:Canvas,r:RectF) {
+        paint.style=Paint.Style.FILL;paint.color=0xffd5d5cf.toInt()
+        canvas.drawRoundRect(r,r.height()*.12f,r.height()*.12f,paint)
+        val w=min(r.width()*.86f,r.height()*.82f*1.5f);val h=w/1.5f
+        val lcd=RectF(r.centerX()-w/2,r.centerY()-h/2,r.centerX()+w/2,r.centerY()+h/2)
+        paint.color=0xff879f86.toInt();canvas.drawRect(lcd,paint)
+        if(vmuPixels.any {it.toInt()!=0}) {paint.isFilterBitmap=false;canvas.drawBitmap(vmuBitmap,null,lcd,paint)}
+        paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,r.height()*.02f);paint.color=0xff555851.toInt();canvas.drawRect(lcd,paint)
+        paint.style=Paint.Style.FILL
+    }
     var controls: List<PadLayout.Control> = emptyList()
         set(value) { field=value; directionalCache=null; rebuildDirectionBars(); requestLayout(); invalidate() }
     private var directionalCache: List<PadLayout.Control>? = null
@@ -330,6 +350,11 @@ class PadView(context: Context) : ViewGroup(context) {
         for (slot in controls.indices.sortedBy { surfaces[controls[it].id()]?.zIndex ?: Int.MAX_VALUE }) {
             val c = controls[slot]
             val r = rect(c)
+            if(c.id()=="vmu-screen") {
+                drawVmu(canvas,r)
+                if(editing && c.id()==selectedId) {paint.style=Paint.Style.STROKE;paint.color=0xff65dbca.toInt();paint.strokeWidth=3f;canvas.drawRect(r,paint);paint.style=Paint.Style.FILL}
+                continue
+            }
             val grouped=compositeGroup(c)?.let {g->directionalControls().firstOrNull {it.id()=="group:$g"}}
             val origin = touch.floatingOrigin(c.id())
             val offset=floatingOffset(c);r.offset(offset.x,offset.y)
@@ -433,6 +458,7 @@ class PadView(context: Context) : ViewGroup(context) {
         var closestDirection: PadLayout.Control? = null
         var directionDistance = Float.POSITIVE_INFINITY
         for (control in ordered + directionalControls().filter {it.id().startsWith("group:")}) {
+            if(control.id()=="vmu-screen")continue
             val bounds = inputRect(control)
             val dx = abs(x - bounds.centerX())
             val dy = abs(y - bounds.centerY())
@@ -520,6 +546,7 @@ class PadView(context: Context) : ViewGroup(context) {
                 val i = event.actionIndex
                 val id = event.getPointerId(i)
                 val c = hit(event.getX(i), event.getY(i))
+                if (c?.id()=="vmu-screen") {vmuPointers.add(id);return true}
                 if (c != null) {
                     if (touch.manages(c)) {
                         val bounds = inputRect(c)
@@ -547,6 +574,11 @@ class PadView(context: Context) : ViewGroup(context) {
             MotionEvent.ACTION_UP -> {
                 val i = event.actionIndex
                 val id = event.getPointerId(i)
+                if(vmuPointers.remove(id)) {
+                    val screen=controls.firstOrNull {it.id()=="vmu-screen"}
+                    if(screen!=null && inputRect(screen).contains(event.getX(i),event.getY(i))) {performClick();onVmuTap()}
+                    return true
+                }
                 touch.end(id, TouchController.Point(event.getX(i), event.getY(i)))
                 if (fingers.remove(id) != null) onKeys("finger:$id", emptySet())
                 if (stylus == id) {
@@ -607,6 +639,7 @@ class PadView(context: Context) : ViewGroup(context) {
     }
 
     fun release() {
+        vmuPointers.clear()
         touch.clear()
         gates.clear()
         updateDirectionFeedback(0)

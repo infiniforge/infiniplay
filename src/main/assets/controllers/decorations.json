@@ -1906,6 +1906,383 @@
           "zIndex": 1
         }
       }
+    },
+    "dreamcast": {
+      "reference": "supported-consoles/Sega/Dreamcast/reference/dreamcast-controller.webp",
+      "referenceSha256": "d004a761ac23ac1ff99b46705de2b3bd0bd6d48822a4bbd4cb3d8e14d9dc4aa0",
+      "referenceCredit": "- [dreamcast-controller.webp](dreamcast-controller.webp) — Consolevariations - Sega Dreamcast Keyboard [EU] \\| Consolevariations — [source page](https://consolevariations.com/collectibles/sega-dreamcast-keyboard-eu)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/dreamcast/analog-stick.svg",
+          "x": 26.821862434931507,
+          "y": 245.4453444349315,
+          "width": 183.198380130137,
+          "height": 183.198380130137,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "dpad": {
+          "svg": "decorations/dreamcast/dpad.svg",
+          "x": 89.01039019018405,
+          "y": 472.76386463125,
+          "width": 204.82931361963193,
+          "height": 201.33223273749996,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "decorations/dreamcast/button-a.svg",
+          "x": 802.6315792207793,
+          "y": 437.7530365,
+          "width": 123.4817818961039,
+          "height": 155.87044600000002,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "B": {
+          "svg": "decorations/dreamcast/button-b.svg",
+          "x": 861.8421057533333,
+          "y": 352.73279349999996,
+          "width": 143.21862315333334,
+          "height": 155.87044600000002,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "decorations/dreamcast/button-x.svg",
+          "x": 683.7044535,
+          "y": 352.73279349999996,
+          "width": 155.87044600000002,
+          "height": 155.87044600000002,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "Y": {
+          "svg": "decorations/dreamcast/button-y.svg",
+          "x": 773.7854245,
+          "y": 267.7125505,
+          "width": 155.87044600000002,
+          "height": 155.87044600000002,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "start": {
+          "svg": "decorations/dreamcast/start.svg",
+          "x": 412.086452,
+          "y": 707.966466670886,
+          "width": 190.84229599999998,
+          "height": 138.3757622658228,
+          "rotation": 0,
+          "zIndex": 6
+        }
+      }
+    },
+    "gamecube": {
+      "reference": "supported-consoles/Nintendo/GameCube/reference/gamecube-controller.jpg",
+      "referenceSha256": "78786ec2dc8fb4b67a6995626d8e9b328326cd5ab628f08426c92b7db35a1fad",
+      "referenceCredit": "- [gamecube-controller.jpg](gamecube-controller.jpg) — Nintendo GameCube Controller AUTHENTIC Official  OEM Wii  DOL-003 Tested \\| eBay — [source page](https://www.ebay.com/itm/126678033181)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/gamecube/left-stick.svg",
+          "x": 83.43125783348415,
+          "y": 154.52408877302327,
+          "width": 200.94007028416289,
+          "height": 196.8272624372093,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "right-stick": {
+          "svg": "decorations/gamecube/c-stick.svg",
+          "x": 578.3761614641509,
+          "y": 391.3043478803738,
+          "width": 191.2206500716981,
+          "height": 194.4770862728972,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "dpad": {
+          "svg": "decorations/gamecube/dpad.svg",
+          "x": 247.9435960968421,
+          "y": 403.6427732127659,
+          "width": 172.15041173894738,
+          "height": 170.9753225744681,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "A": {
+          "svg": "decorations/gamecube/button-a.svg",
+          "x": 702.702703,
+          "y": 135.135135,
+          "width": 253.23149193518518,
+          "height": 253.81903599999998,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "B": {
+          "svg": "decorations/gamecube/button-b.svg",
+          "x": 630.4347825,
+          "y": 243.83078749999999,
+          "width": 152.761458,
+          "height": 152.761458,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "decorations/gamecube/button-x.svg",
+          "x": 847.2385430319999,
+          "y": 151.5863685691275,
+          "width": 150.411280384,
+          "height": 195.65217345503356,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "Y": {
+          "svg": "decorations/gamecube/button-y.svg",
+          "x": 680.74232547875,
+          "y": 87.21627846526317,
+          "width": 233.548766,
+          "height": 151.73480175157894,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "start": {
+          "svg": "decorations/gamecube/start.svg",
+          "x": 462.3971795714286,
+          "y": 217.10700898387097,
+          "width": 91.06932984126983,
+          "height": 88.70020103225806,
+          "rotation": 0,
+          "zIndex": 7
+        }
+      }
+    },
+    "xbox": {
+      "reference": "supported-consoles/Microsoft/Xbox/reference/xbox-duke-controller.jpg",
+      "referenceSha256": "476556d6dcb724541abe4fb58d0470cb135810185fdd4e8310fc3619697c10b9",
+      "referenceCredit": "- [xbox-duke-controller.jpg](xbox-duke-controller.jpg) — Were You A Fan Of The Original Xbox 'Duke' Controller? - Talking Point \\| Pure Xbox — [source page](https://www.purexbox.com/news/2020/10/talking_point_were_you_a_fan_of_the_original_xbox_duke_controller)\n",
+      "controls": {
+        "stick": {
+          "svg": "decorations/xbox/left-stick.svg",
+          "x": 130.9707245263158,
+          "y": 157.1648685135135,
+          "width": 144.83821294736842,
+          "height": 141.75654897297298,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "right-stick": {
+          "svg": "decorations/xbox/right-stick.svg",
+          "x": 676.4252695068494,
+          "y": 382.12634860294116,
+          "width": 140.21571698630137,
+          "height": 132.51155579411764,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "dpad": {
+          "svg": "decorations/xbox/dpad.svg",
+          "x": 179.50693338172044,
+          "y": 355.16178738829785,
+          "width": 178.73651823655914,
+          "height": 180.27735022340426,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "A": {
+          "svg": "decorations/xbox/button-a.svg",
+          "x": 799.6918337058823,
+          "y": 286.59476076744187,
+          "width": 67.7966105882353,
+          "height": 81.66409846511628,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "B": {
+          "svg": "decorations/xbox/button-b.svg",
+          "x": 801.2326657058824,
+          "y": 201.84899875,
+          "width": 67.7966105882353,
+          "height": 97.842835175,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "X": {
+          "svg": "decorations/xbox/button-x.svg",
+          "x": 718.0277347297298,
+          "y": 246.53312776744187,
+          "width": 90.13867516216216,
+          "height": 81.66409846511628,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "Y": {
+          "svg": "decorations/xbox/button-y.svg",
+          "x": 719.5685667142858,
+          "y": 130.970724,
+          "width": 90.13867534285714,
+          "height": 125.57781188095238,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "white": {
+          "svg": "decorations/xbox/button-white.svg",
+          "x": 744.2218803846154,
+          "y": 89.36825875,
+          "width": 70.87827376923076,
+          "height": 73.959939,
+          "rotation": 0,
+          "zIndex": 7
+        },
+        "black": {
+          "svg": "decorations/xbox/button-black.svg",
+          "x": 826.6563943541668,
+          "y": 114.79198699999999,
+          "width": 84.74576229166667,
+          "height": 95.531588,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "decorations/xbox/back.svg",
+          "x": 406.00924475,
+          "y": 506.16332773529416,
+          "width": 69.33744250000001,
+          "height": 40.061633529411765,
+          "rotation": 0,
+          "zIndex": 9
+        },
+        "start": {
+          "svg": "decorations/xbox/start.svg",
+          "x": 536.97996875,
+          "y": 506.16332773529416,
+          "width": 69.33744250000001,
+          "height": 40.061633529411765,
+          "rotation": 0,
+          "zIndex": 10
+        }
+      }
+    },
+    "ps2": {
+      "reference": "supported-consoles/Sony/PlayStation 2/reference/playstation-2-dualshock2.jpg",
+      "referenceSha256": "dbd4a4d5a5e844bf6bd4a1ba6f59bf2380f57bce377fbaae14e1cffe42a1a550",
+      "referenceCredit": "- [playstation-2-dualshock2.jpg](playstation-2-dualshock2.jpg) — Originální ovladač Sony PlayStation 2 (Dualshock 2) černý — [source page](https://www.kaufland.cz/product/2283111/)",
+      "controls": {
+        "stick": {
+          "svg": "decorations/ps2/left-stick.svg",
+          "x": 268.629807547619,
+          "y": 289.06249954761904,
+          "width": 156.24999990476192,
+          "height": 156.24999990476192,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "right-stick": {
+          "svg": "decorations/ps2/right-stick.svg",
+          "x": 564.302884547619,
+          "y": 289.06249954761904,
+          "width": 156.24999990476192,
+          "height": 156.24999990476192,
+          "rotation": 0,
+          "zIndex": 2
+        },
+        "dpad": {
+          "svg": "decorations/ps2/dpad.svg",
+          "x": 104.67998775,
+          "y": 123.78593618181817,
+          "width": 192.1824925,
+          "height": 197.23982563636363,
+          "rotation": 0,
+          "zIndex": 0
+        },
+        "×": {
+          "svg": "decorations/ps2/cross.svg",
+          "x": 754.2067310357143,
+          "y": 257.81250002727273,
+          "width": 87.74038421428573,
+          "height": 82.93269201818181,
+          "rotation": 0,
+          "zIndex": 6
+        },
+        "○": {
+          "svg": "decorations/ps2/circle.svg",
+          "x": 837.740384508772,
+          "y": 153.2451925,
+          "width": 111.17788399122807,
+          "height": 137.01923,
+          "rotation": 0,
+          "zIndex": 5
+        },
+        "□": {
+          "svg": "decorations/ps2/square.svg",
+          "x": 647.2355775,
+          "y": 155.6490385,
+          "width": 106.97115347272727,
+          "height": 114.1826919090909,
+          "rotation": 0,
+          "zIndex": 4
+        },
+        "△": {
+          "svg": "decorations/ps2/triangle.svg",
+          "x": 752.4038465172414,
+          "y": 102.16346140677966,
+          "width": 87.74038403448277,
+          "height": 87.74038518644068,
+          "rotation": 0,
+          "zIndex": 3
+        },
+        "start": {
+          "svg": "decorations/ps2/start.svg",
+          "x": 542.3177085000001,
+          "y": 192.58639852173914,
+          "width": 99.158654,
+          "height": 73.6504507173913,
+          "rotation": 0,
+          "zIndex": 8
+        },
+        "select": {
+          "svg": "decorations/ps2/select.svg",
+          "x": 373.19711565625,
+          "y": 209.1346156,
+          "width": 73.91826834375,
+          "height": 48.076924,
+          "rotation": 0,
+          "zIndex": 7
+        }
+      }
+    },
+    "vmu": {
+      "reference": "artwork/controller-references/vmu/reference.jpg",
+      "referenceSha256": "5258ac44e88102f62b47f978b1d8ee3f3f195bd3790f624a6077e19ffe3a207e",
+      "referenceCredit": "Evan-Amos, Sega-Dreamcast-VMU.jpg, public domain; https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-VMU.jpg",
+      "controls": {
+        "dpad": {
+          "svg": "decorations/vmu/dpad.svg",
+          "x": 186.92307692307693,
+          "y": 854.6153846153846,
+          "width": 196.92307692307693,
+          "height": 192.30769230769232,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "A": {
+          "svg": "decorations/vmu/A.svg",
+          "x": 462.3076923076923,
+          "y": 983.8461538461538,
+          "width": 90.76923076923077,
+          "height": 148.46153846153845,
+          "rotation": 0,
+          "zIndex": 1
+        },
+        "B": {
+          "svg": "decorations/vmu/B.svg",
+          "x": 597.6923076923077,
+          "y": 971.5384615384615,
+          "width": 103.07692307692308,
+          "height": 150.0,
+          "rotation": 0,
+          "zIndex": 1
+        }
+      }
     }
   }
 }

@@ -43,6 +43,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [x] 32X
 - [ ] Sega CD + 32X
 - [?] Saturn — bundled Beetle Saturn; BIOS required
+- [?] Dreamcast VMU — bundled VeMUlator HLE mini-games, live LCD and Dreamcast checkpoint handoff; generated programs tested, device flow pending
 - [?] Dreamcast — bundled Flycast; generated SH-4 ELF startup probe, retail/device validation pending
 
 ## NEC
