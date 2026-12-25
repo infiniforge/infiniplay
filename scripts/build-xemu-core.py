@@ -26,7 +26,14 @@ else:
   version=subprocess.check_output(['dpkg-query','-W','-f','${Version}',name],text=True).strip()
   if version!=expected:raise SystemExit('Xbox build dependency changed: '+name+' '+version+' (expected '+expected+')')
 revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
-configuration=json.dumps({'revision':revision,'flags':flags,'prefix':str(prefix),'ndk':args.ndk},sort_keys=True)
+# Package upgrades can move versioned linker inputs without changing our flags.
+# QEMU's configure recreates Meson's dependency cache; fingerprint those inputs
+# so a restored build cannot retain a removed Vulkan loader filename.
+native_inputs={}
+if not args.ndk:
+ native_inputs['packages']=json.loads((ROOT/'xemu-termux-dependencies.json').read_text())
+ native_inputs['vulkan_loader']=str((prefix/'lib/libvulkan.so').resolve())
+configuration=json.dumps({'revision':revision,'flags':flags,'prefix':str(prefix),'ndk':args.ndk,'native_inputs':native_inputs},sort_keys=True)
 marker=out/'.infiniplay-configuration.json'
 if not (out/'build.ninja').is_file() or not marker.is_file() or marker.read_text()!=configuration:
  subprocess.run([str(source/'configure'),*flags],cwd=out,env=env,check=True)

@@ -49,3 +49,7 @@ For a desktop NDK build, provide `PLAY_XEMU_PREFIX` containing Android ARM64 GLi
 `test-dreamcast-video.py` also checks visible output from an original SH4 framebuffer program through the actual compiled host presenter, including the core-to-host GL buffer-state transition.
 
 Generated CPU programs and ART startup probes are diagnostic fixtures, not commercial-game compatibility tests. Mixed-mode retail discs, sustained audio, state restoration, background/foreground behavior and performance still require on-device acceptance for these new engines.
+
+The Xbox build cache also fingerprints its package manifest and the resolved
+SDK Vulkan loader path. Changing those inputs reruns configure to refresh Meson's
+dependency cache, preventing references to removed versioned loader filenames.

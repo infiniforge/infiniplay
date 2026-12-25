@@ -1,9 +1,9 @@
 {
-  "glib": "2.90.1",
+  "glib": "2.90.3",
   "libepoxy": "1.5.10-3",
   "libsamplerate": "0.2.2-4",
   "libusb": "1.0.30",
-  "pcre2": "10.49",
+  "pcre2": "10.50",
   "libiconv": "1.19.1",
   "libandroid-support": "29-1",
   "xxhash": "0.8.4",

@@ -194,3 +194,18 @@ The historical fixed table correlates one-ant rejection sampling with birth
 rolls and can prevent population growth indefinitely. The vendor files remain
 byte-for-byte hash-locked; the frontend owns this random-source policy, clock,
 frame yields and PCM scheduling. A deterministic seed is available for tests.
+
+## Termux native input refresh
+
+The installed GLib 2.90.3 retains all 1,898 exports from the previously staged
+2.90.1 library. PCRE2 10.50 retains all 79 prior exports from 10.49 and adds nine;
+ASCII/Unicode match/reject and invalid-pattern cleanup checks through GLib pass.
+The environment manifest now records those installed versions. No other package
+pin changes. Native integration and generated-core checks still gate the APK.
+
+Xbox's configuration fingerprint includes the package manifest and resolved
+Vulkan loader path. Its previous cache referenced the removed SDK loader
+`libvulkan.so.1.4.369` after an upgrade to 1.4.372. A changed fingerprint reruns
+QEMU's existing configure, which refreshes Meson's dependency cache while
+retaining ordinary compiled objects. No vendor file or platform library is
+patched, and the exact package-version guard remains in place.
