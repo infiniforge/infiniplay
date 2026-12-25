@@ -647,3 +647,21 @@ chains, DCI normalization and invalid media. `test-dreamcast-video.py` also
 checks actual Maple LCD writes, complete card snapshots, bounds rejection and
 checkpoint restoration. All 42 controller profiles fit ten portrait/landscape
 viewports. Full interactive handoff and retail mini-game coverage remain pending.
+
+## CHIP-8 speed and Mega native checks
+
+`Chip8SpeedTest` and `Chip8TimingTest` pass in the portable Java suite (164 tests
+with the current source). `scripts/test-chip8-speed.py` exercises actual native
+cores at 60 and 500,000 instructions/second, live updates, independent timers,
+JAXE snapshot-clock reapplication, Mega palette/PCM, CLS frame yields, key waits,
+24-bit addressing and the historical random-table correlation regression.
+The optional actual-ROM endurance run covers 15 emulated minutes with natural
+growth/aging and PCM; see [CHIP-8 family emulation](chip8-family.md) for exact
+counts, sampling scope and remaining device checks.
+
+The completed build passes the full Android/native pipeline and APK inventory,
+ABI/alignment/dependency checks. `scripts/test-chip8-apk.py` additionally extracts
+the APK's own cores and DEX: native adapter2 clock/color/PCM/RNG tests and ART
+Mega routing, 16-key control profile and all four speed policies pass. Xbox's
+refreshed GLib/PCRE2 closure passes its packaged ART two-session initialization
+check. This remains generated-content/ART validation, not a device-game claim.

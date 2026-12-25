@@ -316,6 +316,21 @@ third-party.lock.json
       "path": "third_party/ndk-cpufeatures/NOTICE",
       "url": "https://android.googlesource.com/platform/ndk/+/ndk-r21/sources/android/cpufeatures/NOTICE?format=TEXT",
       "sha256": "c870d52f42a8f93023b99a85fe68d02637d6b04e5f35bbcd7f98759adb4e4d49"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1detail.hpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1detail.hpp",
+      "sha256": "0bcff5f9edf3f6e8a8391f1ce12c804c90800b4c2abf014dd3a7e447851b4866"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1detail.cpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1detail.cpp",
+      "sha256": "7b4506c6595b49a340abf24ea7af2093972a06256f34926fe44a1dc638939175"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1tables.cpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1tables.cpp",
+      "sha256": "551a192e1dc761f87229f0e389b8ec308465e3a6918215acbb4b1ad235022eae"
     }
   ]
 }
@@ -31325,3 +31340,26 @@ proprietary programs.  If your program is a subroutine library, you may
 consider it more useful to permit linking proprietary applications with the
 library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.
+
+
+third_party/cadmium/LICENSE
+
+Copyright (c) 2026, Steffen Schümann <s.schuemann@pobox.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

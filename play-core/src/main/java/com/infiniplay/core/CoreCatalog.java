@@ -10,6 +10,7 @@ public final class CoreCatalog {
           built("jaxe","JAXE · CHIP-8",Console.CHIP8,"jaxe"),
           built("jaxe_schip","JAXE · Super-CHIP",Console.SUPERCHIP,"jaxe"),
           built("jaxe_xo","JAXE · XO-CHIP",Console.XOCHIP,"jaxe"),
+          built("cadmium_mega","Cadmium · Mega-Chip",Console.MEGACHIP,"cadmium_mega"),
           built("stella", "Stella 2014", Console.ATARI2600, "stella"),
           built("atari5200", "Atari800 · 5200", Console.ATARI5200, "atari800"),
           built("prosystem", "ProSystem", Console.ATARI7800, "prosystem"),

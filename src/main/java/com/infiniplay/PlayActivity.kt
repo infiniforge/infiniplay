@@ -804,7 +804,7 @@ class PlayActivity : Activity() {
                         else ->
                             listOf(
                                 "vec", "j64", "jag", "abs", "cof",
-                                "ch8", "c8", "hc8", "sc8", "xo8",
+                                "ch8", "c8", "hc8", "sc8", "xo8", "mc8",
                                 "a26",
                                 "a52",
                                 "car",

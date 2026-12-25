@@ -46,3 +46,5 @@ Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice
 - [Dreamcast, GameCube, PS2 and Xbox engines](modern-engines.md): build prerequisites, streaming and validation limits.
 
 - [Dreamcast VMU: live LCD, standalone launch and checkpoint return](vmu.md)
+
+- [CHIP-8 family: speed control and Mega backend](chip8-family.md)

@@ -8,6 +8,7 @@ public enum Console {
   CHIP8("CHIP-8",2.0,0),
   SUPERCHIP("Super-CHIP",2.0,0),
   XOCHIP("XO-CHIP",2.0,0),
+  MEGACHIP("Mega-Chip",4.0/3,0),
   ATARI2600("Atari 2600", 4.0 / 3, 0),
   ATARI5200("Atari 5200", 4.0 / 3, 0),
   ATARI7800("Atari 7800", 4.0 / 3, 0),

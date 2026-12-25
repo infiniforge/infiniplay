@@ -40,6 +40,14 @@ class PlayStore(private val context: Context) {
         write(name, json)
     }
 
+    fun chip8Speed(gameId: String, coreId: String): Int? =
+        read("settings.json").optInt("chip8Speed.$gameId.$coreId",0).takeIf { it in Chip8Speed.MIN..Chip8Speed.MAX }
+
+    fun chip8Speed(gameId: String, coreId: String, ips: Int?) = update("settings.json") {
+        val key="chip8Speed.$gameId.$coreId"
+        if(ips==null) it.remove(key) else it.put(key,Chip8Speed.clamp(ips))
+    }
+
     fun showFrameRate() = read("settings.json").optBoolean("showFrameRate", false)
     fun showFrameRate(value: Boolean) = update("settings.json") { it.put("showFrameRate", value) }
 

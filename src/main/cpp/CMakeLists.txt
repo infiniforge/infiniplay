@@ -20,6 +20,14 @@ target_include_directories(fceumm PRIVATE "${FC}" "${FC}/input" "${FC}/boards" "
 target_compile_definitions(fceumm PRIVATE __LIBRETRO__ FCEU_VERSION_NUMERIC=9900 FRONTEND_SUPPORTS_RGB565 HAVE_STRL VFS_FRONTEND)
 target_link_libraries(fceumm PRIVATE m)
 include("${PLAY_ROOT}/build/native-source/extra-cores.cmake")
+# Compile exact, hash-locked upstream interpreter files; the frontend stays app-owned.
+add_library(cadmium_mega SHARED megachip_adapter.cpp
+    "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1detail.cpp"
+    "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1tables.cpp")
+set_property(TARGET cadmium_mega PROPERTY CXX_STANDARD 20)
+target_include_directories(cadmium_mega PRIVATE "${PLAY_ROOT}/third_party/cadmium"
+    "${PLAY_ROOT}/third_party/jaxe/src/deps/libretro-common/include")
+
 target_include_directories(pcsx PRIVATE "${PLAY_ROOT}/third_party/pcsx")
 target_compile_definitions(pcsx PRIVATE Z7_ST ZSTD_DISABLE_ASM)
 set_source_files_properties("${PLAY_ROOT}/third_party/pcsx/plugins/gpu_neon/psx_gpu_if.c"
@@ -81,14 +89,14 @@ list(FILTER HOST_SOURCES EXCLUDE REGEX "^(audio|video|input|environment|libretro
 set_property(TARGET libretrodroid PROPERTY SOURCES ${HOST_SOURCES} "${PLAY_ROOT}/build/native-source/audio.cpp" "${PLAY_ROOT}/build/native-source/video.cpp" "${PLAY_ROOT}/build/native-source/input.cpp" "${PLAY_ROOT}/build/native-source/environment.cpp" "${PLAY_ROOT}/build/native-source/libretrodroid.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/play_touch_input.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/play_diagnostics.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/play_private_vfs.cpp")
 target_compile_options(libretrodroid PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-include>" "$<$<COMPILE_LANGUAGE:CXX>:functional>")
 target_include_directories(libretrodroid PRIVATE "${HOST}" "${CMAKE_CURRENT_SOURCE_DIR}")
-foreach(core vemulator vecx jaguar opera saturn jaxe quicknes gambatte fceumm libretrodroid genesis picodrive pce handy stella atari800 prosystem snes9x vb geolith ngp wswan mgba_libretro pcsx desmume mupen64plus)
+foreach(core vemulator vecx jaguar opera saturn jaxe cadmium_mega quicknes gambatte fceumm libretrodroid genesis picodrive pce handy stella atari800 prosystem snes9x vb geolith ngp wswan mgba_libretro pcsx desmume mupen64plus)
     target_compile_options(${core} PRIVATE -O2)
     target_link_options(${core} PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--no-undefined")
 endforeach()
 if(PLAY_TERMUX)
     target_include_directories(libretrodroid PRIVATE "${PLAY_JNI_INCLUDE}")
     target_link_directories(libretrodroid PRIVATE /system/lib64)
-    foreach(core vemulator vecx jaguar opera saturn jaxe quicknes gambatte fceumm libretrodroid genesis picodrive pce handy stella atari800 prosystem snes9x vb geolith ngp wswan mgba_libretro pcsx desmume mupen64plus)
+    foreach(core vemulator vecx jaguar opera saturn jaxe cadmium_mega quicknes gambatte fceumm libretrodroid genesis picodrive pce handy stella atari800 prosystem snes9x vb geolith ngp wswan mgba_libretro pcsx desmume mupen64plus)
         target_link_directories(${core} PRIVATE /system/lib64 "${PLAY_JNI_INCLUDE}/../lib")
     endforeach()
 endif()

@@ -147,3 +147,8 @@ When Android revokes a stopped audio stream during backgrounding, the generated 
 DirectionalGate owns the shared 360-degree sector partition, radial dead zone and angular hysteresis. PadView is a ViewGroup with separate accessible vector mode buttons, and uses one TouchController directional path in Normal and Fluid modes. It passes gated axis pairs and the four-way restriction to the native frame scheduler in one GL-thread command. Native direction snapshots drive the visual feedback. Composite WonderSwan and N64 directional footprints reuse the original controls and bindings. PlayStore stores controller settings and optional game overrides in directional-controls.json, independently of legacy orientation layout files. The visual sector editor tests a local gate without injecting game input.
 
 ControllerArtwork loads fixed trim/printed legends from decorations.json separately from the input surface index. ControllerPlacement includes source-anchored trim bounds in the uniform cluster fit while keeping the original cap scale and bindings. PadView paints the noninteractive trim behind the moving surfaces, translating both with Fluid origins, and reuses an 8 MiB bounded size-bucket cache for traced SVG playback.
+
+CHIP-8 family timing, per-game speed overrides and the app-owned Cadmium Mega
+adapter are documented in [CHIP-8 family emulation](chip8-family.md). Existing
+JAXE compatibility profiles remain separate. Mega timers/PCM run independently
+of the instruction budget; no upstream source adaptation is required.

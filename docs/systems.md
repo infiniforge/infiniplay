@@ -86,8 +86,9 @@ extensions remain ambiguous and ask for a system once. `.cso` selects PSP;
 | 3DO | Opera | `.iso`, `.cue` + tracks, `.chd`, `.bin` | Pinned open-source opera-boot replacement, GPL-2.0-only |
 | Sega Saturn | Beetle Saturn | `.cue` + tracks, `.chd`, `.m3u` | `sega_101.bin` and `mpr-17933.bin`, 524,288 bytes each |
 | CHIP-8 | JAXE | `.ch8`, `.c8`, `.hc8` | None |
-| Super-CHIP | JAXE | `.sc8` | None |
-| XO-CHIP | JAXE | `.xo8` | None |
+| Super-CHIP | JAXE | `.sc8`, `.schip.ch8` | None |
+| XO-CHIP | JAXE | `.xo8`, `.xo.ch8` | None |
+| Mega-Chip | Cadmium RS-M8001 adapter | `.mc8`, `.megachip.ch8` | None |
 
 Saturn uses automatic media-region detection and requests only the matching BIOS
 file; [manual fallback](media-regions.md) handles unreadable headers. Selection and staging use InfiniSelect. No
@@ -96,11 +97,11 @@ proprietary BIOS is shipped. Opera uses its upstream included open-source
 with real games still needs device confirmation. Jaguar CD remains outside the
 exposed cartridge profile.
 
-CHIP-8-family profiles share JAXE's opcode interpreter. The CHIP-8 profile keeps
+The first three CHIP-8-family profiles share JAXE's opcode interpreter. The CHIP-8 profile keeps
 its default quirks; Super-CHIP uses JAXE's legacy preset and XO-CHIP uses its XO
 preset. The profiles are not automatic opcode dialect detectors: use the
 appropriate extension/profile, and expect unusual historical interpreters to
-need further compatibility work. CHIP-8X, CHIP-10 and Mega-Chip are roadmap
+need further compatibility work. CHIP-8X and CHIP-10 are roadmap
 entries, not supported dialect claims. A full 1–F/0 keypad maps to the core's
 public RetroPad inputs. Jaguar exposes A/B/C, Pause/Option and all twelve keypad
 keys; Saturn uses a six-button pad with L/R; 3DO exposes A/B/C, L/R, P and X.
@@ -126,3 +127,22 @@ Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice
 3DO input: the session explicitly connects Opera port 0 as a standard joypad and disables unused ports, with one active input device for compatibility. Touch controls include A/B/C, L/R, P and X plus the D-pad. Native checks inspect Opera’s peripheral bus for every direction/button press and release; game/device controller acceptance remains pending.
 
 See [later-console engines](modern-engines.md) for streaming adapters, Xbox CHD limitations, build prerequisites and validation scope.
+
+
+### InfiniFarm CHIP-8 timing
+
+JAXE normally runs at its upstream 1,000-instruction/second default. InfiniFarm
+ROMs carrying the version-1 `IFARM8` marker after their entry jump opt into the
+supported `jaxe_cpu_requency=50000` core option. This is a per-content option;
+other CHIP-8 games keep their existing defaults. It uses the public Libretro
+variable interface and does not modify JAXE or introduce ROM instructions.
+Octo/C-Octo support configurable cycles per 60 Hz frame, including 1,000 cycles
+per frame (60,000 instructions/second), so this is a portable emulator-speed
+setting rather than an InfiniPlay-only opcode or memory extension.
+
+### Mega-Chip and adjustable CHIP-8 clocks
+
+Mega-Chip now has a separate bundled Cadmium RS-M8001 adapter, 256×192 color
+video and PCM. JAXE itself still has no Mega support. All four profiles provide
+a pause-menu per-game logarithmic instruction-rate control. See
+[CHIP-8 family emulation](chip8-family.md) for limits, defaults and validation.

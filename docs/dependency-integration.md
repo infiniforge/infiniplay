@@ -178,3 +178,19 @@ It observes the existing LCD callback and reads the current card through Maple
 RawDma while paused. The generated version script adds only `play_vmu_*` to
 upstream's exports. `play_vmu_bridge.cpp` holds a reference to the loaded library
 and provides bounded JNI copies; it owns no storage implementation.
+
+## Mega-Chip interpreter
+
+Three exact Cadmium RS-M8001 source files are vendored with their MIT notice and
+SHA-256 entries in `third-party.lock.json`, from revision `77fe529471d704bda7f9947b7619aba44719ff02`.
+They remain unmodified. `src/main/cpp/megachip_adapter.cpp` owns the Libretro
+callbacks, independent timer/PCM scheduling, input, and CPU budget. It uses the
+interpreter public API; unsupported complete state capture is explicitly declined.
+JAXE speed changes use its existing public core option, with no vendor patch.
+
+The Mega adapter supplies a full-period xorshift source for standard CxNN
+random-byte-and-mask results through the interpreter's public register state.
+The historical fixed table correlates one-ant rejection sampling with birth
+rolls and can prevent population growth indefinitely. The vendor files remain
+byte-for-byte hash-locked; the frontend owns this random-source policy, clock,
+frame yields and PCM scheduling. A deterministic seed is available for tests.

@@ -97,7 +97,28 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [?] XO-CHIP — bundled JAXE, separate compatibility profile
 - [ ] CHIP-8X
 - [ ] CHIP-10
-- [ ] Mega-Chip
+- [?] Mega-Chip — bundled Cadmium RS-M8001 adapter; native palette/PCM checks pass; device acceptance pending
+
+
+### Reported CHIP-8 family bugs
+
+- [ ] Investigate suspected stale ROM reuse when reopening a rebuilt ROM with
+  the same filename/URI. InfiniFarm XO appeared to retain an older palette;
+  unique build-number filenames are the current workaround. Reproduce with
+  changed ROM bytes under the same name, compare with a renamed copy, and check
+  import/private-working-copy invalidation. Preserve game/save identity while
+  refreshing changed source content. User-reported suspicion; not yet reproduced
+  or fixed. No emulator implementation change requested at this stage.
+
+### Planned CHIP-8 family settings
+
+- [?] Variable instruction rate for CHIP-8, Super-CHIP, XO-CHIP and Mega-Chip.
+  Pause-menu logarithmic slider spans 60–500,000 instructions/second. Settings
+  persist per game/core; Restore default removes the override. JAXE's 60 Hz
+  timers and Mega's 50 Hz timers remain independent. Generated native programs
+  verify live clock changes, timer expiry at both extremes, and reapplication
+  after a JAXE state restore. Android interaction and device pacing are pending.
+
 
 The 0.5.0 batch adds Jaguar cartridges, 3DO, Saturn and the first three CHIP
 profiles. These statuses describe integration, not device/game validation.

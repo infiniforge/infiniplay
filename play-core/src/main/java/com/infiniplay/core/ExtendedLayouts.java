@@ -14,7 +14,7 @@ final class ExtendedLayouts {
    for(int i=0;i<4;i++) out.add(button(""+(i+1),codes[i],.51+.135*i,portrait?.84:.78,.10,0xffeeeeee));
    return List.copyOf(out);
   }
-  if(EnumSet.of(Console.CHIP8,Console.SUPERCHIP,Console.XOCHIP).contains(s)) {
+  if(EnumSet.of(Console.CHIP8,Console.SUPERCHIP,Console.XOCHIP,Console.MEGACHIP).contains(s)) {
    String keys="123C456D789EA0BF";
    int[] codes={97,108,100,109,102,19,96,21,20,22,103,104,99,105,106,107};
    for(int i=0;i<16;i++) {

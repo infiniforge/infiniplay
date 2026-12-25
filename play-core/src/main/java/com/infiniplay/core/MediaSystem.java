@@ -31,6 +31,10 @@ public final class MediaSystem {
   public static Console fromFilename(String filename, Console selected) {
     String name = filename.replace('\\', '/');
     name = name.substring(name.lastIndexOf('/') + 1);
+    String lower = name.toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".megachip.ch8") || lower.endsWith(".mc8")) return Console.MEGACHIP;
+    if (lower.endsWith(".schip.ch8")) return Console.SUPERCHIP;
+    if (lower.endsWith(".xo.ch8")) return Console.XOCHIP;
     String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     return switch (extension) {
       case "vms", "dci", "vmu" -> Console.VMU;

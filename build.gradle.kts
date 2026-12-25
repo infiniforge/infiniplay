@@ -93,6 +93,8 @@ val buildTermuxNative by
             file("src/main/cpp/fceumm_adapter.c"),
             file("src/main/cpp/pce_adapter.c"),
             file("src/main/cpp/ngp_adapter.c"),
+            file("src/main/cpp/megachip_adapter.cpp"),
+            fileTree("third_party/cadmium"),
             file("src/main/cpp/play_keyboard.h"),
             file("src/main/cpp/play_lightgun.h"),
             file("src/main/cpp/play_snes_guns.h"),
@@ -102,7 +104,7 @@ val buildTermuxNative by
         outputs.files(
             listOf(
                     "liblibretrodroid.so",
-                    "libvemulator.so", "libjaguar.so", "libopera.so", "libsaturn.so", "libjaxe.so",
+                    "libvemulator.so", "libjaguar.so", "libopera.so", "libsaturn.so", "libjaxe.so", "libcadmium_mega.so",
                     "libquicknes.so",
                     "libgambatte.so",
                     "libfceumm.so",

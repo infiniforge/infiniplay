@@ -209,6 +209,21 @@
       "path": "third_party/ndk-cpufeatures/NOTICE",
       "url": "https://android.googlesource.com/platform/ndk/+/ndk-r21/sources/android/cpufeatures/NOTICE?format=TEXT",
       "sha256": "c870d52f42a8f93023b99a85fe68d02637d6b04e5f35bbcd7f98759adb4e4d49"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1detail.hpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1detail.hpp",
+      "sha256": "0bcff5f9edf3f6e8a8391f1ce12c804c90800b4c2abf014dd3a7e447851b4866"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1detail.cpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1detail.cpp",
+      "sha256": "7b4506c6595b49a340abf24ea7af2093972a06256f34926fe44a1dc638939175"
+    },
+    {
+      "path": "third_party/cadmium/chip8rsm8k1tables.cpp",
+      "url": "https://github.com/gulrak/cadmium/blob/77fe529471d704bda7f9947b7619aba44719ff02/src/emulation/chip8rsm8k1tables.cpp",
+      "sha256": "551a192e1dc761f87229f0e389b8ec308465e3a6918215acbb4b1ad235022eae"
     }
   ]
 }

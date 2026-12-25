@@ -501,7 +501,19 @@ open class SessionActivity : Activity(), LifecycleOwner {
                                 ?.readBytes()
                         }
                         .getOrNull()
-                val options = CoreSettings.defaults(core.id()).toMutableMap()
+                val timingHeader = if (core.id() in setOf("jaxe", "jaxe_schip", "jaxe_xo")) {
+                    runCatching {
+                        File(gameFilePath).inputStream().use { input ->
+                            val header = ByteArray(10)
+                            if (input.read(header) == header.size) header else ByteArray(0)
+                        }
+                    }.getOrDefault(ByteArray(0))
+                } else ByteArray(0)
+                val options = CoreSettings.forContent(core.id(), timingHeader).toMutableMap()
+                if(Chip8Speed.supported(core.id())) {
+                    chip8DefaultSpeed=Chip8Speed.defaultRate(core.id(),timingHeader)
+                    store.chip8Speed(game.id,core.id())?.let { options[Chip8Speed.option(core.id())]=it.toString() }
+                }
                 options.putAll(MediaRegion.options(core.id(),mediaRegion))
                 if (core.id().startsWith("segacd_"))
                     options[CoreSettings.SEGA_CD_VIDEO_STANDARD] = store.segaCdVideoStandard(game.id).option
@@ -1294,6 +1306,41 @@ open class SessionActivity : Activity(), LifecycleOwner {
         scheduleControlsHide()
     }
 
+    private var chip8DefaultSpeed = 1000
+    private fun chooseChip8Speed() {
+        var selected=store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed
+        val inset=(24*resources.displayMetrics.density).roundToInt()
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(inset,inset/2,inset,inset/3) }
+        val label=TextView(this).apply { text=Chip8Speed.label(selected) }
+        content.addView(label)
+        content.addView(SeekBar(this).apply {
+            max=Chip8Speed.STEPS;progress=Chip8Speed.toProgress(selected)
+            contentDescription="Emulation speed, ${Chip8Speed.label(selected)}"
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar:SeekBar?)=Unit
+                override fun onStopTrackingTouch(bar:SeekBar?)=Unit
+                override fun onProgressChanged(bar:SeekBar?,value:Int,user:Boolean) {
+                    if(user) {
+                        selected=Chip8Speed.fromProgress(value);label.text=Chip8Speed.label(selected)
+                        bar?.contentDescription="Emulation speed, ${Chip8Speed.label(selected)}"
+                    }
+                }
+            })
+        })
+        content.addView(TextView(this).apply { text="60–500,000 instructions/s · logarithmic scale\nTimers and audio timing stay at their normal rates." })
+        fun applySpeed(value:Int?) {
+            store.chip8Speed(game.id,core.id(),value)
+            val rate=value ?: chip8DefaultSpeed
+            retro.queueEvent { retro.updateVariables(Variable(Chip8Speed.option(core.id()),rate.toString())) }
+            resumeFromMenu()
+        }
+        AlertDialog.Builder(this).setTitle("Emulation speed").setView(content)
+            .setPositiveButton("Apply") {_,_->applySpeed(selected)}
+            .setNeutralButton("Restore default") {_,_->applySpeed(null)}
+            .setNegativeButton("Cancel") {_,_->resumeFromMenu()}
+            .setOnCancelListener {resumeFromMenu()}.show()
+    }
+
     private fun openMenu() {
         if (!ready || menu) return
         pauseForMenu()
@@ -1323,6 +1370,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
         } else -1
         val vmuMenuIndex=if(core.id()=="flycast")menuItems.size else -1
         if(vmuMenuIndex>=0)menuItems.add("VMU · launch standalone")
+        val chip8SpeedIndex=if(Chip8Speed.supported(core.id())) menuItems.size else -1
+        if(chip8SpeedIndex>=0) menuItems.add("Emulation speed · ${Chip8Speed.label(store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed)}")
         val frameRateIndex = menuItems.size
         menuItems.add("Frame rate counter · ${if (store.showFrameRate()) "On" else "Off"}")
         val directionIndex = if(pad.directionalControls().isNotEmpty())menuItems.size else -1
@@ -1358,6 +1407,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         .setOnCancelListener {resumeFromMenu()}.show()
                     return@setItems
                 }
+                if(n==chip8SpeedIndex) {chooseChip8Speed();return@setItems}
                 if(n==vmuMenuIndex) {showVmuStandaloneDialog();return@setItems}
                 if (n == frameRateIndex) {
                     val enabled = !store.showFrameRate()
@@ -1586,8 +1636,21 @@ open class SessionActivity : Activity(), LifecycleOwner {
             result
                 .onSuccess { bytes ->
                     retro.queueEvent {
-                        val loaded =
-                            runCatching { StereoVideo.discontinuity();val restored=retro.unserializeState(bytes,false);applyLightGun();restored }.getOrDefault(false)
+                        val loaded = runCatching {
+                            val restored=retro.unserializeState(bytes,false)
+                            if(restored) {
+                                StereoVideo.discontinuity(); applyLightGun()
+                                if(Chip8Speed.supported(core.id())) {
+                                    val rate=store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed
+                                    val option=Chip8Speed.option(core.id())
+                                    // JAXE snapshots include its old CPU clock. The public host
+                                    // marks options dirty only when a value changes; both writes
+                                    // occur before the next core frame, which sees the final value.
+                                    retro.updateVariables(Variable(option,if(rate==60) "61" else "60"),Variable(option,rate.toString()))
+                                }
+                            }
+                            restored
+                        }.getOrDefault(false)
                         runOnUiThread {
                             toast(if (loaded) "State loaded" else "Core rejected the saved state")
                         }

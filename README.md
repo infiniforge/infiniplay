@@ -60,3 +60,7 @@ Debug builds share [standard screenshot/log export actions](docs/debug-actions.m
 Favorites can save complete offline media under `infini/play/media/favorites/`, including disc companions. Supported monolithic Mode-1/CDDA BIN sets offer ISO + FLAC/MP3 + CUE ZIP export, retaining originals. [Browser and offline favorites](docs/browser.md).
 
 The in-game setup menu includes a persistent **Frame rate counter** toggle. It reports fresh core video frames per second separately from emulation speed (100% is normal speed). Speed follows generated audio time; cores without audio show an interval estimate marked `~`. **Screen spacing** is available only for DS and 3DS.
+
+Mega-Chip adds a separate Cadmium-backed color/PCM profile. CHIP-8-family
+sessions offer a per-game logarithmic speed control in the pause menu; see
+[defaults, controls and current validation](docs/chip8-family.md).

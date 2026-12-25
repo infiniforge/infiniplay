@@ -21,6 +21,22 @@ public final class CoreSettings {
     return trimBottom ? "232" : "242";
   }
 
+  // Keep the upstream option spelling: JAXE exposes "requency".
+  public static final String CHIP8_CPU_FREQUENCY = "jaxe_cpu_requency";
+
+  /** An app-owned ROM marker opts InfiniFarm into an ordinary configurable clock.
+   *  Other CHIP-8 games retain their selected core's default timing and quirks. */
+  public static Map<String,String> forContent(String id, byte[] header) {
+    var base=defaults(id);
+    if (!Set.of("jaxe","jaxe_schip","jaxe_xo").contains(id) || header==null || header.length<10
+        || (header[0]&0xf0)!=0x10 || (header[9]&0xff)>2) return base;
+    byte[] marker={'I','F','A','R','M','8',1};
+    for(int i=0;i<marker.length;i++) if(header[2+i]!=marker[i]) return base;
+    var options=new HashMap<String,String>(base);
+    options.put(CHIP8_CPU_FREQUENCY,"50000");
+    return Map.copyOf(options);
+  }
+
   private static Map<String,String> chipQuirks(boolean xo) {
     var options=new HashMap<String,String>();
     String[] names={"0_ram_init","1_8xy6_8xye","2_fx55_fx65","3_bnnn","4_big_sprite_lores","5_00fe_00ff","6_sprite_wrapping","7_collision_enumeration","8_collision_bottom_of_screen","9_disable_undefined_VF_after_logical_OR_AND_XOR"};

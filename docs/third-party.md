@@ -73,3 +73,8 @@ not APK assets. The generated notices collect the pinned license texts.
 Vectrex: VecX software renderer, `.vec` cartridges (or `.bin` with system choice), analog joystick and buttons 1–4. Requires a user-supplied 8,192-byte `vecx.bin` system ROM through the standard firmware prompt. The app-generated VecX source view removes upstream embedded BIOS arrays and reads this file instead; upstream sources remain unchanged. Color overlays and 3D accessories are not integrated. Vectrex playback was confirmed by the user on 2026-12-04.
 
 VeMUlator (`third_party/vemulator`, https://github.com/libretro/vemulator-libretro) is pinned in `third-party.lock.json`, GPL-3.0-or-later. See [VMU integration](vmu.md) and [generated dependency adapters](dependency-integration.md).
+
+Cadmium RS-M8001 interpreter: MIT, Steffen Schümann; three unmodified source files
+from `77fe529471d704bda7f9947b7619aba44719ff02`, hash-locked in
+`third-party.lock.json`. Source: https://github.com/gulrak/cadmium. The app-owned
+Libretro adapter is separate; the upstream GUI is not bundled.
