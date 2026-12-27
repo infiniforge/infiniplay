@@ -340,6 +340,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
     private var vmuAvailable = false
     private var handoffVmu: String? = null
     private var restoreVmuCheckpoint = false
+    private var automaticSnapshot: ByteArray? = null
+    private var automaticSnapshotApplied = false
+    private var automaticSnapshotError: String? = null
     private var frames = 0
     private var cdAudio:CdAudioSession?=null
     private val audioClosing=java.util.concurrent.atomic.AtomicBoolean()
@@ -392,6 +395,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
                     rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems || game.system in setOf(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX))
             }
+            val snapshot = if (prepared.isSuccess && !restoreVmuCheckpoint && game.system != Console.VMU)
+                runCatching { AutoSnapshotStore(this).load(game, core.id()) }
+            else Result.success(null)
             runOnUiThread {
                 if(isDestroyed || isFinishing) {prepared.getOrNull()?.close();return@runOnUiThread}
                 prepared.onSuccess { audio ->
@@ -399,6 +405,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
                     audio.onDataReadFailure = { error -> runOnUiThread { showDiscReadError(error) } }
                     PlayDiagnostics.event("session.prepare.ready","entry=${audio.entry.name}")
                     launchTrace?.event("debug.launch.media_ready", "game=${game.id} core=${core.id()}")
+                    snapshot.onSuccess { automaticSnapshot = it }
+                        .onFailure { error -> automaticSnapshotError = error.message ?: "Storage request failed" }
                     loadingOverlay.hide()
                     runCatching {startGame()}.onFailure {showPreparationError(it)}
                 }.onFailure {showPreparationError(it)}
@@ -797,6 +805,23 @@ open class SessionActivity : Activity(), LifecycleOwner {
                             NativeScreens.setN64Deinterlace(
                                 core.id() == "mupen64plus_next" && store.n64Deinterlace(game.id)
                             )
+                            if (!automaticSnapshotApplied) {
+                                automaticSnapshotApplied = true
+                                automaticSnapshot?.let { bytes ->
+                                    val restored = runCatching { retro.unserializeState(bytes, false) }.getOrDefault(false)
+                                    if (restored) {
+                                        StereoVideo.discontinuity(); PixelVideo.discontinuity(); applyLightGun()
+                                        if (Chip8Speed.supported(core.id())) {
+                                            val rate = store.chip8Speed(game.id, core.id()) ?: chip8DefaultSpeed
+                                            val option = Chip8Speed.option(core.id())
+                                            retro.updateVariables(Variable(option, if (rate == 60) "61" else "60"), Variable(option, rate.toString()))
+                                        }
+                                        PlayDiagnostics.event("snapshot.restore", "game=${game.id} core=${core.id()} result=restored")
+                                    } else PlayDiagnostics.event("snapshot.restore", "game=${game.id} core=${core.id()} result=rejected")
+                                }
+                                automaticSnapshot = null
+                                automaticSnapshotError?.let { error -> runOnUiThread { toast("Snapshot unavailable: $error") } }
+                            }
                         }
                         geometry()
                         mediaCommand(0, 0)
@@ -1710,6 +1735,35 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
     }
 
+    private fun saveAutomaticSnapshot(after: (() -> Unit)? = null) {
+        if (!::retro.isInitialized || !ready || coreFailed || game.system == Console.VMU) {
+            after?.invoke()
+            return
+        }
+        retro.queueEvent {
+            val captured = runCatching { retro.serializeState(false) }
+            worker.execute {
+                val saved = captured.mapCatching { bytes ->
+                    require(bytes.isNotEmpty() && bytes.size.toLong() <= AutoSnapshotStore.MAX_BYTES) {
+                        "Core does not support a bounded save state"
+                    }
+                    AutoSnapshotStore(this).save(game, core.id(), bytes)
+                }
+                runOnUiThread {
+                    saved.fold(
+                        { PlayDiagnostics.event("snapshot.save", "game=${game.id} core=${core.id()} result=saved") },
+                        { error ->
+                            PlayDiagnostics.failure("snapshot.save.failed", error)
+                            toast("Snapshot could not be saved: ${error.message ?: "storage request failed"}")
+                        },
+                    )
+                    after?.invoke()
+                }
+            }
+        }
+        retro.requestRender()
+    }
+
     private fun saveState() {
         retro.queueEvent {
             val result = runCatching { retro.serializeState(false) }
@@ -1770,7 +1824,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
         restarting = restart
         pad.release()
         clear("")
-        saveRam { finish() }
+        if (ready && !coreFailed && !restarting && game.system != Console.VMU) {
+            saveAutomaticSnapshot { saveRam { finish() } }
+        } else saveRam { finish() }
     }
 
     private fun toast(message: String) {
@@ -1835,7 +1891,10 @@ open class SessionActivity : Activity(), LifecycleOwner {
             closeVirtualKeyboard()
             releasePhysicalKeyboard()
             releaseMouseInput()
-            if (!closing) saveRam()
+            if (!closing) {
+                saveRam()
+                if (ready && !coreFailed && game.system != Console.VMU) saveAutomaticSnapshot()
+            }
         }
         active = false
         if (::retro.isInitialized && !restarting) registry.currentState = Lifecycle.State.STARTED

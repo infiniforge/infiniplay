@@ -9,7 +9,7 @@
 - [SC-3000 and Famicom keyboard input](keyboard-input.md)
 - [Master System paddle and Genesis mouse input](paddle-mouse.md)
 - [Browser, launch loading, recents, favorites and incoming files](browser.md)
-- [Storage, firmware and multi-disc imports](storage.md)
+- [Storage, firmware, multi-disc imports and automatic Libretro snapshots](storage.md)
 - [Automatic media regions and matching BIOS prompts](media-regions.md)
 - [Validation and remaining device checks](validation.md)
 - [Acknowledgments](acknowledgments.md)
