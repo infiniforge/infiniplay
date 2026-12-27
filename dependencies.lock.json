@@ -16,7 +16,7 @@
     },
     "libinfinifx": {
       "url": "https://github.com/infiniforge/libinfinifx.git",
-      "commit": "05f7cf72eb7315d538a0c916782ddc5df7c16aca"
+      "commit": "69e7d0ceab593d8e6833d3fd75bf05513329c575"
     },
     "libinfinivault": {
       "url": "https://github.com/infiniforge/libinfinivault.git",
@@ -28,7 +28,7 @@
     },
     "libinfinisound": {
       "url": "https://github.com/infiniforge/libinfinisound.git",
-      "commit": "3aa838850c55cd4f339ac6326e837f4d0c8c01c4"
+      "commit": "26dadd74b257d50b05d869566d54508de4fa5606"
     },
     "libinfinibug": {
       "url": "https://github.com/infiniforge/libinfinibug.git",
