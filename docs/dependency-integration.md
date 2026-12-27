@@ -159,6 +159,7 @@ The host advertises VFS v4 with 64-bit stat and fills large caller reads through
 xemu builds using its supported Meson Libretro frontend. Its own read-only VFS block driver consumes the app's private content alias. A generated-config adjustment disables libc feature probes (`close_range`, `getrandom`, `copy_file_range`) which can link against the build phone despite lacking declarations at the Termux toolchain's public API level; QEMU's existing portable fallbacks remain in use. Non-platform native dependencies are staged under private APK names with rewritten SONAME/NEEDED references and no build-machine RPATH. See [later engines](modern-engines.md) for prerequisite versions and validation limits.
 
 The generated host video presenter unbinds `GL_ARRAY_BUFFER` before supplying its client vertex arrays. Flycast can leave its own VBO bound after rendering; without this reset the host treats CPU vertex pointers as VBO offsets and presents black. `test-dreamcast-video.py` runs an original SH4 framebuffer program through Flycast and the compiled host Video presenter, checking displayed pixels with GLES readback.
+The standalone Flycast, Dolphin and Play! builds use app-owned complete source views for missing tracked files in initialized nested dependencies. This recovers deleted build inputs from their pinned Git blobs without changing vendor checkouts.
 
 For Flycast, the generated host initializes all four controller ports immediately after `retro_init` and before loading content: a standard joypad on Port A and no devices on Ports B–D. The setup uses public Libretro callbacks and records a native diagnostic. Connecting only after the GL surface appears is too late for the initial Maple device construction. The generated SH4 probe also issues Maple DMA queries to verify Port A button/trigger state, VMU recognition and Port B absence.
 
@@ -167,17 +168,45 @@ The host separately counts fresh video callbacks, duplicates, completed core int
 ## VMU and live Dreamcast accessory
 
 VeMUlator source adaptations are generated into `build/native-source/vmu-*`:
-last-dot extension detection (dotted provider/private paths), initialized RAM/flash
-allocation, initialized flash writer and released flash buffers, plus batching
-the public single-sample audio callbacks through the host's existing batch API.
-DCI is normalized by the app's bounded metadata adapter, avoiding the upstream
-unsigned DCI reversal loop. No vendor checkout is modified.
+last-dot extension detection (dotted provider/private paths), an explicit 48:32
+aspect ratio (the pinned host collapses the frame when the core reports Libretro's
+zero-aspect fallback), initialized RAM/flash allocation, initialized flash writer
+and released flash buffers, plus batching the public single-sample audio callbacks
+through the host's existing batch API. DCI is normalized by the app's bounded
+metadata adapter, avoiding the upstream unsigned DCI reversal loop. No vendor
+checkout is modified.
 
 Flycast compiles `flycast_vmu_adapter.cpp` through the standalone CMake override.
 It observes the existing LCD callback and reads the current card through Maple
 RawDma while paused. The generated version script adds only `play_vmu_*` to
 upstream's exports. `play_vmu_bridge.cpp` holds a reference to the loaded library
 and provides bounded JNI copies; it owns no storage implementation.
+
+
+## Display-library revision compatibility
+
+`libraries/libinfinifx` and `dependencies.lock.json` both select `05f7cf7`.
+InfiniPlay passes its existing saved monochrome light color to
+`grayscaleLightColor`, retaining `grayscaleTint` in the parameter map; the dark
+color and RGB/BGR CRT order keep their existing settings. No stored shader
+preference keys change. DisplayCompatibilityTest validates the actual app graphs
+for every console panel against the pinned library schema and checks custom
+monochrome colors and BGR order. These checks do not establish device appearance. The optional
+`python3 scripts/test-display-gles.py` checks the shipped LCD palette endpoints
+and CRT RGB/BGR channel order on a real GLES3 driver; it uses generated pixels,
+not game content or Activity screenshots.
+
+Additional local library regression coverage and the viewport-normalization fix
+were retained during revision alignment. A backup patch and Git stash preserve
+the original uncommitted library edits.
+
+
+The local Sound Termux manifest records the installed OpenMPT 0.8.11 patch.
+All other native package pins retain their prior values. Its SONAME and all 267
+public symbols from the previous packaged OpenMPT remain available. A generated
+silent-module fixture exercises the JNI bridge's probing, metadata, duration,
+bounded PCM and invalid-input handling. This checks the patch integration, not
+exhaustive tracker-format playback.
 
 ## Mega-Chip interpreter
 

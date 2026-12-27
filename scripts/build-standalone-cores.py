@@ -65,6 +65,30 @@ for name, options in configs.items():
     if fcntl is not None: fcntl.flock(lock,fcntl.LOCK_EX)
     source = ROOT/'third_party'/name
     revision = subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
+    if name in ('flycast', 'dolphin', 'play_ps2'):
+        # Large native cores may have locally deleted tracked build inputs in
+        # initialized nested dependencies. Reconstruct them only in generated
+        # source views, leaving third-party working trees and indexes untouched.
+        source = view_module.source_view(source, ROOT/('build/native-source/'+name+'-complete'))
+    if name == 'play_ps2':
+        # Keep the relative Zstandard source path inside the completed view;
+        # otherwise CMake follows the linked parent back into the incomplete checkout.
+        build_cmake = source/'deps/Dependencies/build_cmake'
+        original_build_cmake = (ROOT/'third_party/play_ps2/deps/Dependencies/build_cmake').resolve()
+        if build_cmake.is_symlink():
+            build_cmake.unlink()
+            build_cmake.mkdir()
+            for child in original_build_cmake.iterdir():
+                target = build_cmake/child.name
+                if child.name == 'zstd_zlibwrapper':
+                    target.mkdir()
+                    for item in child.iterdir():
+                        if item.name != 'CMakeLists.txt': item.symlink_to(item.resolve(), target_is_directory=item.is_dir())
+                    text = (child/'CMakeLists.txt').read_text()
+                    text = text.replace('${CMAKE_CURRENT_SOURCE_DIR}/../../zstd', '${CMAKE_SOURCE_DIR}/deps/Dependencies/zstd')
+                    (target/'CMakeLists.txt').write_text(text)
+                else:
+                    target.symlink_to(child.resolve(), target_is_directory=child.is_dir())
     if name == 'ppsspp':
         # Upstream's version script only recognizes .git directories, not submodule files.
         # Use its supported no-update marker with the authoritative pinned commit.

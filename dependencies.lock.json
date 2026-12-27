@@ -16,7 +16,7 @@
     },
     "libinfinifx": {
       "url": "https://github.com/infiniforge/libinfinifx.git",
-      "commit": "c449b214f89ba31eb76fc3e912230fd58fb2a4ee"
+      "commit": "05f7cf72eb7315d538a0c916782ddc5df7c16aca"
     },
     "libinfinivault": {
       "url": "https://github.com/infiniforge/libinfinivault.git",

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Build the pinned Xbox Libretro frontend and stage its declared native dependencies."""
 from pathlib import Path
-import argparse,os,subprocess,re,shutil,json,fcntl
+import argparse,os,subprocess,re,shutil,json,fcntl,importlib.util
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('--ndk');parser.add_argument('--configure-only',action='store_true');args=parser.parse_args()
 out=ROOT/'build/xemu-configure';out.mkdir(parents=True,exist_ok=True)
 lock=(out/'build.lock').open('w');fcntl.flock(lock,fcntl.LOCK_EX)
-source=ROOT/'third_party/xemu'
+source_root=ROOT/'third_party/xemu'
+view_spec=importlib.util.spec_from_file_location('source_view',Path(__file__).with_name('source-view.py'))
+view_module=importlib.util.module_from_spec(view_spec);view_spec.loader.exec_module(view_module)
+source=view_module.source_view(source_root,ROOT/'build/native-source/xemu-complete')
 if args.ndk and not os.environ.get('PLAY_XEMU_PREFIX'):raise SystemExit('Set PLAY_XEMU_PREFIX for the Android dependency prefix')
 prefix=Path(os.environ.get('PLAY_XEMU_PREFIX',os.environ.get('PREFIX','')))
 if not prefix.is_dir():raise SystemExit('Set PLAY_XEMU_PREFIX to the documented Android dependency prefix')
@@ -25,7 +28,7 @@ else:
  for name,expected in json.loads((ROOT/'xemu-termux-dependencies.json').read_text()).items():
   version=subprocess.check_output(['dpkg-query','-W','-f','${Version}',name],text=True).strip()
   if version!=expected:raise SystemExit('Xbox build dependency changed: '+name+' '+version+' (expected '+expected+')')
-revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
+revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source_root,text=True).strip()
 # Package upgrades can move versioned linker inputs without changing our flags.
 # QEMU's configure recreates Meson's dependency cache; fingerprint those inputs
 # so a restored build cannot retain a removed Vulkan loader filename.

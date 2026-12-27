@@ -26,6 +26,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
     private lateinit var retro: GLRetroView
     private lateinit var pad: PadView
     private lateinit var store: PlayStore
+    private lateinit var shaderStore: VideoShaderStore
     private lateinit var game: PlayStore.Game
     private lateinit var core: CoreCatalog.Core
     private lateinit var router: GamepadRouter
@@ -367,6 +368,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         PlayDiagnostics.nativeCapture(this)
         CdActivity.reset()
         store = PlayStore(this)
+        shaderStore = VideoShaderStore(this)
         game = store.games().firstOrNull { it.id == intent.getStringExtra("game") }
             ?: error("The selected game's prepared media is missing or its library record is invalid. Open the original media again.")
         loadingOverlay.mediaName(game.sourceName.ifBlank {game.name})
@@ -560,6 +562,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 gameId = game.id
                 onDirectionalEditor = {open -> if(open)pauseForMenu() else resumeFromMenu()}
                 onVmuTap = { showVmuStandaloneDialog() }
+                onScreenLongPress = { screen, anchor, x, y -> showVideoShaderMenu(screen, anchor, x, y) }
                 preview = false
                 onGeometry = { geometry() }
                 onKeys = { s, k -> keys("touch:$s", 0, k) }
@@ -773,6 +776,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         PlayDiagnostics.event("core.surface.ready","core=${core.id()}")
                         retro.queueEvent {
                             StereoVideo.newSurface()
+                            PixelVideo.newSurface()
                             NativeScreens.resetMouse()
                             NativeScreens.resetTouchInput()
                             NativeScreens.stereo(null,null,null)
@@ -934,8 +938,6 @@ open class SessionActivity : Activity(), LifecycleOwner {
             row.layoutParams=(row.layoutParams as FrameLayout.LayoutParams).apply {
                 width=(pad.width*.96f).toInt();leftMargin=(pad.width*.02f).toInt();topMargin=d.bottom().toInt()
             }
-            retro.queueEvent { NativeScreens.stereo(StereoVideo::class.java,stereoPath,floatArrayOf(
-                d.left().toFloat()/pad.width,d.top().toFloat()/pad.height,d.right().toFloat()/pad.width,d.bottom().toFloat()/pad.height)) }
         }
         val w = pad.width.toFloat()
         val h = pad.height.toFloat()
@@ -968,15 +970,111 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 else screens.single().destination()
             retro.queueEvent {
                 NativeScreens.set(null)
-                retro.viewport =
-                    RectF(
-                        d.left().toFloat() / w,
-                        d.top().toFloat() / h,
-                        d.right().toFloat() / w,
-                        d.bottom().toFloat() / h,
-                    )
+                retro.viewport = RectF(0f, 0f, 1f, 1f)
             }
         }
+        val destination = if (game.system.dual()) null else
+            if (game.system in setOf(Console.WONDERSWAN, Console.WONDERSWANCOLOR))
+                ScreenLayout.availableArea(w.toDouble(), (h-maxOf(footerHeight,controllerFooter)).toDouble(), portrait())
+            else screens.single().destination()
+        StereoVideo.enabled = stereoRow != null
+        val fxSources = screens.map { s ->
+            val r=s.source(); floatArrayOf(r.left().toFloat(),r.top().toFloat(),r.right().toFloat(),r.bottom().toFloat())
+        }
+        val fxDestinations = screens.map { s ->
+            val r=if(game.system.dual()) s.destination() else destination ?: s.destination()
+            floatArrayOf(r.left().toFloat()/w,r.top().toFloat()/h,r.right().toFloat()/w,r.bottom().toFloat()/h)
+        }
+        val fxConfigs = screens.indices.map { shaderStore.get(game.id,game.system,it) }
+        PixelVideo.configure(pad.width,pad.height,game.system,fxSources.toTypedArray(),fxDestinations.toTypedArray(),fxConfigs.toTypedArray())
+        // The FX target already contains the fitted image composition at view resolution.
+        val rect = floatArrayOf(0f,0f,1f,1f)
+        retro.queueEvent { NativeScreens.stereo(GameVideo::class.java,stereoPath,rect) }
+    }
+
+    private fun shaderScreenTitle(index: Int): String = when {
+        game.system == Console.DS || game.system == Console.THREEDS -> if(index == 0) "Upper screen" else "Touch screen"
+        else -> game.system.title
+    }
+
+    private fun showVideoShaderMenu(index: Int, anchor: View, touchX: Float, touchY: Float) {
+        if (!ready || menu || index !in pad.screens.indices) return
+        val current = shaderStore.get(game.id,game.system,index)
+        val container = anchor.parent as? FrameLayout ?: return
+        val popupAnchor = View(this).apply { visibility = View.INVISIBLE }
+        val anchorLayout = FrameLayout.LayoutParams(1,1).apply {
+            leftMargin = (anchor.left + touchX).toInt().coerceIn(0,(container.width-1).coerceAtLeast(0))
+            topMargin = (anchor.top + touchY).toInt().coerceIn(0,(container.height-1).coerceAtLeast(0))
+        }
+        container.addView(popupAnchor,anchorLayout)
+        val popup = PopupMenu(this,popupAnchor)
+        popup.setOnDismissListener { container.removeView(popupAnchor) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) popup.menu.setGroupDividerEnabled(true)
+        VideoShaderChoice.values().forEach { choice ->
+            val group = if (choice == VideoShaderChoice.PIXEL || choice == VideoShaderChoice.SMOOTH) 1 else 2
+            popup.menu.add(group, choice.ordinal, choice.ordinal,
+                if(current.choice==choice) "✓ ${choice.title}" else choice.title).setOnMenuItemClickListener {
+                saveVideoShader(index,current.copy(choice=choice))
+                true
+            }
+        }
+        val options = popup.menu.add(2, VideoShaderChoice.values().size, VideoShaderChoice.values().size, "Options…")
+        options.isEnabled = current.choice == VideoShaderChoice.LCD || current.choice == VideoShaderChoice.CRT
+        options.setOnMenuItemClickListener {
+            when (shaderStore.get(game.id,game.system,index).choice) {
+                VideoShaderChoice.LCD -> showLcdOptions(index)
+                VideoShaderChoice.CRT -> showCrtOptions(index)
+                else -> Unit
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun saveVideoShader(index: Int, value: VideoShaderConfig) {
+        shaderStore.put(game.id,index,value)
+        PixelVideo.update(index,value)
+    }
+
+    private fun showLcdOptions(index: Int) {
+        val value=shaderStore.get(game.id,game.system,index)
+        val panel=VideoShaderProfiles.panel(game.system,index)
+        val labels=arrayOf(
+            "Subpixel order: ${value.subpixel}",
+            "Pixel-gap/background tone: ${value.gapTone}",
+            "Monochrome dark pixels: ${value.monoDark}",
+            "Monochrome light panel: ${value.monoLight}",
+        )
+        AlertDialog.Builder(this).setTitle("${shaderScreenTitle(index)} LCD panel")
+            .setItems(labels) { _, selected ->
+                when(selected) {
+                    0 -> chooseShaderValue("Subpixel order",arrayOf("None","RGB vertical","BGR vertical","RGB horizontal","BGR horizontal"),
+                        arrayOf("none","rgb_vertical","bgr_vertical","rgb_horizontal","bgr_horizontal"),value.subpixel) { saveVideoShader(index,value.copy(subpixel=it)); showLcdOptions(index) }
+                    1 -> chooseShaderValue("LCD pixel gaps",arrayOf("Dark gaps / black matrix","Light panel background"),arrayOf("darkest","lightest"),value.gapTone) { saveVideoShader(index,value.copy(gapTone=it)); showLcdOptions(index) }
+                    2 -> chooseShaderValue("Monochrome dark pixel color",arrayOf("Black","Dark green","Dark gray-green","Dark gray","Dark amber","Dark red"),arrayOf("black","dark_green","dark_gray_green","dark_gray","dark_amber","dark_red"),value.monoDark) { saveVideoShader(index,value.copy(monoDark=it)); showLcdOptions(index) }
+                    3 -> chooseShaderValue("Monochrome light panel color",arrayOf("White","Light green","Light gray","Light amber","Light red"),arrayOf("white","light_green","light_gray","light_amber","light_red"),value.monoLight) { saveVideoShader(index,value.copy(monoLight=it)); showLcdOptions(index) }
+                }
+            }.setMessage("${panel.width} × ${panel.height} logical pixels · ${if(panel.color) "color" else "monochrome"} panel")
+            .setNegativeButton("Done",null).show()
+    }
+
+    private fun showCrtOptions(index: Int) {
+        val value=shaderStore.get(game.id,game.system,index)
+        AlertDialog.Builder(this).setTitle("${shaderScreenTitle(index)} CRT")
+            .setItems(arrayOf("Phosphor mask: ${value.crtMask}","Subpixel direction: ${value.crtOrientation}","Subpixel order: ${value.crtOrder.uppercase()}")) { _, selected ->
+                when(selected) {
+                    0 -> chooseShaderValue("CRT phosphor mask",arrayOf("None","Aperture grille","Shadow mask","Slot mask"),
+                        arrayOf("none","aperture_grille","shadow_mask","slot_mask"),value.crtMask) { saveVideoShader(index,value.copy(crtMask=it)); showCrtOptions(index) }
+                    1 -> chooseShaderValue("CRT subpixel direction",arrayOf("Vertical RGB triads","Horizontal RGB triads"),arrayOf("vertical","horizontal"),value.crtOrientation) { saveVideoShader(index,value.copy(crtOrientation=it)); showCrtOptions(index) }
+                    2 -> chooseShaderValue("CRT phosphor order",arrayOf("RGB","BGR"),arrayOf("rgb","bgr"),value.crtOrder) { saveVideoShader(index,value.copy(crtOrder=it)); showCrtOptions(index) }
+                }
+            }.setNegativeButton("Done",null).show()
+    }
+
+    private fun chooseShaderValue(title: String, labels: Array<String>, values: Array<String>, current: String, selected: (String)->Unit) {
+        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(labels,values.indexOf(current).coerceAtLeast(0)) { dialog, which ->
+            dialog.dismiss(); selected(values[which])
+        }.setNegativeButton("Cancel",null).show()
     }
 
     private fun applyChanges(port: Int, changes: List<DigitalInput.Change>) {
@@ -1595,9 +1693,14 @@ open class SessionActivity : Activity(), LifecycleOwner {
         worker.execute {
             val state=runCatching {VmuHandoff.state(this,game.id)}
             state.onSuccess {bytes->retro.queueEvent {
-                val restored=runCatching {StereoVideo.discontinuity();retro.unserializeState(bytes,false)}
+                val restored=runCatching {
+                    val accepted=retro.unserializeState(bytes,false)
+                    if(accepted) { StereoVideo.discontinuity(); PixelVideo.discontinuity(); applyLightGun() }
+                    accepted
+                }
                 runOnUiThread {
                     if(restored.getOrDefault(false)) {
+                        retro.requestRender()
                         restoreVmuCheckpoint=false
                         VmuHandoff.restored(this,game.id)
                         resumeFromMenu()
@@ -1639,7 +1742,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         val loaded = runCatching {
                             val restored=retro.unserializeState(bytes,false)
                             if(restored) {
-                                StereoVideo.discontinuity(); applyLightGun()
+                                StereoVideo.discontinuity(); PixelVideo.discontinuity(); applyLightGun()
                                 if(Chip8Speed.supported(core.id())) {
                                     val rate=store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed
                                     val option=Chip8Speed.option(core.id())
@@ -1652,6 +1755,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                             restored
                         }.getOrDefault(false)
                         runOnUiThread {
+                            if(loaded) retro.requestRender()
                             toast(if (loaded) "State loaded" else "Core rejected the saved state")
                         }
                     }

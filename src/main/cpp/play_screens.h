@@ -51,7 +51,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_infiniplay_NativeScreens_stereo(JNIEn
   playStereoClass = callback ? (jclass)env->NewGlobalRef(callback) : nullptr;
   env->GetJavaVM(&playStereoVm);
   if(playStereoCoreHandle) { dlclose(playStereoCoreHandle); playStereoCoreHandle=nullptr; }
-  playStereoMethod = callback ? env->GetStaticMethodID(callback,"render","(IIIIZ)I") : nullptr;
+  playStereoMethod = callback ? env->GetStaticMethodID(callback,"render","(IIIIZZ)I") : nullptr;
   playStereoEye = nullptr;
   if (path) {
     const char* text=env->GetStringUTFChars(path,nullptr);
@@ -66,10 +66,11 @@ static bool playStereoDraw(GLuint source,int width,int height,GLint position,GLi
   JNIEnv* playStereoEnv=nullptr;
   if(!playStereoVm || playStereoVm->GetEnv((void**)&playStereoEnv,JNI_VERSION_1_6)!=JNI_OK) return false;
   int eye=playStereoEye ? playStereoEye() : -1;
-  int texture=playStereoEnv->CallStaticIntMethod(playStereoClass,playStereoMethod,source,width,height,eye,(jboolean)fresh);
+  int texture=playStereoEnv->CallStaticIntMethod(playStereoClass,playStereoMethod,source,width,height,eye,(jboolean)fresh,(jboolean)flip);
   if(playStereoEnv->ExceptionCheck()) { playStereoEnv->ExceptionDescribe(); playStereoEnv->ExceptionClear(); return false; }
   if(texture<=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,source); return false; }
   glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,texture);
+  // InfiniFX has composed each screen into its final view-resolution viewport.
   float l=playStereoRect[0]*2-1,r=playStereoRect[2]*2-1,t=1-playStereoRect[1]*2,b=1-playStereoRect[3]*2;
   float xy[]={l,t,l,b,r,t,r,t,l,b,r,b};
   float st=flip?1:0,sb=flip?0:1;

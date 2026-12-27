@@ -7,6 +7,7 @@ import com.infiniplay.core.VmuMedia
 import io.github.gretchycat.infiniselect.ShortcutCollections
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 
 /** A distinct checkpoint and standalone copy; manual state slots and Dreamcast cards are untouched. */
@@ -24,24 +25,35 @@ internal object VmuHandoff {
  fun prepare(context:Context,parent:PlayStore.Game,state:ByteArray,card:ByteArray):PlayStore.Game {
   require(state.isNotEmpty() && state.size<=128*1024*1024) {"Dreamcast could not create a bounded checkpoint"}
   val program=VmuMedia.program("card.bin",card)
-  val id=UUID.randomUUID().toString()
-  val directory=File(context.filesDir,"games/$id").apply {mkdirs()}
+  val digest=MessageDigest.getInstance("SHA-256").digest(program.bytes())
+      .joinToString("") {"%02x".format(it)}
+  // Keep the same save identity when this mini-game is launched again from
+  // Dreamcast. Different payloads or parent games receive independent saves.
+  val id=UUID.nameUUIDFromBytes("${parent.id}:$digest".toByteArray()).toString()
+  val store=PlayStore(context)
+  val existing=store.games().firstOrNull {it.id==id && it.system==Console.VMU}
+  val directory=File(context.filesDir,"games/$id")
   val scope=listOf("media","vmu",id)
   val collections=ShortcutCollections(context,"infiniplay")
   var committed:PlayStore.Game?=null
+  var createdMedia=false
   try {
-   val file=File(directory,"program.vms");file.writeBytes(program.bytes())
    atomic(checkpoint(context,parent.id),state)
-   val source=collections.publishMedia(scope,"$id.vms",file)
-   val child=PlayStore.Game(id,"${parent.name} · ${program.name()}",Console.VMU,"$id/program.vms",source.toString(),"${parent.name} VMU.vms")
-   PlayStore(context).addGame(child);committed=child
+   val child=if(existing!=null && File(context.filesDir,"games/${existing.file}").isFile) existing else {
+    directory.mkdirs()
+    val file=File(directory,"program.vms");file.writeBytes(program.bytes())
+    val source=collections.publishMedia(scope,"$id.vms",file)
+    PlayStore.Game(id,"${parent.name} · ${program.name()}",Console.VMU,"$id/program.vms",source.toString(),"${parent.name} VMU.vms")
+        .also {store.addGame(it);committed=it;createdMedia=true}
+   }
    atomic(marker(context),JSONObject().put("dreamcast",parent.id).put("vmu",id).toString().toByteArray())
    PlayDiagnostics.event("vmu.handoff.ready","dreamcast=${parent.id} vmu=$id state_bytes=${state.size}")
    return child
   } catch(error:Throwable){
-   committed?.let {runCatching {PlayStore(context).restoreGame(it,null)}}
-   runCatching {collections.discardMedia(scope)}
-   directory.deleteRecursively();throw error
+   committed?.let {runCatching {store.restoreGame(it,null)}}
+   if(createdMedia)runCatching {collections.discardMedia(scope)}
+   if(createdMedia)directory.deleteRecursively()
+   throw error
   }
  }
  fun resumeFor(context:Context,vmu:String?):String? {

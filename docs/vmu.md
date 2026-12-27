@@ -22,11 +22,15 @@ the desired game's VMS file. All processing is bounded to a 128 KiB card.
 
 VeMUlator uses HLE and requires no VMU firmware. D-pad and A/B are supported;
 BIOS Mode/Sleep switching and standalone save states are unsupported upstream.
-Standalone flash writes are disabled: launching a mini-game does not write it
-back into the Dreamcast card, and standalone progress is not persisted.
-Flycast's own card writes and regular Dreamcast saves remain unchanged.
-The screen is polled at most ten times per second while visible; no filesystem
-polling is needed. Card extraction only occurs on confirmed launch.
+Standalone mini-game flash is exposed as VeMUlator's 128 KiB Libretro save
+memory. InfiniPlay automatically saves it in the standalone game's private
+per-game save file when the session pauses or closes, and reloads it next time
+that same VMU mini-game is opened. Each launched mini-game has its own save.
+Standalone changes stay in that private save; they do not write back into the
+Dreamcast card used to launch the mini-game. Flycast's own card writes and
+regular Dreamcast saves remain unchanged. The screen is polled at most ten
+times per second while visible; no filesystem polling is needed. Card
+extraction only occurs on confirmed launch.
 
 The measured SVG artwork uses the same catalog tracing pipeline as other
 controllers. See [reference and reproduction details](../artwork/controller-references/vmu/README.md).

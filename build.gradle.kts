@@ -183,7 +183,7 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation("org.infiniforge.libinfinibug:bug-android:0.1.0")
-    implementation("io.github.infiniforge.libinfinifx:fx-gles:0.1.0")
+    implementation("io.github.infiniforge.libinfinifx:fx-gles:0.2.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":play-core"))
     implementation("io.github.gretchycat.libinfinivault:disc-core:0.1.0")

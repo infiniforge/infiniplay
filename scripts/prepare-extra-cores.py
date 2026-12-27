@@ -303,6 +303,11 @@ static void picodrive_sc3000_poll_keyboard(void) {
         if source.name=='main.cpp':
             assert text.count("strchr(path, '.')")==1
             text=text.replace("strchr(path, '.')","strrchr(path, '.')")
+            assert text.count('info->geometry.aspect_ratio = 0;')==1
+            # Libretro defines zero as "derive from base size", but the pinned
+            # host passes zero through to its video layout. This collapses the
+            # standalone VMU frame to zero width.
+            text=text.replace('info->geometry.aspect_ratio = 0;', 'info->geometry.aspect_ratio = (float)SCREEN_WIDTH / SCREEN_HEIGHT;')
             text=text.replace('RETRO_API void retro_run(void)', '''static int16_t play_vmu_pcm[1094];
 static size_t play_vmu_frames;
 static void play_vmu_sample(int16_t l,int16_t r) {
@@ -316,6 +321,20 @@ RETRO_API void retro_run(void)''')
  if(play_vmu_frames==1) {memset(play_vmu_pcm,0,sizeof(play_vmu_pcm));play_vmu_frames=expected;}
  if(audio_batch_cb)audio_batch_cb(play_vmu_pcm,play_vmu_frames);
  else if(audio_cb)for(size_t n=0;n<play_vmu_frames;++n)audio_cb(play_vmu_pcm[2*n],play_vmu_pcm[2*n+1]);''')
+            # VeMUlator's VMU flash is the game's save memory. Expose its
+            # existing 128 KiB backing card through Libretro's standard SRAM
+            # API so the app can persist it in its per-game save directory.
+            # The upstream class keeps this buffer private and has no accessor.
+            assert text.count('#include \"vmu.h\"')==1
+            text=text.replace('#include \"vmu.h\"', '#define private public\n#include \"vmu.h\"\n#undef private')
+            assert text.count('RETRO_API void *retro_get_memory_data(unsigned id) { return NULL; }')==1
+            text=text.replace('RETRO_API void *retro_get_memory_data(unsigned id) { return NULL; }', '''RETRO_API void *retro_get_memory_data(unsigned id) {
+   return id == RETRO_MEMORY_SAVE_RAM && vmu && vmu->flash ? vmu->flash->data : NULL;
+}''')
+            assert text.count('RETRO_API size_t retro_get_memory_size(unsigned id) { return 0; }')==1
+            text=text.replace('RETRO_API size_t retro_get_memory_size(unsigned id) { return 0; }', '''RETRO_API size_t retro_get_memory_size(unsigned id) {
+   return id == RETRO_MEMORY_SAVE_RAM && vmu && vmu->flash ? 0x20000 : 0;
+}''')
         elif source.name=='flash.cpp':
             import re
             text=re.sub(r'new byte\[([^]]+)\];',r'new byte[\1]();',text)

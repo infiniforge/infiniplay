@@ -32,6 +32,7 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [?] Nintendo 3DS — bundled Citra; decrypted content and OpenGL ES 3.2 required
 - [ ] Nintendo Wii
 - [ ] Nintendo Wii U
+- [ ] Nintendo Switch
 
 ## Sega
 
@@ -67,10 +68,12 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [?] PlayStation 2 — bundled Play!; ART/GLES and generated MIPS program checks, retail/device validation pending
 - [?] PlayStation Portable — bundled PPSSPP
 - [ ] PlayStation Vita
+- [ ] PlayStation 3
 
 ## Microsoft
 
 - [?] Original Xbox — bundled xemu Libretro; Vulkan host and native API checks, BIOS/game boot validation pending
+- [ ] Xbox 360
 
 ## Other consoles and handhelds
 

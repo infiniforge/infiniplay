@@ -11,6 +11,7 @@ import org.infiniforge.fx.gles.*
 object StereoVideo {
     val modes = listOf(FxStereoMode.FLAT_LEFT,FxStereoMode.ANAGLYPH,FxStereoMode.PARALLEL,FxStereoMode.CROSS_EYE,FxStereoMode.CARDBOARD,FxStereoMode.VIEWPOINT)
     val labels = listOf("Flat","Anaglyph","Parallel","Cross-eye","Cardboard","Tilt")
+    @Volatile var enabled = false
     @Volatile var selected = 0
     @Volatile var position = .5f
     @Volatile var nesShutter = 0

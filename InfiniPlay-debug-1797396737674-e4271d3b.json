@@ -1,0 +1,9 @@
+{
+  "project": "infiniforge\/infiniplay",
+  "title": "Bug report: InfiniPlay",
+  "notes": "",
+  "metadata": "App: InfiniPlay\nPackage: com.infiniplay\nVersion: 0.5.13 (34)\nAndroid: 17 \/ SDK 37\nDevice: Google Pixel 8 Pro\nABI: arm64-v8a\nScreenshot: PixelCopy; surfaces=1\/1",
+  "reportId": "e4271d3b-5dfc-44b5-9453-fec62922b778",
+  "includeLog": true,
+  "includeScreenshot": true
+}

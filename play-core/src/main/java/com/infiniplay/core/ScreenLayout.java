@@ -58,7 +58,9 @@ public final class ScreenLayout {
   public static Rect availableArea(double width, double height, boolean portrait) {
     if (!Double.isFinite(width + height) || width <= 0 || height <= 0)
       throw new IllegalArgumentException("Invalid screen area");
-    return new Rect(width * .02, height * .01, width * .98, height * .98);
+    // Fit to the complete area reserved by the host. Aspect fitting makes this
+    // use the full width in portrait and the full height in landscape.
+    return new Rect(0, 0, width, height);
   }
   private static Rect fitRect(Rect area, double aspect) {
     double w = Math.min(area.width(), area.height() * aspect), h = w / aspect,

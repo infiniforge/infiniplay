@@ -648,6 +648,34 @@ checks actual Maple LCD writes, complete card snapshots, bounds rejection and
 checkpoint restoration. All 42 controller profiles fit ten portrait/landscape
 viewports. Full interactive handoff and retail mini-game coverage remain pending.
 
+
+## Graphics revision and InfiniFarm timing (2026-12-24)
+
+The graphics checkout and lock both select `05f7cf7`. Additional local viewport
+and regression changes were retained, with the original edits backed up before
+alignment. Existing shader preference keys remain unchanged; saved LCD light
+colors are also supplied through `grayscaleLightColor`.
+
+- PASS: 26 libinfinifx portable tests and syntax validation of 20 shader stages.
+- PASS: generated-pixel tests on the system GLES3 driver for five LCD palette
+  endpoints and CRT RGB/BGR channel ordering (`scripts/test-display-gles.py`).
+- PASS: app DisplayCompatibilityTest (three tests) validates every console/screen
+  LCD/CRT graph and checks saved custom colors and BGR order. Chip8TimingTest
+  (three tests) checks the InfiniFarm marker, unchanged defaults and invalid data.
+- PASS: Android ART probe using the built APK and actual CHIP-8/SUPER-CHIP ROM
+  headers checks the 50,000-instruction/second policy, ordinary-program defaults,
+  all console/screen LCD/CRT graphs, and the saved LCD light-color mapping.
+
+The local Termux OpenMPT input was explicitly updated from 0.8.10 to the installed
+0.8.11 patch; other native input versions are unchanged. The SONAME and all 267
+previous public symbols remain available. Its JNI bridge passed invalid-input,
+metadata, duration and bounded silent-PCM checks. The pre-existing full-view
+layout regression now checks complete bounds and full-width/full-height fitting.
+
+The full `./build.sh --max-workers=1 --console=plain` run and APK verification
+passed. These generated fixtures and packaged-code checks do not establish real
+game compatibility, Activity presentation, or installation of the APK.
+
 ## CHIP-8 speed and Mega native checks
 
 `Chip8SpeedTest` and `Chip8TimingTest` pass in the portable Java suite (164 tests

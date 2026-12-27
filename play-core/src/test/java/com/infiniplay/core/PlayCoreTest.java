@@ -95,12 +95,20 @@ public class PlayCoreTest {
       }
   }
   @Test
-  public void gameScreensAnchorAtTopOfAvailableArea() {
+  public void gameScreensFillAvailableAreaAndAnchorAtTop() {
     for (Console s : Console.values())
       for (boolean portrait : List.of(true, false)) {
         double w = portrait ? 1080 : 1920, h = portrait ? 1920 : 1080;
         var screens = ScreenLayout.fit(s, w, h, portrait, s.defaultGap);
-        assertEquals(h * .01, ScreenLayout.availableArea(w, h, portrait).top(), .00001);
+        var available = ScreenLayout.availableArea(w, h, portrait);
+        assertEquals(0, available.left(), .00001);
+        assertEquals(0, available.top(), .00001);
+        assertEquals(w, available.right(), .00001);
+        assertEquals(h, available.bottom(), .00001);
+        double right = screens.stream().mapToDouble(screen -> screen.destination().right()).max().orElseThrow();
+        double left = screens.stream().mapToDouble(screen -> screen.destination().left()).min().orElseThrow();
+        double bottom = screens.stream().mapToDouble(screen -> screen.destination().bottom()).max().orElseThrow();
+        assertTrue(Math.abs((right - left) - w) < .00001 || Math.abs(bottom - h) < .00001);
         assertEquals(ScreenLayout.availableArea(w, h, portrait).top(),
             screens.get(0).destination().top(), .00001);
       }

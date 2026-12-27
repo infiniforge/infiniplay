@@ -4,6 +4,7 @@
 - [Overview and build](../README.md)
 - [Application responsibilities and status](APPLICATION.md)
 - [Bundled systems, core data and firmware](systems.md)
+- [CHIP-8 speed and InfiniFarm timing](systems.md#infinifarm-chip-8-timing)
 - [Architecture, input and rendering](architecture.md)
 - [SC-3000 and Famicom keyboard input](keyboard-input.md)
 - [Master System paddle and Genesis mouse input](paddle-mouse.md)

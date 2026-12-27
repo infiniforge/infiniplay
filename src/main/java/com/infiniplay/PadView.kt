@@ -9,6 +9,18 @@ import kotlin.math.*
 
 class PadView(context: Context) : ViewGroup(context) {
     init { setWillNotDraw(false); isMotionEventSplittingEnabled = true }
+    var onScreenLongPress: (Int, View, Float, Float) -> Unit = { _, _, _, _ -> }
+    private var shaderLongPressConsumed = false
+    private val screenGestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onLongPress(event: MotionEvent) {
+            val index = screens.indexOfFirst { it.destination().contains(event.x.toDouble(), event.y.toDouble()) }
+            if (index >= 0) {
+                shaderLongPressConsumed = true
+                release()
+                onScreenLongPress(index, this@PadView, event.x, event.y)
+            }
+        }
+    })
     var system = Console.NES
         set(value) {if(field!=value) {release();directionConfigs.clear();field=value}}
     var gameId: String? = null
@@ -487,6 +499,12 @@ class PadView(context: Context) : ViewGroup(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        screenGestures.onTouchEvent(event)
+        if (shaderLongPressConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+                shaderLongPressConsumed = false
+            return true
+        }
         parent?.requestDisallowInterceptTouchEvent(true)
         if (editing) {
             when (event.actionMasked) {
