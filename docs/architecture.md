@@ -152,3 +152,48 @@ CHIP-8 family timing, per-game speed overrides and the app-owned Cadmium Mega
 adapter are documented in [CHIP-8 family emulation](chip8-family.md). Existing
 JAXE compatibility profiles remain separate. Mega timers/PCM run independently
 of the instruction budget; no upstream source adaptation is required.
+
+## Rejected hardware-core launches
+
+The generated native host unwinds all three rejected content-loading paths before
+reporting an error: core deinitialization, callback revocation, VFS cleanup and
+host reset. A rejected load does not call the normal game-unload or graphics
+context-destroy hooks, since those stages were never entered. New host creation
+also resets the previous environment and VFS. Native surface readiness becomes
+true only after content and graphics initialization complete; SessionActivity
+ignores premature SurfaceCreated events from the host View after a caught error.
+This prevents a subsequent software core from calling stale Dolphin graphics or
+disk callbacks. Repeated destruction after a rejected load is harmless.
+
+Dolphin's generated Boot source separately unwinds its initialized UI, logging,
+input and controller services on failed boot, including disk-control state. It
+leaves the ordinary successful-game unload path intact. The generated source is
+selected through the standalone CMake adapter; pinned vendor files are unchanged.
+
+## Hardware presentation state boundary
+
+The app-owned presentation guard captures the core's GLES program, framebuffer,
+viewport, vertex-array/buffer, texture/sampler, pixel-buffer, mask and enabled-test
+state. Frontend effects and screen presentation use unbound sampler objects and
+neutral drawing state, then restore the core state before its video callback
+returns. Dolphin can leave a mipmapped sampler on texture unit zero; allowing it
+to override frontend non-mipmapped texture filters produces black output without
+a GL error. The JNI effects callback also preserves the native presenter viewport
+and program around PixelVideo allocation/clear operations.
+
+Debug GameCube sessions log only selected frame boundaries: core graphics state,
+small pixel samples of source/effects/screen, errors at each boundary, effects
+texture IDs and screen geometry. Sampling is limited to frames 1, 2, 60, 180 and
+multiples of 600; it never reads a full framebuffer or logs every rendered frame.
+
+## Runtime emulation pacing
+
+The host re-reads the core's public AV information after a geometry-only timing
+notification, once `retro_run` has returned. This covers Dolphin's initial VI
+settle from 119.88 to 59.94 Hz and PAL 100 to 50 Hz even when the visible dimensions
+stay the same. Geometry payloads are never treated as full AV structures.
+Explicit AV timing takes priority if both notification types occur in one step.
+Notifications are consumed once; there is no per-frame timing poll. The scheduler
+finishes its current wait before adopting the new rate for the next step, keeping
+manual speed multipliers separate from the core's base interval. Applied target
+and display rates appear in the bounded core log as `timing.applied`.

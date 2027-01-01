@@ -20,6 +20,13 @@ public class ModernSystemsTest {
     assertEquals(Console.DREAMCAST,MediaSystem.identify("game.gdi",new byte[0]));
     assertEquals(Console.GAMECUBE,MediaSystem.identify("game.gcm",new byte[0]));
     assertEquals(Console.GAMECUBE,MediaSystem.identify("game.rvz",new byte[0]));
+    assertEquals(Console.WII,MediaSystem.identify("game.wbfs",new byte[0]));
+    assertEquals(Console.WII,MediaSystem.identify("game.wia",new byte[0]));
+    assertEquals(Console.WII,MediaSystem.fromFilename("game.rvz",Console.WII));
+    assertEquals(Console.WII,MediaSystem.fromFilename("game.iso",Console.WII));
+    assertTrue(MediaSystem.isWiiWarePackage(Console.WII,"titles/Sonic.wad"));
+    assertFalse(MediaSystem.isWiiWarePackage(Console.GAMECUBE,"titles/Sonic.wad"));
+    assertEquals("libdolphin.so",CoreCatalog.get("dolphin_wii").file());
     assertNull(MediaSystem.identify("game.iso",new byte[0]));
     assertEquals(Console.PS2,MediaSystem.fromFilename("game.cso",Console.PS2));
     assertEquals(Console.PSP,MediaSystem.fromFilename("game.cso",null));
@@ -28,7 +35,7 @@ public class ModernSystemsTest {
     assertEquals("enabled",CoreSettings.defaults("flycast").get("reicast_vblank_pacing"));
   }
   @Test public void dualSticksAndAllShouldersAreReachableWithoutGestures() {
-    for(Console system:List.of(Console.GAMECUBE,Console.PS2,Console.XBOX)) for(boolean portrait:new boolean[]{true,false}) {
+    for(Console system:List.of(Console.GAMECUBE,Console.WII,Console.PS2,Console.XBOX)) for(boolean portrait:new boolean[]{true,false}) {
       var controls=PadLayout.defaults(system,portrait);
       assertEquals(2,controls.stream().filter(c->c.kind()==PadLayout.Kind.STICK).count());
       assertTrue(controls.stream().anyMatch(c->c.kind()==PadLayout.Kind.STICK && c.key()==2));

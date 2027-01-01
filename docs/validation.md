@@ -641,8 +641,9 @@ Dreamcast pacing regression (0.6.4): an original SH4 program reads its emulated 
 The 0.6.4 full build passed, including the pacing, visual, controller, shared-host and counter checks. The APK counter JNI contract was also verified under Android ART with its seven-field snapshot. Actual Jet Grind Radio speed and feel remain for user confirmation.
 
 VMU checks: `scripts/test-vmu-core.py` executes an original LC86 program,
-verifies live A/Up input in the 48×32 LCD, batched audio, three complete load/run/
-unload cycles and source preservation. `VmuMediaTest` covers fragmented FAT
+verifies live A/Up input in the 48×32 LCD, batched audio, deterministic
+Libretro save/advance/restore including malformed-state rejection, three complete
+load/run/unload cycles and source preservation. `VmuMediaTest` covers fragmented FAT
 chains, DCI normalization and invalid media. `test-dreamcast-video.py` also
 checks actual Maple LCD writes, complete card snapshots, bounds rejection and
 checkpoint restoration. All 42 controller profiles fit ten portrait/landscape
@@ -693,3 +694,57 @@ the APK's own cores and DEX: native adapter2 clock/color/PCM/RNG tests and ART
 Mega routing, 16-key control profile and all four speed policies pass. Xbox's
 refreshed GLib/PCRE2 closure passes its packaged ART two-session initialization
 check. This remains generated-content/ART validation, not a device-game claim.
+
+## GameCube rejected-load regression (2026-12-29)
+
+`python3 scripts/test-failed-core-load.py` executes the compiled host with an
+original rejecting core through path, byte and virtual-file loading. It verifies
+one deinitialization per rejected load, no normal unload or hardware reset/destroy,
+cleared hardware/disk callbacks, repeated cleanup and subsequent successful
+software sessions in the same process. It passed against the rebuilt ARM64 host.
+
+`python3 scripts/test-dolphin-load-failure.py` exercises actual Dolphin partial
+initialization and repeated malformed-content rejection in one process. Optional
+`--vi-dol PATH` also runs an externally supplied original VI smoke diagnostic.
+The corrected test-suite diagnostic is 1,088 bytes; Dolphin requires complete
+32-byte section reads, so its old 1,076-byte form was rejected before boot.
+The padded diagnostic produced eight grayscale bars through Dolphin GLES in a
+native check. This does not establish Android final-compositor presentation or
+retail-game compatibility. Diagnostic source/packaging fixes are staged separately
+under build/gamecube-repair because the standalone suite repository is outside
+this session's writable workspace.
+
+`python3 scripts/test-dolphin-video.py PATH_TO_CORRECTED_DOL` additionally
+passes the generated VI framebuffer through the compiled shared Video presenter.
+On a 640x480 EGL pbuffer it produced 30 fresh frames in 60 core calls and the
+expected eight grayscale bars on the screen framebuffer, with no GLES errors.
+The Android Java effects layer and Activity window remain outside this check.
+
+## GameCube Android effects regression (2026-12-29)
+
+`python3 scripts/test-dolphin-art.py PATH_TO_CORRECTED_DOL` uses packaged APK DEX
+and native libraries under ART with the actual LibretroDroid, GameVideo and
+PixelVideo path on a portrait EGL pbuffer. Optional `--apk` and `--host` arguments
+allow comparison against a preserved APK with one substituted native host.
+The baseline reproduced valid Dolphin source pixels but black effects and screen
+textures. Substituting the corrected native host produced all eight bars with no
+FX failures or GLES errors. A bounded baseline experiment isolated Dolphin's
+unit-zero sampler (`GL_NEAREST_MIPMAP_NEAREST`): unbinding it alone restored
+output. The test uses original diagnostic content, not commercial media. Retail
+games and the Activity window still need device acceptance.
+
+Add `--diagnostics` to the ART regression to enable the actual debug sampling
+path. The final packaged APK passed source, effects and portrait-screen color
+checks with zero FX failures and nine bounded sample messages, with no GLES
+errors introduced by diagnostics. The shared-core build/check sequence also
+exercises the presentation changes with Dreamcast.
+
+## Geometry-only timing changes (2026-12-29)
+
+`python3 scripts/test-runtime-timing.py` drives the compiled host with an original
+16x16 fixture and an actual GLES context. It checks NTSC 119.88 to 59.94 Hz and PAL
+100 to 50 Hz changes with identical geometry, both independently paced and
+VSync paths, preserved manual 2x speed, one AV query per notification and explicit
+AV timing taking priority over a stale getter. The fixture rejects a timing query
+made reentrantly inside `retro_run`. The test also checks elapsed pacing intervals
+so a corrected counter alone cannot satisfy it.

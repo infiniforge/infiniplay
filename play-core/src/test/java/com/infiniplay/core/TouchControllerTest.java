@@ -168,11 +168,11 @@ public class TouchControllerTest {
     control.configure(new Settings(NORMAL, true, 12, 200, QUICK));
     assertEquals(2, output.resets);
     assertEquals(new Point(0, 0), output.direction().displacement());
-    assertEquals(new ButtonState(false, false, 0), control.button("A"));
-    assertEquals(new ButtonState(false, false, 0), control.button("B"));
+    assertEquals(new ButtonState(false, true, 0), control.button("A"));
+    assertEquals(new ButtonState(false, false, 4), control.button("B"));
     assertTrue(control.settings().analogSimulation());
     control.end(4, new Point(80, 110));
-    assertFalse(control.hasPersistentButtons());
+    assertTrue(control.hasPersistentButtons());
     down(5, PAD, 22, 70);
     control.clear();
     assertEquals(3, output.resets);

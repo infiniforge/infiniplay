@@ -40,7 +40,9 @@ public final class MediaSystem {
       case "vms", "dci", "vmu" -> Console.VMU;
       case "xiso" -> Console.XBOX;
       case "gdi", "cdi" -> Console.DREAMCAST;
-      case "gcm", "rvz", "gcz", "dol" -> Console.GAMECUBE;
+      case "gcm", "dol" -> Console.GAMECUBE;
+      case "rvz", "gcz" -> selected == Console.WII ? Console.WII : Console.GAMECUBE;
+      case "wbfs", "wia", "wdf" -> Console.WII;
       case "cso" -> selected == Console.PS2 ? Console.PS2 : Console.PSP;
       case "vec" -> Console.VECTREX;
       case "j64", "jag", "abs", "cof" -> Console.JAGUAR;
@@ -75,5 +77,16 @@ public final class MediaSystem {
       case "sfc", "smc" -> Console.SNES;
       default -> selected;
     };
+  }
+  /** WiiWare/Virtual Console WADs are title installers, not disc images. */
+  public static boolean isWiiWarePackage(Console system, String filename) {
+    if (system != Console.WII || filename == null) return false;
+    String name = filename.replace('\\', '/');
+    name = name.substring(name.lastIndexOf('/') + 1);
+    return name.toLowerCase(Locale.ROOT).endsWith(".wad");
+  }
+
+  public static String wiiWarePackageMessage() {
+    return "Import a Wii NAND backup first from Setup > Wii core > Import Wii NAND backup. Wii disc images (.wbfs, .wia, .rvz, or .iso) do not need this environment.";
   }
 }

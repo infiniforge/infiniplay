@@ -49,6 +49,10 @@ public final class CoreSettings {
       case "xemu" -> Map.of("xemu_renderer","vulkan");
       case "flycast" -> Map.of("reicast_hle_bios","disabled", "reicast_internal_resolution","640x480", "reicast_vblank_pacing","enabled");
       case "dolphin" -> Map.of("dolphin_renderer","Hardware", "dolphin_libretro_vfs_enabled","enabled");
+      // The Wii path uses a Classic Controller profile so standard touch and
+      // Android gamepad controls work without requiring a physical Wii Remote.
+      case "dolphin_wii" -> Map.of("dolphin_renderer","Hardware", "dolphin_libretro_vfs_enabled","enabled",
+          "dolphin_wiimote_default_device", "classic");
       case "opera" -> Map.of("opera_active_devices","1");
       case "beetle_saturn" -> Map.of("beetle_saturn_cdimagecache","disabled");
       case "virtualjaguar" -> Map.of("virtualjaguar_p1_numpad_to_kb","numbers");

@@ -9,7 +9,12 @@ import java.io.File
 
 /** Shared links reference original sources; imported cores/saves remain private. */
 class PlayCollections(private val context: Context) {
-    private fun profile(system: Console): String = if (system == Console.THREEDO) "3DO" else system.name.lowercase(java.util.Locale.ROOT)
+    /** Collection directory names are user-facing path components. */
+    private fun profile(system: Console): String = when (system) {
+        Console.THREEDO -> "3DO"
+        Console.THREEDS -> "3DS"
+        else -> system.name.lowercase(java.util.Locale.ROOT)
+    }
     private val storage = ShortcutCollections(context, "infiniplay")
 
     private fun sourceName(game: PlayStore.Game): String = game.sourceName.ifBlank {
@@ -27,7 +32,34 @@ class PlayCollections(private val context: Context) {
 
     /** Preserve the old private library as recent links during the first shared-library setup. */
     fun initialize(games: List<PlayStore.Game>) {
-        for (kind in listOf("recents", "favorites")) storage.migrateProfile(kind,"threedo","3DO")
+        for (kind in listOf("recents", "favorites")) {
+            storage.migrateProfile(kind, "threedo", "3DO")
+        }
+        val profileMigration = File(
+            context.filesDir,
+            "collections-3ds-profile-v1-" + if (storage.relayed) "relay" else "private",
+        )
+        if (!profileMigration.exists()) {
+            for (kind in listOf("recents", "favorites")) {
+                // Older builds derived the directory from the enum. Preserve those links while
+                // presenting the established 3DS label in both Recents and Favorites.
+                for (legacy in listOf("threeds", "threedx", "3ds")) {
+                    try {
+                        storage.migrateProfile(kind, legacy, "3DS")
+                    } catch (error: IllegalStateException) {
+                        // Folder may move every link successfully but be unable to remove the
+                        // now-empty old directory. Keep the browser usable because the target
+                        // already contains the migrated links.
+                        if (error.message != "Cannot remove migrated collection directory") throw error
+                        PlayDiagnostics.event(
+                            "collection.profile.migration.directory_cleanup_failed",
+                            "kind=$kind profile=$legacy destination=3DS",
+                        )
+                    }
+                }
+            }
+            profileMigration.writeText("1")
+        }
         val marker =
             File(context.filesDir, "collections-v2-" + if (storage.relayed) "relay" else "private")
         if (marker.exists()) return

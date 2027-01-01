@@ -38,12 +38,13 @@ public enum Console {
   VMU("Dreamcast VMU", 48.0 / 32, 0),
   DREAMCAST("Sega Dreamcast", 4.0 / 3, 0),
   GAMECUBE("Nintendo GameCube", 4.0 / 3, 0),
+  WII("Nintendo Wii", 4.0 / 3, 0),
   XBOX("Original Xbox", 4.0 / 3, 0),
   PS2("PlayStation 2", 4.0 / 3, 0),
   PSX("PlayStation", 4.0 / 3, 0),
   PSP("PlayStation Portable", 480.0 / 272, 0),
   DS("Nintendo DS", 256.0 / 192, 64),
-  THREEDS("Nintendo 3DS", 400.0 / 240, 90);
+  THREEDS("3DS", 400.0 / 240, 90);
   public final String title;
   public final double aspect;
   public final double defaultGap;

@@ -6,6 +6,7 @@ public final class Chip8Speed {
   public static final int MIN=60, MAX=500000, STEPS=1000;
   public static boolean supported(String core) { return Set.of("jaxe","jaxe_schip","jaxe_xo","cadmium_mega").contains(core); }
   public static String option(String core) { return core.equals("cadmium_mega") ? "infiniplay_mega_ips" : CoreSettings.CHIP8_CPU_FREQUENCY; }
+  public static String autoOption(String core) { return core.equals("cadmium_mega") ? "infiniplay_mega_auto" : "infiniplay_chip8_auto"; }
   public static int clamp(int ips) { return Math.max(MIN,Math.min(MAX,ips)); }
   public static int fromProgress(int position) {
     return clamp((int)Math.round(MIN*Math.pow((double)MAX/MIN,Math.max(0,Math.min(STEPS,position))/(double)STEPS)));

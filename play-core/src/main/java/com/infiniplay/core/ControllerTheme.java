@@ -27,6 +27,7 @@ public record ControllerTheme(
       case VMU -> new ControllerTheme(0xffdedcda,0xff727779,0xff32365d,0xff879f86,"",false);
       case DREAMCAST -> new ControllerTheme(0xffdedcda,0xff727779,0xff181818,0xffe6772f,"⏏ OPEN",true);
       case GAMECUBE -> new ControllerTheme(0xff544388,0xff999999,0xffffffff,0xff4cb7a1,"⏏ OPEN",true);
+      case WII -> new ControllerTheme(0xffeeeeee,0xff555555,0xff202124,0xff4b9f65,"⏏ OPEN",true);
       case XBOX -> new ControllerTheme(0xff252525,0xff666666,0xffffffff,0xff67b42c,"⏏ EJECT",false);
       case PSX, PS2 ->
         new ControllerTheme(0xffb3b6bf, 0xff858994, 0xff15262d, 0xff708a9a, "⏏ OPEN", true);

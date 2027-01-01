@@ -26,6 +26,9 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
     python3 scripts/test-chd-subchannels.py
     python3 scripts/test-region-host.py
     python3 scripts/test-touch-host.py
+    python3 scripts/test-failed-core-load.py
+    python3 scripts/test-dolphin-load-failure.py
+    python3 scripts/test-runtime-timing.py
     python3 scripts/test-audio-resume.py
     python3 scripts/test-ps2-io.py
     python3 scripts/test-vulkan-host.py

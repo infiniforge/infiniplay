@@ -682,11 +682,11 @@ class PlayActivity : Activity() {
                 d.dismiss()
                 refreshLibrary()
                 val core = CoreCatalog.get(coreId)
+                val actions = mutableListOf("Use this core", "Import / replace core", "Firmware requirements")
+                if (core.id() == "dolphin_wii") actions += "Import Wii NAND backup"
                 AlertDialog.Builder(this)
                     .setTitle(core.title())
-                    .setItems(
-                        arrayOf("Use this core", "Import / replace core", "Firmware requirements")
-                    ) { _, action ->
+                    .setItems(actions.toTypedArray()) { _, action ->
                         when (action) {
                             1 ->
                                 if (core.bundled())
@@ -710,12 +710,28 @@ class PlayActivity : Activity() {
                                         },
                                 )
                             }
+                            3 -> importWiiNand()
                         }
                     }
                     .show()
             }
             .setNegativeButton("Done", null)
             .show()
+    }
+
+    private fun importWiiNand() {
+        if (busy) return
+        InfiniSelect.open(
+            this,
+            OpenRequest(
+                clientId = "infiniplay.wii-nand",
+                displayName = "Select BootMii nand.bin (and optional keys.bin)",
+                allowMultiple = true,
+                supportedExtensions = listOf("bin"),
+                hideUnsupported = true,
+            ),
+            46,
+        )
     }
 
     private fun editControls() {
@@ -838,7 +854,7 @@ class PlayActivity : Activity() {
                                 "z64",
                                 "n64",
                                 "v64",
-                                "vms", "dci", "vmu", "gdi", "cdi", "gcm", "rvz", "gcz", "dol", "xiso",
+                                "vms", "dci", "vmu", "gdi", "cdi", "gcm", "rvz", "gcz", "dol", "wad", "xiso",
                                 "cue",
                                 "chd",
                                 "pbp",
@@ -907,6 +923,18 @@ class PlayActivity : Activity() {
             if (result == RESULT_OK && data != null) {
                 StorageAccess.persist(this, data)
                 browser.open()
+            }
+            return
+        }
+        if (request == 46) {
+            if (result != RESULT_OK || data == null) return
+            StorageAccess.persist(this, data)
+            val items = runCatching { InfiniSelect.readResult(this, data).items }.getOrElse { error ->
+                message("Wii NAND", error.message ?: error.javaClass.simpleName)
+                return
+            }
+            work({ WiiNandStore.importNand(this, items, ::preparationProgress) }, label = "Importing Wii NAND…") {
+                message("Wii NAND imported", "The Dolphin Wii environment is ready. WiiWare WAD titles can now be launched.")
             }
             return
         }

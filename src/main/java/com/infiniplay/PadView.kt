@@ -224,6 +224,16 @@ class PadView(context: Context) : ViewGroup(context) {
         invalidate()
     }
 
+    fun restoreTouchButtonStates(states: Map<String, TouchController.ButtonState>) {
+        touch.restoreButtonStates(states, controls)
+        controls.forEachIndexed { slot, control ->
+            val state = touch.button(control.id())
+            if (state.latched() || state.rate() > 0) onFrameButton(slot, control.key(), state, true)
+        }
+        invalidate()
+    }
+
+    fun persistentTouchButtonStates() = touch.persistentButtonStates()
     fun hasPersistentInput() = touch.hasPersistentButtons()
 
     fun updateDirectionFeedback(bits: Long) {

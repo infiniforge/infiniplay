@@ -29,7 +29,7 @@ Auto Press keeps the button active after you lift your finger. With Auto Press o
 
 Open **Pause → Touch controls** for dead zone, sensitivity, response curve, and **Analog Simulation**. Simulation works in either mode. Normal measures displacement from the saved D-pad center. Fluid measures from your initial touch. The angular gate selects directions before the native scheduler applies proportional frame pulses. Analog sticks continue sending analog values. Keypads keep their individual mappings. WonderSwan's X/Y keycaps and the N64 C buttons retain their artwork and bindings but share directional footprints that include the spaces between their buttons.
 
-Mode and tuning preferences are saved across sessions. Changing mode or tuning, disconnecting a controller, or leaving gameplay clears held directions, latches and autofire.
+Mode and tuning preferences are saved across sessions. Auto Press and each button's fire rate are saved per game and remain enabled through layout refreshes, inactivity hiding, controller disconnects, and leaving or reopening gameplay. Swipe up turns Auto Press off; swipe left reduces that button's rate to None. Held fingers and directional inputs are still released when gameplay pauses or the controller disconnects.
 
 ## Angular D-pads and visual editor
 

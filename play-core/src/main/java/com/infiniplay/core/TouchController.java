@@ -47,6 +47,8 @@ public final class TouchController {
     int fingers;
     boolean latched;
     int rate;
+    int slot;
+    int key;
     ButtonState snapshot() { return new ButtonState(fingers > 0, latched, FIRE_RATES[rate]); }
   }
 
@@ -105,6 +107,8 @@ public final class TouchController {
       move(id, touch);
     } else {
       Button button = buttons.computeIfAbsent(control.id(), ignored -> new Button());
+      button.slot = slot;
+      button.key = control.key();
       button.fingers++;
       output.button(slot, control.key(), button.snapshot(), false);
     }
@@ -169,6 +173,32 @@ public final class TouchController {
     return buttons.values().stream().anyMatch(button -> button.latched || button.rate > 0);
   }
 
+  public Map<String, ButtonState> persistentButtonStates() {
+    Map<String, ButtonState> states = new HashMap<>();
+    buttons.forEach((id, button) -> {
+      if (button.latched || button.rate > 0)
+        states.put(id, new ButtonState(false, button.latched, FIRE_RATES[button.rate]));
+    });
+    return Map.copyOf(states);
+  }
+
+  public void restoreButtonStates(Map<String, ButtonState> states, Iterable<PadLayout.Control> controls) {
+    buttons.clear();
+    int slot = 0;
+    for (PadLayout.Control control : controls) {
+      ButtonState state = states.get(control.id());
+      if (state != null) {
+        Button button = new Button();
+        button.latched = state.latched();
+        button.rate = rateIndex(state.rate());
+        button.slot = slot;
+        button.key = control.key();
+        buttons.put(control.id(), button);
+      }
+      slot++;
+    }
+  }
+
   public void clear() {
     for (var tracked : pointers.entrySet()) {
       Pointer pointer = tracked.getValue();
@@ -176,8 +206,14 @@ public final class TouchController {
     }
     pointers.clear();
     directions.clear();
-    buttons.clear();
+    buttons.values().forEach(button -> button.fingers = 0);
     output.reset();
+    buttons.values().forEach(button -> output.button(button.slot, button.key, button.snapshot(), true));
+  }
+
+  private static int rateIndex(int rate) {
+    for (int i = 0; i < FIRE_RATES.length; i++) if (FIRE_RATES[i] == rate) return i;
+    return 0;
   }
 
   private float axis(float displacement) {

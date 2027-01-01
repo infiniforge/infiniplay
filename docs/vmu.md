@@ -21,11 +21,14 @@ save data cannot run as a program. Multiple mini-game entries require opening
 the desired game's VMS file. All processing is bounded to a 128 KiB card.
 
 VeMUlator uses HLE and requires no VMU firmware. D-pad and A/B are supported;
-BIOS Mode/Sleep switching and standalone save states are unsupported upstream.
-Standalone mini-game flash is exposed as VeMUlator's 128 KiB Libretro save
-memory. InfiniPlay automatically saves it in the standalone game's private
-per-game save file when the session pauses or closes, and reloads it next time
-that same VMU mini-game is opened. Each launched mini-game has its own save.
+BIOS Mode/Sleep switching remain unsupported by VeMUlator. InfiniPlay
+provides a versioned, pointer-free Libretro state for the VMU CPU, RAM, timers,
+interrupts, mutable flash and display. It saves automatically when the session
+pauses or closes, then restores when that VMU mini-game is opened again. The
+standalone mini-game flash is also exposed as VeMUlator's 128 KiB Libretro save
+memory; InfiniPlay persists it in the same game's private per-game save file
+and reloads it on launch. These mechanisms preserve both emulation progress and
+flash data. Each launched mini-game has its own save.
 Standalone changes stay in that private save; they do not write back into the
 Dreamcast card used to launch the mini-game. Flycast's own card writes and
 regular Dreamcast saves remain unchanged. The screen is polled at most ten

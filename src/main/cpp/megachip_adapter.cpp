@@ -6,7 +6,11 @@
 #include <cstring>
 #include <cstdlib>
 #include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <string>
 #include <memory>
+#include <type_traits>
 #include <vector>
 using namespace emu::rsm8k1detail;
 namespace {
@@ -18,7 +22,50 @@ retro_audio_sample_batch_t batch;
 retro_input_poll_t poll;
 retro_input_state_t input;
 constexpr unsigned RATE=44100, FPS=50, SAMPLES=RATE/FPS;
-unsigned ips=500000, debt=0;
+unsigned ips=500000, debt=0, timerPhase=0;
+bool automatic=true;
+struct AutoGovernor {
+ bool active=false, sampled=false, waitCondition=false;
+ uint32_t waitPc=0, conditionPc=0, busyEnd=0;
+ unsigned waitReg=0, ticks=0, productive=0, samples[8]{}, sampleCount=0, next=0, frames=0;
+ std::string statusPath;
+} governor;
+std::unique_ptr<Interpreter> cpu;
+void publishRate() {
+ if(governor.statusPath.empty() && env) {
+  const char* directory=nullptr;
+  if(env(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY,&directory)&&directory&&*directory)
+   governor.statusPath=std::string(directory)+"/chip8-auto-ips.txt";
+ }
+ if(!governor.statusPath.empty()) {FILE* f=fopen(governor.statusPath.c_str(),"w");if(f){fprintf(f,"%u\n",ips);fclose(f);}}
+}
+bool timerCondition(uint16_t op,unsigned reg) {
+ unsigned x=(op>>8)&15,y=(op>>4)&15;
+ switch(op>>12){case 3:case 4:return x==reg&&(op&255)==0;case 5:case 9:return (op&15)==0&&(x==reg||y==reg);default:return false;}
+}
+bool isBusy(uint32_t pc) {return governor.busyEnd>governor.waitPc&&pc>=governor.waitPc&&pc<governor.busyEnd;}
+void observe(uint32_t pc,uint16_t op) {
+ if(!automatic)return;
+ const auto& state=cpu->state();
+ const bool busy=isBusy(pc);
+ if(governor.active&&!busy&&governor.productive<10000000)++governor.productive;
+ if((op&0xf0ff)==0xf007){governor.waitPc=pc;governor.waitReg=(op>>8)&15;governor.waitCondition=false;}
+ else if(governor.waitPc&&timerCondition(op,governor.waitReg)){governor.conditionPc=pc;governor.waitCondition=true;}
+ else if((op&0xf000)==0x1000&&governor.waitCondition&&(op&0x0fff)>=0x200&&((op&0x0fff)-0x200)==governor.waitPc){
+  governor.busyEnd=pc+2;if(governor.active&&governor.productive>=3)governor.productive-=3;
+ }
+ if((op&0xf0ff)==0xf015){governor.ticks=state.vreg[(op>>8)&15];governor.active=governor.ticks>0;governor.sampled=false;governor.productive=0;}
+ if(governor.active&&governor.busyEnd&&pc==governor.conditionPc&&state.delayTimer==0&&!governor.sampled&&governor.ticks&&governor.productive){
+  unsigned candidate=unsigned(std::clamp(double(governor.productive)*60.0/governor.ticks*1.20,60.0,500000.0)+0.5);
+  governor.samples[governor.next++%8]=candidate;if(governor.sampleCount<8)++governor.sampleCount;governor.sampled=true;
+  if(governor.sampleCount>=3){
+   auto values=std::vector<unsigned>(governor.samples,governor.samples+governor.sampleCount);std::sort(values.begin(),values.end());
+   unsigned median=values[values.size()/2];std::vector<unsigned> deviations;for(auto value:values)deviations.push_back(value>median?value-median:median-value);std::sort(deviations.begin(),deviations.end());
+   double confidence=std::min(1.0,governor.sampleCount/6.0)*(1.0-(median?double(deviations[deviations.size()/2])/median:1.0));
+   if(confidence>=.35){double blend=.35*confidence;unsigned next=unsigned(ips*(1.0-blend)+median*blend+.5);if(next<60)next=60;if(next>500000)next=500000;if(std::abs(double(next)-ips)/ips>=.08){ips=next;publishRate();}}
+  }
+ }
+}
 uint32_t initialSeed() {
  retro_variable v{"infiniplay_mega_seed",nullptr};
  if(env&&env(RETRO_ENVIRONMENT_GET_VARIABLE,&v)&&v.value) {
@@ -65,19 +112,82 @@ struct Host:Platform {
  }
 };
 std::unique_ptr<Host> host;
-std::unique_ptr<Interpreter> cpu;
+
+constexpr uint32_t SNAPSHOT_MAGIC=0x4d435053;
+constexpr uint32_t SNAPSHOT_VERSION=1;
+struct SnapshotCursor {
+ uint8_t* output=nullptr;
+ const uint8_t* input=nullptr;
+ size_t capacity=0, position=0;
+ bool reading=false, valid=true;
+ void transfer(void* value,size_t count) {
+  if(!valid)return;
+  if(reading) {
+   if(position>capacity||count>capacity-position){valid=false;return;}
+   std::memcpy(value,input+position,count);
+  } else if(output) {
+   if(position>capacity||count>capacity-position){valid=false;return;}
+   std::memcpy(output+position,value,count);
+  }
+  position+=count;
+ }
+ template<class T> void value(T& item) {
+  static_assert(std::is_trivially_copyable_v<T>);
+  transfer(&item,sizeof(T));
+ }
+ template<class T,size_t N> void value(std::array<T,N>& items) {
+  static_assert(std::is_trivially_copyable_v<T>);
+  transfer(items.data(),sizeof(T)*N);
+ }
+};
+void snapshotState(SnapshotCursor& c,State& s) {
+ c.value(s.vreg);c.value(s.iregister);c.value(s.programCounter);c.value(s.stack);c.value(s.currentStack);
+ c.value(s.rom);c.value(s.romSize);c.value(s.screen);c.value(s.tempScreen);c.value(s.megaChipBuffer);c.value(s.megaChipPalette);
+ c.value(s.keys);c.value(s.keyPressed);c.value(s.lastKey);c.value(s.keyMapOffset);
+ c.value(s.delayTimer);c.value(s.soundTimer);c.value(s.currentTick);c.value(s.ticksPerFrame);c.value(s.chipTime);
+ c.value(s.screenWidth);c.value(s.screenHeight);c.value(s.charset);c.value(s.exit);c.value(s.randomCount);
+ c.value(s.extendedMode);c.value(s.megaChipEnabled);c.value(s.emulationMode);c.value(s.debugMode);c.value(s.colorScheme);c.value(s.noKey);
+ c.value(s.megaChipSpriteWidth);c.value(s.megaChipSpriteHeight);c.value(s.megaChipAlpha);c.value(s.megaChipBlendMode);c.value(s.megaChipCollisionColor);
+ c.value(s.megaChipSound.sampleLength);c.value(s.megaChipSound.remaining);c.value(s.megaChipSound.frequency);c.value(s.megaChipSound.step);c.value(s.megaChipSound.cursor);c.value(s.megaChipSound.dataOffset);
+ c.value(s.offsets);c.value(s.ramPos);c.value(s.iregAddr);c.value(s.foregroundColor);c.value(s.backgroundColor);
+ c.value(s.currentFrame);c.value(s.drawnPixels);c.value(s.collisionPixels);
+}
+uint64_t romSignature(const Host& h) {
+ uint64_t hash=1469598103934665603ull;
+ for(uint8_t b:h.rom){hash^=b;hash*=1099511628211ull;}
+ return hash;
+}
+void snapshotPayload(SnapshotCursor& c,State& state,Host& h,uint32_t& savedIps,uint32_t& savedDebt,uint32_t& savedTimerPhase,
+                    bool& waitingKey,bool& waitingRelease,uint8_t& waitingRegister) {
+ uint32_t magic=SNAPSHOT_MAGIC,version=SNAPSHOT_VERSION,ramSize=uint32_t(h.ram.size());uint64_t signature=romSignature(h);
+ c.value(magic);c.value(version);c.value(signature);c.value(ramSize);c.value(savedIps);c.value(savedDebt);c.value(savedTimerPhase);
+ snapshotState(c,state);c.transfer(h.ram.data(),h.ram.size());c.value(h.front);
+ c.value(h.random);c.value(h.frequency);c.value(h.length);c.value(h.offset);c.value(h.phase);c.value(h.looping);c.value(h.active);
+ c.value(waitingKey);c.value(waitingRelease);c.value(waitingRegister);
+ if(c.reading && (magic!=SNAPSHOT_MAGIC||version!=SNAPSHOT_VERSION||signature!=romSignature(h)||ramSize!=h.ram.size()))c.valid=false;
+}
+size_t snapshotSize() {
+ if(!cpu||!host)return 0;
+ SnapshotCursor c;State& state=cpu->state();uint32_t savedIps=0,savedDebt=0,savedTimerPhase=0;bool waitingKey=false,waitingRelease=false;uint8_t waitingRegister=0;
+ snapshotPayload(c,state,*host,savedIps,savedDebt,savedTimerPhase,waitingKey,waitingRelease,waitingRegister);
+ return c.position;
+}
 void options() {
  retro_variable v{"infiniplay_mega_ips",nullptr};
  if(env&&env(RETRO_ENVIRONMENT_GET_VARIABLE,&v)&&v.value) {
   char* end=nullptr;auto parsed=strtoul(v.value,&end,10);
   if(end&&!*end)ips=std::clamp<unsigned long>(parsed,60,500000);
  }
+ retro_variable mode{"infiniplay_mega_auto",nullptr};
+ automatic=env&&env(RETRO_ENVIRONMENT_GET_VARIABLE,&mode)&&mode.value&&std::strcmp(mode.value,"enabled")==0;
+ governor.active=false;governor.sampled=false;governor.waitCondition=false;governor.waitPc=0;governor.conditionPc=0;governor.busyEnd=0;governor.productive=0;governor.sampleCount=0;governor.next=0;
 }
 void restart() {
  auto saved=host->rom;
  host=std::make_unique<Host>();host->rom=std::move(saved);
  cpu=std::make_unique<Interpreter>(*host);cpu->state().memory=host->ram;
- cpu->loadRom(host->rom);cpu->state().emulationMode=0;host->random=initialSeed();debt=0;
+ cpu->loadRom(host->rom);cpu->state().emulationMode=0;host->random=initialSeed();debt=0;timerPhase=0;
+ governor.active=false;governor.sampled=false;governor.waitCondition=false;governor.waitPc=0;governor.busyEnd=0;governor.productive=0;governor.sampleCount=0;governor.frames=0;governor.statusPath.clear();
 }
 }
 extern "C" {
@@ -92,7 +202,7 @@ RETRO_API void retro_set_controller_port_device(unsigned,unsigned){}
 RETRO_API void retro_init(){
  ips=500000;debt=0;
  retro_log_callback logging{};logger=env(RETRO_ENVIRONMENT_GET_LOG_INTERFACE,&logging)?logging.log:nullptr;
- static const retro_variable vars[]={{"infiniplay_mega_ips","Instructions per second; 500000|250000|100000|50000|10000|1000|60"},{"infiniplay_mega_seed","Random seed; auto"},{nullptr,nullptr}};
+ static const retro_variable vars[]={{"infiniplay_mega_ips","Instructions per second; 500000|250000|100000|50000|10000|1000|60"},{"infiniplay_mega_auto","Automatic speed; enabled|disabled"},{"infiniplay_mega_seed","Random seed; auto"},{nullptr,nullptr}};
  env(RETRO_ENVIRONMENT_SET_VARIABLES,const_cast<retro_variable*>(vars));
  auto format=RETRO_PIXEL_FORMAT_XRGB8888;env(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,&format);
  options();
@@ -130,9 +240,11 @@ RETRO_API void retro_run(){
    render(uint64_t(step)*SAMPLES/budget);
    auto pc=cpu->state().programCounter;
    const auto opcode=(unsigned(cpu->readByte(pc))<<8)|cpu->readByte(pc+1);
+   if(automatic&&governor.busyEnd&&pc==governor.waitPc&&cpu->state().delayTimer>0)break;
    if((opcode&0xff00)==0x0600)host->looping=(opcode&255)==0;
    const bool presented=opcode==0x00e0 && cpu->state().megaChipEnabled;
    cpu->runCpu(1.f);
+   observe(pc,uint16_t(opcode));
    if((opcode&0xf000)==0xc000) {
     // CxNN specifies a random byte AND NN, not the historical 256-byte table.
     // That table correlates rejection sampling with the following birth roll:
@@ -146,9 +258,10 @@ RETRO_API void retro_run(){
    if(presented||cpu->waiting())break;
   }
   render(SAMPLES);
-  // Timers keep their native cadence even at one instruction per frame.
-  auto& state=cpu->state();if(state.delayTimer)--state.delayTimer;
-  if(state.soundTimer)--state.soundTimer;
+  // Mega presents at 50 Hz, but CHIP-8 delay and sound timers tick at 60 Hz.
+  auto& state=cpu->state();timerPhase+=60;
+  while(timerPhase>=FPS){timerPhase-=FPS;if(state.delayTimer)--state.delayTimer;if(state.soundTimer)--state.soundTimer;}
+  if(automatic&&++governor.frames%120==0)publishRate();
  } catch(const std::exception& error) {
   if(logger)logger(RETRO_LOG_ERROR,"Mega-Chip stopped at PC 0x%x: %s\n",cpu->state().programCounter+512,error.what());
   host->failed=true;host->active=false;env(RETRO_ENVIRONMENT_SHUTDOWN,nullptr);
@@ -160,11 +273,31 @@ RETRO_API void retro_run(){
  if(video)video(host->front.data(),256,192,256*sizeof(uint32_t));
  if(cpu->state().exit)env(RETRO_ENVIRONMENT_SHUTDOWN,nullptr);
 }
-// The upstream interpreter has private key-wait state with no snapshot API.
-// Decline states rather than writing incomplete snapshots containing host pointers.
-RETRO_API size_t retro_serialize_size(){return 0;}
-RETRO_API bool retro_serialize(void*,size_t){return false;}
-RETRO_API bool retro_unserialize(const void*,size_t){return false;}
+RETRO_API size_t retro_serialize_size(){return snapshotSize();}
+RETRO_API bool retro_serialize(void* data,size_t size){
+ const size_t required=snapshotSize();if(!required||!data||size<required)return false;
+ bool waitingKey=false,waitingRelease=false;uint8_t waitingRegister=0;cpu->snapshotWaitState(waitingKey,waitingRelease,waitingRegister);
+ SnapshotCursor c{static_cast<uint8_t*>(data),nullptr,size,0,false,true};State& state=cpu->state();uint32_t savedIps=ips,savedDebt=debt,savedTimerPhase=timerPhase;
+ snapshotPayload(c,state,*host,savedIps,savedDebt,savedTimerPhase,waitingKey,waitingRelease,waitingRegister);
+ return c.valid&&c.position==required;
+}
+RETRO_API bool retro_unserialize(const void* data,size_t size){
+ const size_t required=snapshotSize();if(!required||!data||size!=required)return false;
+ SnapshotCursor c{nullptr,static_cast<const uint8_t*>(data),size,0,true,true};State restored{};Host restoredHost;restoredHost.rom=host->rom;
+ uint32_t restoredIps=0,restoredDebt=0,restoredTimerPhase=0;bool waitingKey=false,waitingRelease=false;uint8_t waitingRegister=0;
+ snapshotPayload(c,restored,restoredHost,restoredIps,restoredDebt,restoredTimerPhase,waitingKey,waitingRelease,waitingRegister);
+ if(!c.valid||c.position!=required||restoredIps<60||restoredIps>500000||restoredDebt>=FPS||restoredTimerPhase>=FPS||
+    restored.programCounter>=restoredHost.ram.size()||restored.romSize>restoredHost.ram.size()||restored.currentStack>restored.stack.size()||(restored.currentStack&1u)||
+    restoredHost.offset>restoredHost.ram.size()||restoredHost.length>restoredHost.ram.size()-restoredHost.offset||
+    (restoredHost.active&&restoredHost.length==0)||restored.megaChipSound.dataOffset>restoredHost.ram.size()||
+    restored.megaChipSound.sampleLength>restoredHost.ram.size()-restored.megaChipSound.dataOffset)return false;
+ host->ram=std::move(restoredHost.ram);host->front=restoredHost.front;host->random=restoredHost.random;host->frequency=restoredHost.frequency;
+ host->length=restoredHost.length;host->offset=restoredHost.offset;host->phase=restoredHost.phase;host->looping=restoredHost.looping;host->active=restoredHost.active;
+ host->keys=0;host->failed=false;cpu->state()=restored;cpu->state().memory=host->ram;ips=restoredIps;debt=restoredDebt;timerPhase=restoredTimerPhase;
+ cpu->restoreWaitState(waitingKey,waitingRelease,waitingRegister);
+ governor.active=false;governor.sampled=false;governor.waitCondition=false;governor.waitPc=0;governor.conditionPc=0;governor.busyEnd=0;governor.productive=0;governor.sampleCount=0;governor.next=0;
+ return true;
+}
 RETRO_API unsigned retro_get_region(){return RETRO_REGION_PAL;}
 RETRO_API void retro_cheat_reset(){}
 RETRO_API void retro_cheat_set(unsigned,bool,const char*){}

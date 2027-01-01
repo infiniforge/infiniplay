@@ -8,6 +8,7 @@ val termuxNative = providers.gradleProperty("termuxNative").orNull == "true"
 android {
     namespace = "com.infiniplay"
     compileSdk = 36
+    buildFeatures { buildConfig = true }
     defaultConfig {
         applicationId = "com.infiniplay"
         minSdk = 26
@@ -50,6 +51,7 @@ val prepareHost by
             file("scripts/prepare-extra-cores.py"),
             file("third-party.lock.json"),
             file("src/main/cpp/play_screens.h"),
+            file("src/main/cpp/play_presentation.h"),
             file("src/main/cpp/play_genesis_diagnostics.h"),
             file("src/main/cpp/play_diagnostics.h"),
             file("src/main/cpp/play_keyboard.h"),
@@ -81,6 +83,7 @@ val buildTermuxNative by
         inputs.files(
             file("src/main/cpp/CMakeLists.txt"),
             file("src/main/cpp/play_screens.h"),
+            file("src/main/cpp/play_presentation.h"),
             file("src/main/cpp/play_genesis_diagnostics.h"),
             file("scripts/build-native.py"),
             file("scripts/mupen-asm-defines.py"),
@@ -94,7 +97,10 @@ val buildTermuxNative by
             file("src/main/cpp/pce_adapter.c"),
             file("src/main/cpp/ngp_adapter.c"),
             file("src/main/cpp/megachip_adapter.cpp"),
+            file("src/main/cpp/vmu_snapshot.cpp"),
+            file("scripts/prepare-vemulator-core.py"),
             fileTree("third_party/cadmium"),
+            fileTree("third_party/vemulator"),
             file("src/main/cpp/play_keyboard.h"),
             file("src/main/cpp/play_lightgun.h"),
             file("src/main/cpp/play_snes_guns.h"),

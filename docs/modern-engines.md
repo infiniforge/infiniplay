@@ -6,6 +6,7 @@ InfiniPlay integrates pinned upstream Libretro cores in the application process:
 | --- | --- | --- | --- |
 | Dreamcast | Flycast | GDI and tracks, CDI, CHD, CUE, M3U; SH-4 ELF homebrew | `dc/dc_boot.bin` (2 MiB), `dc/dc_flash.bin` (128 KiB), GLES 3 |
 | GameCube | Dolphin Libretro | GCM, ISO, RVZ, GCZ, DOL homebrew | Shipped free replacement IPL/DSP and compatibility data, GLES 3 |
+| Wii | Dolphin Libretro | WBFS, WIA, WDF; selected ISO/RVZ/GCZ; WAD after NAND import | Shared Dolphin system data, Classic Controller frontend profile, GLES 3; user-owned BootMii/vWii NAND import for WiiWare |
 | PlayStation | PCSX-ReARMed (already bundled) | CUE, CHD, PBP, M3U, PS-X EXE | Existing regional BIOS prompts |
 | PlayStation 2 | Play! | ISO, CUE, CHD, ELF homebrew; explicitly selected PS2 CSO | HLE firmware, GLES 3; JVM initialized through Framework's Android API |
 | Original Xbox | xemu Libretro | ISO/XISO through the frontend VFS | Android 10+, Vulkan-capable GPU, MCPX ROM (512 bytes) and flash BIOS (256 KiB or 1 MiB) |

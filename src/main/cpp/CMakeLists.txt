@@ -20,12 +20,48 @@ target_include_directories(fceumm PRIVATE "${FC}" "${FC}/input" "${FC}/boards" "
 target_compile_definitions(fceumm PRIVATE __LIBRETRO__ FCEU_VERSION_NUMERIC=9900 FRONTEND_SUPPORTS_RGB565 HAVE_STRL VFS_FRONTEND)
 target_link_libraries(fceumm PRIVATE m)
 include("${PLAY_ROOT}/build/native-source/extra-cores.cmake")
-# Compile exact, hash-locked upstream interpreter files; the frontend stays app-owned.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# Generate an app-owned JAXE frontend adapter. The pinned upstream checkout is read-only.
+set(JAXE_AUTO_FRONTEND "${CMAKE_CURRENT_BINARY_DIR}/jaxe-libretro-auto.c")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${PLAY_ROOT}/scripts/prepare-chip8-core.py"
+    "${PLAY_ROOT}/third_party/jaxe/src/libretro.c" "${JAXE_AUTO_FRONTEND}"
+    RESULT_VARIABLE JAXE_ADAPTER_RESULT)
+if(NOT JAXE_ADAPTER_RESULT EQUAL 0)
+    message(FATAL_ERROR "Could not prepare the app-owned CHIP-8 timing adapter")
+endif()
+get_target_property(JAXE_SOURCES jaxe SOURCES)
+list(FILTER JAXE_SOURCES EXCLUDE REGEX "/third_party/jaxe/src/libretro\.c$")
+set_property(TARGET jaxe PROPERTY SOURCES ${JAXE_SOURCES} "${JAXE_AUTO_FRONTEND}")
+target_include_directories(jaxe PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+# Build an app-owned Cadmium source view that exposes its private key-wait bits
+# to the Libretro serializer. The hash-locked upstream files remain untouched.
+set(CADMIUM_AUTO_DIR "${CMAKE_CURRENT_BINARY_DIR}/cadmium-auto")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${PLAY_ROOT}/scripts/prepare-cadmium-core.py"
+    "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1detail.hpp"
+    "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1detail.cpp" "${CADMIUM_AUTO_DIR}"
+    RESULT_VARIABLE CADMIUM_ADAPTER_RESULT)
+if(NOT CADMIUM_ADAPTER_RESULT EQUAL 0)
+    message(FATAL_ERROR "Could not prepare the app-owned Mega-Chip save-state adapter")
+endif()
+# Build an app-owned VeMUlator source view with a complete frontend serializer.
+set(VEMU_AUTO_DIR "${CMAKE_CURRENT_BINARY_DIR}/vemulator-auto")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${PLAY_ROOT}/scripts/prepare-vemulator-core.py"
+    "${PLAY_ROOT}/third_party/vemulator" "${PLAY_ROOT}/build/native-source/vmu-main.cpp" "${VEMU_AUTO_DIR}"
+    RESULT_VARIABLE VEMU_ADAPTER_RESULT)
+if(NOT VEMU_ADAPTER_RESULT EQUAL 0)
+    message(FATAL_ERROR "Could not prepare the app-owned VeMUlator save-state adapter")
+endif()
+get_target_property(VEMU_SOURCES vemulator SOURCES)
+list(FILTER VEMU_SOURCES EXCLUDE REGEX "/build/native-source/vmu-main\.cpp$")
+set_property(TARGET vemulator PROPERTY SOURCES ${VEMU_SOURCES}
+    "${VEMU_AUTO_DIR}/main.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/vmu_snapshot.cpp")
+target_include_directories(vemulator BEFORE PRIVATE "${VEMU_AUTO_DIR}")
 add_library(cadmium_mega SHARED megachip_adapter.cpp
-    "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1detail.cpp"
+    "${CADMIUM_AUTO_DIR}/chip8rsm8k1detail.cpp"
     "${PLAY_ROOT}/third_party/cadmium/chip8rsm8k1tables.cpp")
 set_property(TARGET cadmium_mega PROPERTY CXX_STANDARD 20)
-target_include_directories(cadmium_mega PRIVATE "${PLAY_ROOT}/third_party/cadmium"
+target_include_directories(cadmium_mega PRIVATE "${CADMIUM_AUTO_DIR}"
+    "${PLAY_ROOT}/third_party/cadmium"
     "${PLAY_ROOT}/third_party/jaxe/src/deps/libretro-common/include")
 
 target_include_directories(pcsx PRIVATE "${PLAY_ROOT}/third_party/pcsx")

@@ -44,6 +44,7 @@ public final class CoreCatalog {
           built("mupen64plus_next", "Mupen64Plus-Next", Console.N64, "mupen64plus"),
           built("flycast", "Flycast", Console.DREAMCAST, "flycast"),
           built("dolphin", "Dolphin · GameCube", Console.GAMECUBE, "dolphin"),
+          built("dolphin_wii", "Dolphin · Wii", Console.WII, "dolphin"),
           built("xemu", "xemu · Xbox (Vulkan)", Console.XBOX, "xemu"),
           built("play_ps2", "Play!", Console.PS2, "play_ps2"),
           built("pcsx_rearmed", "PCSX-ReARMed", Console.PSX, "pcsx"),

@@ -1,6 +1,9 @@
 package com.infiniplay;
 /** App-owned JNI helpers available after the host has loaded its native library. */
 public final class NativeScreens {
+  /** True only after native content and graphics initialization completed. */
+  public static native boolean surfaceReady();
+  public static native void videoDiagnostics(boolean enabled);
   /** Configure app-private bounded logging before the core starts; no GL-thread wait. */
   public static native void debugLog(String path);
   /** App-owned PCM descriptors, registered before core initialization; null arrays clear the table. */

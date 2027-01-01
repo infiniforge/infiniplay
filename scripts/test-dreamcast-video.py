@@ -59,7 +59,11 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='dc-visual-') as tmp:
   counts[bool(data)]+=1
   host.present(data,w,h,pitch)
   if data:
+   # The presenter restores the core's FBO. Inspect the screen without changing it.
+   read=C.c_int();gl.glGetIntegerv(0x8CAA,C.byref(read))
+   gl.glBindFramebuffer(0x8CA8,0)
    px=(C.c_ubyte*4)();gl.glReadPixels(320,240,1,1,0x1908,0x1401,px);colors.append(tuple(px))
+   gl.glBindFramebuffer(0x8CA8,read.value)
  cb=N.VIDEO(video);core.callbacks.append(cb);core.lib.retro_set_video_refresh(cb)
  # Match the host's pre-content Flycast controller initialization.
  for port in range(4):core.lib.retro_set_controller_port_device(port,1 if port==0 else 0)

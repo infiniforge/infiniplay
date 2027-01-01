@@ -19,13 +19,15 @@ internal object CoreAssets {
             }
             return
         }
-        if (coreId !in setOf("ppsspp", "dolphin")) return
-        val base = "cores/$coreId"
+        if (coreId !in setOf("ppsspp", "dolphin", "dolphin_wii")) return
+        val assetCoreId = if (coreId == "dolphin_wii") "dolphin" else coreId
+        val base = "cores/$assetCoreId"
         val manifest =
             context.assets.open("$base/manifest.json").bufferedReader().use {
                 JSONObject(it.readText())
             }
-        val root = File(context.filesDir, "firmware/$coreId")
+        // Both Dolphin frontends share one immutable Sys asset bundle.
+        val root = File(context.filesDir, "firmware/$assetCoreId")
         val marker = File(root, ".bundled-revision")
         val revision = manifest.getString("revision")
         val files = manifest.getJSONArray("files")

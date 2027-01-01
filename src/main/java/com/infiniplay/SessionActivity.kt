@@ -276,8 +276,10 @@ open class SessionActivity : Activity(), LifecycleOwner {
         touchIdle.touch(now,pointers);scheduleControlsHide()
         val handled=if(wakeGesture) true else super.dispatchTouchEvent(event)
         if(event.actionMasked==MotionEvent.ACTION_UP) {
-            if(screenTap && now-downTime<400 && stereoRow!=null && stereoRow?.visibility!=View.VISIBLE) {
-                stereoRow?.visibility=View.VISIBLE;geometry()
+            if(screenTap && now-downTime<400 && stereoRow!=null &&
+                (StereoVideo.detected || game.system==Console.NES)) {
+                stereoRow?.visibility=if(stereoRow?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
+                geometry()
             }
             wakeGesture=false;screenTap=false;touchModeGesture=false
         } else if(event.actionMasked==MotionEvent.ACTION_CANCEL) {
@@ -286,6 +288,8 @@ open class SessionActivity : Activity(), LifecycleOwner {
         return handled
     }
     private var stereoRow: LinearLayout? = null
+    private var stereoSlider: SeekBar? = null
+    private var stereoLabel: TextView? = null
     private var cdIndicator:CdDriveIndicator?=null
     private var stereoPath = ""
     private val tilt = org.infiniforge.fx.api.FxStereoTiltController()
@@ -302,6 +306,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
     private var frameRateStart = 0L
     private var frameRateSnapshot = LongArray(7)
     private var frameRateLog = 0L
+    private var chip8GovernorReadAt = 0L
 
     private fun resetFrameRate() {
         frameRateStart = 0L
@@ -314,6 +319,10 @@ open class SessionActivity : Activity(), LifecycleOwner {
             return
         }
         val now = SystemClock.elapsedRealtime()
+        if (Chip8Speed.supported(core.id()) && chip8AutoEnabled() && now - chip8GovernorReadAt >= 1000) {
+            chip8GovernorReadAt = now
+            chip8AutomaticRate()
+        }
         if (frameRateStart != 0L && now - frameRateStart < 1000) return
         val stats = NativeScreens.frameStats()
         if (frameRateStart != 0L) {
@@ -381,6 +390,9 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 getSharedPreferences("keyboards", MODE_PRIVATE).getBoolean(game.id, false)
         mediaRegion = runCatching { MediaRegion.Region.valueOf(intent.getStringExtra("region") ?: "") }.getOrNull()
         check(core.system()==game.system) {"The selected engine ${core.id()} does not support ${game.system}."}
+        if (MediaSystem.isWiiWarePackage(game.system, game.file)) {
+            check(WiiNandStore.availableForGame(this, game.id)) {MediaSystem.wiiWarePackageMessage()}
+        }
         val missing=Firmware.missing(core.id(),File(filesDir,"firmware/${core.id()}"),mediaRegion)
         check(missing.isEmpty()) {"Required firmware is missing or invalid: ${missing.joinToString {it.name()}}"}
         restoreVmuCheckpoint = core.id()=="flycast" && VmuHandoff.pending(this,game.id)
@@ -392,10 +404,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
         PlayDiagnostics.event("session.prepare.begin","game=${game.id} core=${core.id()}")
         worker.execute {
             val prepared=runCatching {
+                if (MediaSystem.isWiiWarePackage(game.system, game.file))
+                    WiiNandStore.prepareForGame(this, game.id)
                 CdAudioSession.prepare(this,File(filesDir,"games/${game.file}"),cancelled={audioClosing.get()},
-                    rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems || game.system in setOf(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX))
+                    rawPcm=!core.id().startsWith("segacd_"),cdSystem=game.system in CdLoading.systems || game.system in setOf(Console.DREAMCAST,Console.GAMECUBE,Console.WII,Console.PS2,Console.XBOX))
             }
-            val snapshot = if (prepared.isSuccess && !restoreVmuCheckpoint && game.system != Console.VMU)
+            val snapshot = if (prepared.isSuccess && !restoreVmuCheckpoint)
                 runCatching { AutoSnapshotStore(this).load(game, core.id()) }
             else Result.success(null)
             runOnUiThread {
@@ -493,16 +507,21 @@ open class SessionActivity : Activity(), LifecycleOwner {
         stereoPath = path
         StereoVideo.system = game.system
         StereoVideo.selected = 0
+        StereoVideo.resetDetection()
+        stereoSlider?.visibility=View.GONE
+        stereoLabel?.visibility=View.GONE
         val stereoPreferences=getSharedPreferences("stereo_sources",MODE_PRIVATE)
-        StereoVideo.nesShutter=when(stereoPreferences.getInt(game.id,0)) {3->1;4->2;else->0}
-        StereoVideo.nesGlasses=when(stereoPreferences.getInt(game.id,0)) { 1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null }
+        val nesSource=stereoPreferences.getInt(game.id,0)
+        StereoVideo.nesShutter=when(nesSource) {3->1;4->2;else->0}
+        StereoVideo.nesGlasses=when(nesSource) { 1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null }
+        StereoVideo.setNesSourceConfigured(nesSource!=0)
         val data =
             GLRetroViewData(this).apply {
                 coreFilePath = path
                 gameFilePath = cdAudio?.entry?.absolutePath ?: File(filesDir, "games/${game.file}").absolutePath
                 if(core.id()=="xemu") gameFilePath="content://com.infiniplay.emulator-vfs$gameFilePath"
                 systemDirectory =
-                    (when(core.id()) {"xemu"->File(filesDir,"saves/xemu/system");"play_ps2"->File(filesDir,"saves/play_ps2");else->File(filesDir, "firmware/${core.id()}")}).apply { mkdirs() }.absolutePath
+                    (when(core.id()) {"xemu"->File(filesDir,"saves/xemu/system");"play_ps2"->File(filesDir,"saves/play_ps2");"dolphin_wii"->File(filesDir,"firmware/dolphin");else->File(filesDir, "firmware/${core.id()}")}).apply { mkdirs() }.absolutePath
                 savesDirectory = ramFile.parentFile!!.apply { mkdirs() }.absolutePath
                 saveRAMState =
                     runCatching {
@@ -522,7 +541,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 val options = CoreSettings.forContent(core.id(), timingHeader).toMutableMap()
                 if(Chip8Speed.supported(core.id())) {
                     chip8DefaultSpeed=Chip8Speed.defaultRate(core.id(),timingHeader)
-                    store.chip8Speed(game.id,core.id())?.let { options[Chip8Speed.option(core.id())]=it.toString() }
+                    chip8RomHash = chip8RomHash(gameFilePath.orEmpty())
+                    chip8AutomaticRate = store.chip8AutomaticSpeed(chip8RomHash, core.id()) ?: chip8DefaultSpeed
+                    val automatic = store.chip8AutoEnabled(chip8RomHash, core.id())
+                    val manual = store.chip8ManualSpeed(chip8RomHash, core.id()) ?: store.chip8Speed(game.id, core.id()) ?: chip8DefaultSpeed
+                    options[Chip8Speed.autoOption(core.id())] = if (automatic) "enabled" else "disabled"
+                    options[Chip8Speed.option(core.id())] = (if (automatic) chip8AutomaticRate else manual).toString()
                 }
                 options.putAll(MediaRegion.options(core.id(),mediaRegion))
                 if (core.id().startsWith("segacd_"))
@@ -581,6 +605,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                     analog("touch:right-stick", 0, GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, x, y)
                 }
                 onFrameButton = { slot, key, state, cancelTap ->
+                    pad.controls.getOrNull(slot)?.let { store.touchButtonState(game.id, it.id(), state) }
                     if (ready && active && !starting && !menu)
                         retro.queueEvent {
                             NativeScreens.touchButton(slot, key, state.held(), state.latched(), state.rate(), cancelTap)
@@ -629,7 +654,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
         if(game.system in setOf(Console.VIRTUALBOY,Console.MASTERSYSTEM,Console.NES)) {
             val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(0xdd0b1017.toInt()) }
-            val label=TextView(this).apply { text="3D output · Flat";maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER }
+            val label=TextView(this).apply {
+                text="3D output · Flat";maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+                setTextColor(0xffffffff.toInt());gravity=Gravity.CENTER
+                visibility=if(StereoVideo.detected) View.VISIBLE else View.GONE
+            }
+            stereoLabel=label
             row.addView(label)
             if(game.system==Console.NES) row.addView(Button(this).apply {
                 text="3D source…";maxLines=1
@@ -641,11 +671,13 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         stereoPreferences.edit().putInt(game.id,index).apply()
                         StereoVideo.nesShutter=when(index) {3->1;4->2;else->0}
                         StereoVideo.nesGlasses=when(index) {1->org.infiniforge.fx.api.FxAnaglyph.RED_BLUE;2->org.infiniforge.fx.api.FxAnaglyph.RED_CYAN;else->null}
+                        StereoVideo.setNesSourceConfigured(index!=0)
                     }.show()
                 }
             })
-            row.addView(SeekBar(this).apply {
+            val slider=SeekBar(this).apply {
                 max=StereoVideo.modes.lastIndex;progress=0;contentDescription="3D output mode"
+                visibility=if(StereoVideo.detected) View.VISIBLE else View.GONE
                 setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
                     override fun onStartTrackingTouch(bar:SeekBar?)=Unit
                     override fun onStopTrackingTouch(bar:SeekBar?)=Unit
@@ -660,7 +692,15 @@ open class SessionActivity : Activity(), LifecycleOwner {
                         label.text="3D output · ${StereoVideo.labels[value]}"
                     }
                 })
-            })
+            }
+            stereoSlider=slider
+            row.addView(slider)
+            StereoVideo.onDetectionChanged={detected -> runOnUiThread {
+                slider.visibility=if(detected) View.VISIBLE else View.GONE
+                label.visibility=if(detected) View.VISIBLE else View.GONE
+                if(!detected && game.system!=Console.NES) row.visibility=View.GONE
+                if(row.visibility==View.VISIBLE) geometry()
+            }}
             row.visibility=View.GONE
             stereoRow=row;area.addView(row,FrameLayout.LayoutParams(-1,-2))
         }
@@ -779,10 +819,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
             retro.getGLRetroEvents().collect { event ->
                 when (event) {
                     is GLRetroView.GLRetroEvents.SurfaceCreated -> {
-                        if (coreFailed) return@collect
+                        // The host view may emit this event after a caught load failure.
+                        if (coreFailed || !NativeScreens.surfaceReady()) return@collect
                         ready = true
                         PlayDiagnostics.event("core.surface.ready","core=${core.id()}")
                         retro.queueEvent {
+                            NativeScreens.videoDiagnostics(BuildConfig.DEBUG && core.id().startsWith("dolphin"))
                             StereoVideo.newSurface()
                             PixelVideo.newSurface()
                             NativeScreens.resetMouse()
@@ -793,6 +835,11 @@ open class SessionActivity : Activity(), LifecycleOwner {
                                 if (game.system == Console.ATARI5200)
                                     retro.setControllerType(p, 769)
                                 if (core.id() == "opera")
+                                    retro.setControllerType(p, if (p == 0) 1 else 0)
+                                // Dolphin starts with no controller selected until the frontend
+                                // chooses a port device.  Keep player one usable for both
+                                // GameCube and Wii content, while leaving the other ports empty.
+                                if (core.id().startsWith("dolphin"))
                                     retro.setControllerType(p, if (p == 0) 1 else 0)
                             }
                             if (game.system == Console.NES && core.id() == "fceumm")
@@ -812,12 +859,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
                                     if (restored) {
                                         StereoVideo.discontinuity(); PixelVideo.discontinuity(); applyLightGun()
                                         if (Chip8Speed.supported(core.id())) {
-                                            val rate = store.chip8Speed(game.id, core.id()) ?: chip8DefaultSpeed
+                                            val rate = chip8EffectiveRate()
                                             val option = Chip8Speed.option(core.id())
-                                            retro.updateVariables(Variable(option, if (rate == 60) "61" else "60"), Variable(option, rate.toString()))
+                                            retro.updateVariables(Variable(Chip8Speed.autoOption(core.id()), if (chip8AutoEnabled()) "enabled" else "disabled"), Variable(option, if (rate == 60) "61" else "60"), Variable(option, rate.toString()))
                                         }
                                         PlayDiagnostics.event("snapshot.restore", "game=${game.id} core=${core.id()} result=restored")
-                                    } else PlayDiagnostics.event("snapshot.restore", "game=${game.id} core=${core.id()} result=rejected")
+                                    } else PlayDiagnostics.event("snapshot.restore", "game=${game.id} core=${core.id()} result=rejected bytes=${bytes.size}")
                                 }
                                 automaticSnapshot = null
                                 automaticSnapshotError?.let { error -> runOnUiThread { toast("Snapshot unavailable: $error") } }
@@ -929,6 +976,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         if (!::pad.isInitialized || pad.width <= 0 || pad.height <= 0) return
         pad.release()
         pad.controls = store.layouts(game.system, portrait(), pad.defaults(portrait()))
+        pad.restoreTouchButtonStates(store.touchButtonStates(game.id))
         val footerHeight = stereoRow?.takeIf { it.visibility==View.VISIBLE }?.let { row ->
             row.measure(View.MeasureSpec.makeMeasureSpec((pad.width*.96f).toInt().coerceAtLeast(1), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
@@ -1142,7 +1190,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         }
         if (
             !paddleAxis && stick == GLRetroView.MOTION_SOURCE_ANALOG_LEFT &&
-                game.system !in setOf(Console.ATARI5200, Console.N64, Console.PSP, Console.THREEDS, Console.DREAMCAST, Console.GAMECUBE, Console.PS2, Console.XBOX)
+                game.system !in setOf(Console.ATARI5200, Console.N64, Console.PSP, Console.THREEDS, Console.DREAMCAST, Console.GAMECUBE, Console.WII, Console.PS2, Console.XBOX)
         ) {
             applyChanges(
                 port,
@@ -1429,37 +1477,97 @@ open class SessionActivity : Activity(), LifecycleOwner {
         scheduleControlsHide()
     }
 
+    private fun chip8RomHash(path: String): String = runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        File(path).inputStream().use { stream ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) { val count = stream.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrDefault(game.id)
+
     private var chip8DefaultSpeed = 1000
+    private var chip8RomHash = ""
+    private var chip8AutomaticRate = 1000
+
+    private fun chip8ManualRate(): Int =
+        store.chip8ManualSpeed(chip8RomHash, core.id())
+            ?: store.chip8Speed(game.id, core.id())
+            ?: chip8DefaultSpeed
+
+    private fun chip8AutomaticRate(): Int {
+        val status = File(ramFile.parentFile, "chip8-auto-ips.txt")
+        val live = runCatching { status.readText().trim().toInt() }.getOrNull()
+            ?.takeIf { it in Chip8Speed.MIN..Chip8Speed.MAX }
+        if (live != null) {
+            if (chip8AutomaticRate != live) {
+                chip8AutomaticRate = live
+                if (chip8RomHash.isNotBlank()) store.chip8AutomaticSpeed(chip8RomHash, core.id(), live)
+            }
+        } else {
+            chip8AutomaticRate = store.chip8AutomaticSpeed(chip8RomHash, core.id()) ?: chip8DefaultSpeed
+        }
+        return chip8AutomaticRate
+    }
+
+    private fun chip8AutoEnabled() = chip8RomHash.isNotBlank() && store.chip8AutoEnabled(chip8RomHash, core.id())
+    private fun chip8EffectiveRate() = if (chip8AutoEnabled()) chip8AutomaticRate() else chip8ManualRate()
+
     private fun chooseChip8Speed() {
-        var selected=store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed
+        var selected = chip8ManualRate()
+        var automatic = chip8AutoEnabled()
+        val automaticRate = chip8AutomaticRate()
         val inset=(24*resources.displayMetrics.density).roundToInt()
         val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(inset,inset/2,inset,inset/3) }
-        val label=TextView(this).apply { text=Chip8Speed.label(selected) }
-        content.addView(label)
-        content.addView(SeekBar(this).apply {
+        val label=TextView(this)
+        val autoCheck = CheckBox(this).apply {
+            text = "Automatic speed"
+            isChecked = automatic
+        }
+        var refreshLabel: () -> Unit = {}
+        val slider = SeekBar(this).apply {
             max=Chip8Speed.STEPS;progress=Chip8Speed.toProgress(selected)
-            contentDescription="Emulation speed, ${Chip8Speed.label(selected)}"
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar:SeekBar?)=Unit
                 override fun onStopTrackingTouch(bar:SeekBar?)=Unit
                 override fun onProgressChanged(bar:SeekBar?,value:Int,user:Boolean) {
                     if(user) {
-                        selected=Chip8Speed.fromProgress(value);label.text=Chip8Speed.label(selected)
-                        bar?.contentDescription="Emulation speed, ${Chip8Speed.label(selected)}"
+                        selected=Chip8Speed.fromProgress(value)
+                        refreshLabel()
                     }
                 }
             })
-        })
-        content.addView(TextView(this).apply { text="60–500,000 instructions/s · logarithmic scale\nTimers and audio timing stay at their normal rates." })
-        fun applySpeed(value:Int?) {
-            store.chip8Speed(game.id,core.id(),value)
-            val rate=value ?: chip8DefaultSpeed
-            retro.queueEvent { retro.updateVariables(Variable(Chip8Speed.option(core.id()),rate.toString())) }
+        }
+        fun updateLabel() {
+            val rate = if (automatic) automaticRate else selected
+            label.text = if (automatic) "Automatic · ${Chip8Speed.label(rate)}" else "Manual · ${Chip8Speed.label(rate)}"
+            slider.isEnabled = !automatic
+            slider.alpha = if (automatic) .45f else 1f
+            slider.contentDescription = if (automatic) "Manual emulation speed disabled; automatic speed is ${Chip8Speed.label(rate)}" else "Manual emulation speed, ${Chip8Speed.label(rate)}"
+        }
+        refreshLabel = ::updateLabel
+        autoCheck.setOnCheckedChangeListener { _, checked -> automatic = checked; refreshLabel() }
+        content.addView(autoCheck)
+        content.addView(label)
+        content.addView(slider)
+        content.addView(TextView(this).apply { text="60–500,000 instructions/s · logarithmic scale\nAutomatic regulation uses timer polling when it can be identified. CHIP-8 timers remain at 60 Hz." })
+        refreshLabel()
+        fun applySpeed() {
+            store.chip8AutoEnabled(chip8RomHash, core.id(), automatic)
+            store.chip8ManualSpeed(chip8RomHash, core.id(), selected)
+            store.chip8Speed(game.id, core.id(), selected)
+            val rate = if (automatic) automaticRate else selected
+            retro.queueEvent {
+                retro.updateVariables(
+                    Variable(Chip8Speed.autoOption(core.id()), if (automatic) "enabled" else "disabled"),
+                    Variable(Chip8Speed.option(core.id()), rate.toString()),
+                )
+            }
             resumeFromMenu()
         }
         AlertDialog.Builder(this).setTitle("Emulation speed").setView(content)
-            .setPositiveButton("Apply") {_,_->applySpeed(selected)}
-            .setNeutralButton("Restore default") {_,_->applySpeed(null)}
+            .setPositiveButton("Apply") {_,_->applySpeed()}
+            .setNeutralButton("Automatic") {_,_->automatic=true;applySpeed()}
             .setNegativeButton("Cancel") {_,_->resumeFromMenu()}
             .setOnCancelListener {resumeFromMenu()}.show()
     }
@@ -1494,7 +1602,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         val vmuMenuIndex=if(core.id()=="flycast")menuItems.size else -1
         if(vmuMenuIndex>=0)menuItems.add("VMU · launch standalone")
         val chip8SpeedIndex=if(Chip8Speed.supported(core.id())) menuItems.size else -1
-        if(chip8SpeedIndex>=0) menuItems.add("Emulation speed · ${Chip8Speed.label(store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed)}")
+        if(chip8SpeedIndex>=0) menuItems.add("Emulation speed · ${if (chip8AutoEnabled()) "Automatic" else "Manual"} · ${Chip8Speed.label(chip8EffectiveRate())}")
         val frameRateIndex = menuItems.size
         menuItems.add("Frame rate counter · ${if (store.showFrameRate()) "On" else "Off"}")
         val directionIndex = if(pad.directionalControls().isNotEmpty())menuItems.size else -1
@@ -1736,7 +1844,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
     }
 
     private fun saveAutomaticSnapshot(after: (() -> Unit)? = null) {
-        if (!::retro.isInitialized || !ready || coreFailed || game.system == Console.VMU) {
+        if (!::retro.isInitialized || !ready || coreFailed) {
             after?.invoke()
             return
         }
@@ -1751,7 +1859,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
                 }
                 runOnUiThread {
                     saved.fold(
-                        { PlayDiagnostics.event("snapshot.save", "game=${game.id} core=${core.id()} result=saved") },
+                        { published -> PlayDiagnostics.event("snapshot.save", "game=${game.id} core=${core.id()} result=${if (published) "saved" else "local_only"}") },
                         { error ->
                             PlayDiagnostics.failure("snapshot.save.failed", error)
                             toast("Snapshot could not be saved: ${error.message ?: "storage request failed"}")
@@ -1798,12 +1906,11 @@ open class SessionActivity : Activity(), LifecycleOwner {
                             if(restored) {
                                 StereoVideo.discontinuity(); PixelVideo.discontinuity(); applyLightGun()
                                 if(Chip8Speed.supported(core.id())) {
-                                    val rate=store.chip8Speed(game.id,core.id()) ?: chip8DefaultSpeed
+                                    val rate=chip8EffectiveRate()
                                     val option=Chip8Speed.option(core.id())
-                                    // JAXE snapshots include its old CPU clock. The public host
-                                    // marks options dirty only when a value changes; both writes
-                                    // occur before the next core frame, which sees the final value.
-                                    retro.updateVariables(Variable(option,if(rate==60) "61" else "60"),Variable(option,rate.toString()))
+                                    // JAXE snapshots include their old CPU clock. Restore the
+                                    // independent automatic/manual choice with the active rate.
+                                    retro.updateVariables(Variable(Chip8Speed.autoOption(core.id()),if(chip8AutoEnabled()) "enabled" else "disabled"),Variable(option,if(rate==60) "61" else "60"),Variable(option,rate.toString()))
                                 }
                             }
                             restored
@@ -1820,11 +1927,15 @@ open class SessionActivity : Activity(), LifecycleOwner {
 
     private fun quit(restart: Boolean = false) {
         if (closing) return
+        if (restart && ::game.isInitialized && ::core.isInitialized) {
+            AutoSnapshotStore(this).clear(game, core.id())
+            PlayDiagnostics.event("snapshot.clear", "game=${game.id} core=${core.id()} reason=reset")
+        }
         closing = true
         restarting = restart
         pad.release()
         clear("")
-        if (ready && !coreFailed && !restarting && game.system != Console.VMU) {
+        if (ready && !coreFailed && !restarting) {
             saveAutomaticSnapshot { saveRam { finish() } }
         } else saveRam { finish() }
     }
@@ -1844,7 +1955,12 @@ open class SessionActivity : Activity(), LifecycleOwner {
             setResult(RESULT_OK, if(handoffVmu!=null)android.content.Intent().putExtra("launchVmu",handoffVmu)
                 else if(returningFromVmu)android.content.Intent().putExtra("finishedGame",game.id)
                 else android.content.Intent().putExtra("restartGame", game.id))
-        } else setResult(RESULT_OK,android.content.Intent().putExtra("finishedGame",if(::game.isInitialized)game.id else ""))
+        } else {
+            setResult(RESULT_OK,android.content.Intent().putExtra("finishedGame",if(::game.isInitialized)game.id else ""))
+            // Destroy the emulator while its GL thread is still available. Dolphin's
+            // single-core teardown must run on the thread that installed its signal stack.
+            closeSession()
+        }
         super.finish()
     }
 
@@ -1893,7 +2009,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
             releaseMouseInput()
             if (!closing) {
                 saveRam()
-                if (ready && !coreFailed && game.system != Console.VMU) saveAutomaticSnapshot()
+                if (ready && !coreFailed) saveAutomaticSnapshot()
             }
         }
         active = false
@@ -1913,6 +2029,7 @@ open class SessionActivity : Activity(), LifecycleOwner {
         touchHandler.removeCallbacks(hideControls)
         if (::loadingOverlay.isInitialized) loadingOverlay.hide()
         closeSession()
+        StereoVideo.onDetectionChanged=null
         worker.shutdown()
         super.onDestroy()
     }

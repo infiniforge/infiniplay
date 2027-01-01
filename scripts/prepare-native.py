@@ -13,13 +13,17 @@ source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/video.cpp'
 s=source.read_text()
 needle='        glDrawArrays(GL_TRIANGLES, 0, 6);'
 assert s.count(needle)==1, 'Pinned host draw path changed'
-s=s.replace('#include "video.h"','#include "video.h"\n#include "play_screens.h"')
+s=s.replace('#include "video.h"', '#include "video.h"\n#include "play_presentation.h"\n#include "play_screens.h"')
 s=s.replace("    isDirty = false;", "    const bool playFreshStereoFrame = isDirty;\n    isDirty = false;", 1)
+s=s.replace("    const bool playFreshStereoFrame = isDirty;\n    isDirty = false;", "    const bool playFreshStereoFrame = isDirty;\n    PlayPresentationState playArrayState(rendersInVideoCallback());\n    isDirty = false;", 1)
 s=s.replace('    printGLString("Version", GL_VERSION);', '    playStereoActive = false;\n    printGLString("Version", GL_VERSION);', 1)
 s=s.replace(needle,'''        if (isLastPass && playStereoDraw(renderer->getTexture(),getTextureWidth(),getTextureHeight(),shader.gvPositionHandle,shader.gvCoordinateHandle,vertices[1]<vertices[3],playFreshStereoFrame)) {
         } else if (isLastPass && playScreenCount==2) {
             playDrawScreens(shader.gvPositionHandle,shader.gvCoordinateHandle,vertices[1]<vertices[3]);
         } else glDrawArrays(GL_TRIANGLES,0,6);''')
+# Sample only a few hardware frames; no full-frame downloads or per-frame logging.
+s=s.replace('    updateProgram();\n    for (int i = 0;', '    playVideoTrace("core-texture",renderer->getTexture(),getTextureWidth(),getTextureHeight());\n    updateProgram();\n    for (int i = 0;', 1)
+s=s.replace('        glDisableVertexAttribArray(shader.gvPositionHandle);', '        playVideoTrace("screen",0,videoLayout.getScreenWidth(),videoLayout.getScreenHeight());\n        glDisableVertexAttribArray(shader.gvPositionHandle);', 1)
 # Core VBO bindings must not turn host client-array pointers into buffer offsets.
 needle='        glVertexAttribPointer(shader.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());'
 assert s.count(needle)==1, 'Pinned host vertex setup changed'
@@ -67,8 +71,26 @@ subprocess.run(["python3",str(ROOT/"scripts/apply-n64-bob.py")],check=True)
 
 # Advance exactly once per core frame, including frames batched by fast-forward.
 source=ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/libretrodroid.cpp'
-s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"\n#include "play_diagnostics.h"\n#include "play_frame_stats.h"')
-# Prefer the host's VFS header to the identically named libretro-common header.
+s=source.read_text().replace('#include "libretrodroid.h"', '#include "libretrodroid.h"\n#include "play_touch_input.h"\n#include "play_vulkan.h"\n#include "play_diagnostics.h"\n#include "play_frame_stats.h"\n#include <cstdio>')
+# Failed loads must revoke callbacks before releasing their library. A later
+# software core must never inherit Dolphin's hardware context or disk callbacks.
+s=s.replace('#include "play_frame_stats.h"', '#include "play_frame_stats.h"\nstatic std::atomic<bool> playHostSurfaceReady{false};\nextern "C" bool playHostHasSurface() { return playHostSurfaceReady.load(); }\nextern "C" JNIEXPORT jboolean JNICALL Java_com_infiniplay_NativeScreens_surfaceReady(JNIEnv*, jclass) { return playHostHasSurface(); }', 1)
+needle='    LOGD("Performing libretrodroid create");'
+assert s.count(needle)==1
+s=s.replace(needle, needle+'\n    Environment::getInstance().deinitialize();\n    VFS::getInstance().deinitialize();')
+needle='        LOGE("Cannot load game. Leaving.");'
+assert s.count(needle)==3, 'Pinned content load paths changed'
+s=s.replace(needle, needle+"""
+        // A rejected load has no game to unload or hardware context to destroy.
+        core->retro_deinit();
+        Environment::getInstance().deinitialize();
+        VFS::getInstance().deinitialize();
+        resetGlobalVariables();
+""")
+needle='        Environment::getInstance().getHwContextReset()();\n    }'
+assert s.count(needle)==1
+s=s.replace(needle, needle+'\n    playHostSurfaceReady = true;')
+# Prefer the host VFS header to the identically named libretro-common header.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(source.parent/'vfs/vfs.h')+'"')
 needle='    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();'
 assert s.count(needle)==1
@@ -80,16 +102,16 @@ s=s.replace(needle, '''    for (size_t i = 0; i < frames * frameSpeed; i++) {
     }''')
 needle='    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);'
 assert s.count(needle)==1
-s=s.replace(needle, '    playTouchInput.setFps(system_av_info.timing.fps);\n    playFrameStats.setRate(system_av_info.timing.fps);\n    playFrameStats.setSampleRate(system_av_info.timing.sample_rate);\n    playFrameStats.consumeRateChange();\n'+needle)
+s=s.replace(needle, '    playTouchInput.setFps(system_av_info.timing.fps);\n    playFrameStats.setRate(system_av_info.timing.fps);\n    playFrameStats.setSampleRate(system_av_info.timing.sample_rate);\n    playFrameStats.consumeRateChange();\n    playFrameStats.takeTimingRefresh();\n'+needle)
 needle='void LibretroDroid::pause() {'
 assert s.count(needle)==1
 s=s.replace(needle, needle+'\n    playTouchInput.reset();')
 needle='void LibretroDroid::resetGlobalVariables() {'
 assert s.count(needle)==1
-s=s.replace(needle, needle+'\n    playTouchInput.reset();\n    playFrameStats.reset();')
+s=s.replace(needle, needle+'\n    playHostSurfaceReady = false;\n    playTouchInput.reset();\n    playFrameStats.reset();')
 needle='void LibretroDroid::destroy() {\n    std::lock_guard<std::mutex> lock(coreLock);'
 assert s.count(needle)==1
-s=s.replace(needle, needle+'\n    playTouchInput.reset();')
+s=s.replace(needle, needle+'\n    playHostSurfaceReady = false;\n    playTouchInput.reset();\n    if (!core) return;')
 needle='        video->onNewFrame(data, width, height, pitch);'
 assert s.count(needle)==1
 s=s.replace(needle,'        data = playVulkanFrame(data, width, height, pitch);\n        playFrameStats.video(data != nullptr);\n'+needle)
@@ -108,12 +130,33 @@ s=s.replace(needle,needle+"""
 # Honor runtime PAL/NTSC or core interval changes before the next paced step.
 needle='    unsigned frames = 1;'
 assert s.count(needle)==1
-s=s.replace(needle,"""    if (playFrameStats.consumeRateChange()) {
+s=s.replace(needle,"""    const auto playApplyTiming = [&] {
+        if (!playFrameStats.consumeRateChange()) return;
         const double fps = playFrameStats.getRate();
         fpsSync = std::make_unique<FPSSync>(fps, screenRefreshRate);
         playTouchInput.setFps(fps);
+        char message[180];
+        std::snprintf(message,sizeof(message),"timing.applied target_hz=%.6f display_hz=%.3f speed=%u",fps,screenRefreshRate,frameSpeed);
+        playDiagnosticCoreLog(1,message);
+    };
+    playApplyTiming();
+"""+needle)
+# Dolphin's first VI settle reports geometry only. Query the full public AV
+# contract after the callback unwinds; SET_GEOMETRY's payload has no timing.
+needle='    if (video && !video->rendersInVideoCallback()) {'
+assert s.count(needle)==1
+s=s.replace(needle,"""    if (playFrameStats.takeTimingRefresh()) {
+        retro_system_av_info refreshed{};
+        core->retro_get_system_av_info(&refreshed);
+        playFrameStats.setRate(refreshed.timing.fps);
+        playFrameStats.setSampleRate(refreshed.timing.sample_rate);
     }
 """+needle)
+# Finish the old scheduler's wait before replacing it. A fresh FPSSync has no
+# deadline until advanceFrames(), so waiting on it can overflow TimePoint::min.
+needle='    if (fpsSync) {\n        fpsSync->wait();\n    }'
+assert s.count(needle)==1
+s=s.replace(needle,needle+'\n    playApplyTiming();')
 needle='size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+'\n    playFrameStats.audio(frames);')
@@ -296,7 +339,7 @@ s=source.read_text()
 needle='void Environment::callback_retro_log(enum retro_log_level level, const char *fmt, ...) {'
 assert s.count(needle)==1
 s='#include "play_frame_stats.h"\n#include "play_diagnostics.h"\n#include "play_private_vfs.h"\n#include "play_vulkan.h"\n#include <cstdio>\n'+s
-# Relocation changes quoted-include lookup: disambiguate the host's VFS class
+# Relocation changes quoted-include lookup: disambiguate the host VFS class
 # from libretro-common's header with the same suffix.
 s=s.replace('#include "vfs/vfs.h"','#include "'+str(ROOT/'third_party/libretrodroid/libretrodroid/src/main/cpp/vfs/vfs.h')+'"')
 needle='    if (!useVirtualFileSystem) {'
@@ -310,13 +353,21 @@ s=s.replace(needle,'''    if (playHasPrivateFiles() || useVirtualFileSystem) {
     }
     if (!useVirtualFileSystem || vfsInterfaceInfo->required_interface_version > libretrodroid::VFS::SUPPORTED_VERSION) {''')
 # Never approve a desktop-GL/Vulkan context while returning EGL/GLES callbacks.
+needle='case RETRO_ENVIRONMENT_SET_HW_RENDER:'
+assert s.count(needle)==1
+s=s.replace(needle,'''case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+            // GLRetroView's current EGL context is the core's render context;
+            // Dolphin creates its worker context sharing with this context.
+            return useHWAcceleration && eglGetCurrentContext() != EGL_NO_CONTEXT;
+
+        '''+needle)
 needle='bool Environment::environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback) {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+"\n    auto type = hw_render_callback->context_type;\n    if (type == RETRO_HW_CONTEXT_VULKAN) { if (!playVulkanRender(hw_render_callback)) return false; }\n    else if (type != RETRO_HW_CONTEXT_OPENGLES2 && type != RETRO_HW_CONTEXT_OPENGLES3 && type != RETRO_HW_CONTEXT_OPENGLES_VERSION) return false;")
 s=s.replace('    useHWAcceleration = true;', '    useHWAcceleration = !playVulkanActive();')
 needle='bool Environment::callback_environment(unsigned cmd, void *data) {'
 assert s.count(needle)==1
-s=s.replace(needle,needle+'\n    if (cmd == RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO && data) { const auto& timing = static_cast<retro_system_av_info*>(data)->timing; playFrameStats.setRate(timing.fps); playFrameStats.setSampleRate(timing.sample_rate); }\n    if (playVulkanEnvironment(cmd, data)) return true;')
+s=s.replace(needle,needle+'\n    if (cmd == RETRO_ENVIRONMENT_SET_GEOMETRY && data) playFrameStats.geometryChanged();\n    if (cmd == RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO && data) { playFrameStats.timingProvided(); const auto& timing = static_cast<retro_system_av_info*>(data)->timing; playFrameStats.setRate(timing.fps); playFrameStats.setSampleRate(timing.sample_rate); }\n    if (playVulkanEnvironment(cmd, data)) return true;')
 needle='void Environment::deinitialize() {'
 assert s.count(needle)==1
 s=s.replace(needle,needle+'\n    playVulkanRelease();')

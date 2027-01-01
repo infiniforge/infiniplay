@@ -9,27 +9,28 @@ session lifecycle paths are shared.
 
 ## Speed control
 
-Open the pause menu and choose **Emulation speed**. The slider spans 60 to
-500,000 instructions per second on a logarithmic scale. Apply saves a separate
-preference for this game and core; Cancel discards edits; Restore default removes
-that preference and applies the content's normal clock immediately. The dialog
-pauses emulation while editing. These are instruction rates, not hardware MHz
-or a multiplier for frame rate.
+Open the pause menu and choose **Emulation speed**. **Automatic speed** is enabled
+by default. The governor watches executed instructions for `FX15` delay-timer
+initialization followed by an `FX07` conditional polling loop. It counts productive
+instructions between timer synchronization points, excludes recognized polling
+loops, applies about 20% headroom, and uses a confidence-gated rolling median with
+bounded smoothing. Recognized timer waits yield the CPU safely until the next
+architectural timer tick. A ROM without reliable timer evidence keeps its
+architecture/content fallback rate.
 
-JAXE defaults to 1,000 instructions/second. Version-1 IFARM8-marked InfiniFarm
-ROMs for its three architectures default to 50,000. Mega defaults to 500,000.
-An explicit preference wins over content timing. JAXE states contain their old
-CPU frequency; after restoring a state, the session reapplies the current
-preference (or content default) through the public variable API before running.
+The current automatic IPS is displayed in the dialog and cached by ROM SHA-256
+and core. Unchecking Automatic speed enables the logarithmic 60–500,000
+instructions/second slider. The manual IPS is retained independently when
+automatic mode is enabled again. Both the mode and manual rate persist per ROM;
+separate cores do not share settings. The dialog pauses emulation while editing.
 
-JAXE delay/sound timers keep their 60 Hz cadence. The Mega adapter owns a 50 Hz
-clock and produces 882 stereo samples at 44,100 Hz per frame; changing CPU speed
-changes neither timer frequency nor PCM playback pitch. Low speeds can make
-programs respond slowly or miss intended events, and the host device may fail
-to sustain high selected rates. The existing frame counter measures core frames,
-not actual instructions per second. Mega CLS presents and yields the current
-frame, and key waits idle the CPU; selected instruction rates are ceilings, not
-a promise that a guest using these waits will execute that many instructions.
+Fallbacks remain 1,000 instructions/second for ordinary JAXE ROMs, 50,000 for
+version-1 IFARM8-marked InfiniFarm ROMs, and 500,000 for Mega. JAXE delay and
+sound timers run at 60 Hz. Mega retains its 50 Hz video/audio frame cadence, but
+its delay and sound timers use an independent 60 Hz accumulator. CPU-rate changes
+do not change timer cadence or PCM pitch. Low manual rates can make games respond
+slowly or miss intended events, and a device may fail to sustain high rates.
+JAXE state restores reapply the selected automatic/manual mode and effective rate.
 
 ## Mega graphics and sound
 
@@ -54,19 +55,22 @@ roll. ROM loads/resets normally seed from the monotonic clock; the optional
 `infiniplay_mega_seed` core variable accepts a nonzero 32-bit number for
 reproducible tests (default `auto`). Upstream source files remain unchanged.
 It implements no XO profile and does not replace JAXE. Manual
-Mega save states are unavailable: the upstream interpreter's private key-wait
-state has no snapshot API, so the adapter declines rather than saving an
-incomplete snapshot. Mega RAM and sound reset with the game; no SRAM is claimed.
-Broader Mega game compatibility remains unverified.
+The app-owned Mega adapter serializes the full interpreter state, RAM, framebuffer,
+audio playback, timers, and private key-wait flags. It validates the ROM identity
+before restore; Mega snapshots use the same version-bound Libretro `.state`
+format as other cores. Mega battery-backed SRAM is not claimed. Broader Mega game
+compatibility remains unverified.
 
 ## Validation
 
-`python3 scripts/test-chip8-speed.py` runs original generated ROMs against the
-packaged native cores: both endpoint clocks, live changes, independent timers,
-JAXE state-clock reapplication, native Mega palette pixels, PCM loop/one-shot,
-stop, reset, native CLS frame yields, a key press/release spanning frames, and 24-bit memory addressing
-above 64 KiB, plus the random-table correlation regression. `Chip8SpeedTest` verifies logarithmic mapping, content defaults
-and filename/core routing. The normal `./build.sh` includes these checks.
+`python3 scripts/test-chip8-speed.py` runs generated ROMs against the packaged
+JAXE and Mega cores. It checks manual endpoint clocks and live changes, automatic
+learning from timer-polled loops, timerless fallback rates, safe busy-loop yields,
+60 Hz delay/sound timers across JAXE's 60 Hz and Mega's 50 Hz frame cadence,
+JAXE state-clock reapplication, Mega full-state/RAM round trip, palette/PCM/input/reset
+and 24-bit addressing. `Chip8SpeedTest` covers logarithmic mapping, fallback defaults,
+automatic option routing and filename/core routing. `./build.sh` includes these
+checks. UI gestures and sustained device pacing still need on-device acceptance.
 
 The optional actual-ROM check is reproducible with the port repository's ROM
 and generated metadata (no game is bundled with InfiniPlay):

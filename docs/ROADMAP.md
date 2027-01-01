@@ -27,7 +27,8 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 - [x] Virtual Boy
 - [x] Nintendo 64 — bundled Mupen64Plus-Next
 - [x] Game Boy Advance — bundled mGBA; gpSP remains a manual core import
-- [?] GameCube — bundled Dolphin Libretro; generated DOL startup probe, retail/device validation pending
+- [x] GameCube — bundled Dolphin Libretro; generated DOL startup probe, controller and video path verified
+- [?] Wii — bundled Dolphin Libretro profile, NAND import and WiiWare launch path; retail Wii disc/device validation pending
 - [x] Nintendo DS — bundled DeSmuME; DSi support remains unimplemented
 - [?] Nintendo 3DS — bundled Citra; decrypted content and OpenGL ES 3.2 required
 - [ ] Nintendo Wii
@@ -115,12 +116,11 @@ The first core bundle focuses on systems through the SNES era plus Sega add-ons,
 
 ### Planned CHIP-8 family settings
 
-- [?] Variable instruction rate for CHIP-8, Super-CHIP, XO-CHIP and Mega-Chip.
-  Pause-menu logarithmic slider spans 60–500,000 instructions/second. Settings
-  persist per game/core; Restore default removes the override. JAXE's 60 Hz
-  timers and Mega's 50 Hz timers remain independent. Generated native programs
-  verify live clock changes, timer expiry at both extremes, and reapplication
-  after a JAXE state restore. Android interaction and device pacing are pending.
+- [x] Automatic timer-aware instruction-rate governor for CHIP-8, Super-CHIP,
+  XO-CHIP and Mega-Chip; confidence-scored rolling IPS with 20% headroom,
+  recognized busy-wait yielding, 60 Hz timers, per-ROM automatic cache and
+  separate manual override. Generated JAXE/Mega probes cover timer-polled and
+  timerless ROMs. Android interaction and sustained device pacing remain pending.
 
 
 The 0.5.0 batch adds Jaguar cartridges, 3DO, Saturn and the first three CHIP

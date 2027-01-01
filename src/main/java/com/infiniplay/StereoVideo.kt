@@ -16,6 +16,9 @@ object StereoVideo {
     @Volatile var position = .5f
     @Volatile var nesShutter = 0
     @Volatile var nesGlasses: FxAnaglyph? = null
+    @Volatile var detected = false
+        private set
+    @Volatile var onDetectionChanged: ((Boolean) -> Unit)? = null
     var system = Console.VIRTUALBOY
     private var context: android.opengl.EGLContext? = null
     private var renderer: GlesStereoRenderer? = null
@@ -25,6 +28,13 @@ object StereoVideo {
     private var frame = 0L
     private var failure: String? = null
     fun newSurface() { context=null;renderer=null;pairer=null;output=null;frame=0;failure=null;presentable=false }
+    fun resetDetection() { updateDetected(false) }
+    fun setNesSourceConfigured(configured: Boolean) { if(system==Console.NES) updateDetected(configured) }
+    private fun updateDetected(value: Boolean) {
+        if(detected==value)return
+        detected=value
+        onDetectionChanged?.invoke(value)
+    }
     fun discontinuity() { pairer?.reset();renderer?.invalidate();presentable=false }
     @JvmStatic fun render(name: Int,w: Int,h: Int,eye: Int,fresh: Boolean): Int { return try {
         if(context != EGL14.eglGetCurrentContext()) {
@@ -34,9 +44,14 @@ object StereoVideo {
         val version=++frame
         val texture=FxTexture(name,w,h,alphaMode=FxAlphaMode.OPAQUE)
         val input = when(system) {
-            Console.VIRTUALBOY -> FxStereoInput.SideBySide(texture,contentVersion=version)
+            Console.VIRTUALBOY -> {
+                updateDetected(true)
+                FxStereoInput.SideBySide(texture,contentVersion=version)
+            }
             Console.MASTERSYSTEM, Console.NES -> {
+                if(system==Console.MASTERSYSTEM && eye in 0..1) updateDetected(true)
                 if(system==Console.NES && nesShutter==0) {
+                    if(nesGlasses!=null) updateDetected(true)
                     FxStereoInput.Anaglyph(texture,nesGlasses ?: return 0,version)
                 } else {
                 val taggedEye=if(system==Console.NES && nesShutter==2 && eye>=0) 1-eye else eye

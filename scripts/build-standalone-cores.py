@@ -70,6 +70,43 @@ for name, options in configs.items():
         # initialized nested dependencies. Reconstruct them only in generated
         # source views, leaving third-party working trees and indexes untouched.
         source = view_module.source_view(source, ROOT/('build/native-source/'+name+'-complete'))
+    if name == 'dolphin':
+        # Dolphin's retro_deinit does not release the UI and input services that
+        # retro_load_game can start before rejecting media. Do not call normal
+        # unload here: no CPU thread or alternate signal stack has run yet.
+        original = (source/'Source/Core/DolphinLibretro/Boot.cpp').read_text()
+        start = original.index('bool retro_load_game(const struct retro_game_info* game)')
+        end = original.index('bool retro_load_game_special(', start)
+        load = original[start:end]
+        init = '  Libretro::FrameTiming::Init();'
+        input_init = '  Libretro::Input::Init(wsi);'
+        assert load.count(init) == load.count(input_init) == 1, 'Pinned Dolphin init changed'
+        assert load.index('  Libretro::Log::Init();') < load.index(init) < load.index(input_init)
+        before, after = load.split(input_init)
+        assert before.count('return false;') == 2 and after.count('return false;') == 1
+        assert after.index('if (!BootManager::BootCore(') < after.index('return false;')
+        before = before.replace('return false;', 'return play_failed_load(false);')
+        after = after.replace('return false;', 'return play_failed_load(true);')
+        before = before.replace(init, """  const auto play_failed_load = [](bool input_started) {
+    if (input_started)
+      Libretro::Input::Shutdown();
+    Libretro::VR::Shutdown();
+    Libretro::Log::Shutdown();
+    if (input_started)
+      UICommon::ShutdownControllers();
+    UICommon::Shutdown();
+    Libretro::ResetDiskControlState();
+    return false;
+  };
+
+""" + init)
+        patched = original[:start] + before + input_init + after + original[end:]
+        adapter = ROOT/'build/native-source/play-dolphin-boot.cpp'
+        if not adapter.exists() or adapter.read_text() != patched:
+            adapter.write_text(patched)
+        options = [*options,
+                   '-DCMAKE_PROJECT_dolphin-emu_INCLUDE='+str(ROOT/'src/main/cpp/standalone-overrides.cmake'),
+                   '-DPLAY_DOLPHIN_BOOT='+str(adapter)]
     if name == 'play_ps2':
         # Keep the relative Zstandard source path inside the completed view;
         # otherwise CMake follows the linked parent back into the incomplete checkout.

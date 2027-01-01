@@ -126,7 +126,7 @@ class MediaImport(
         PlayDiagnostics.snapshot("import",mapOf("directory" to id,"name" to item.name,"system" to system.name,"source" to PlayDiagnostics.source(item.authoritativeUri),"stage" to "starting"))
         PlayDiagnostics.event("import.start","name=${item.name} system=$system bytes=${item.sizeBytes}")
         val maxBytes=8L*1024*1024*1024
-        val maxFile=if(system==Console.VMU) 131104L else if(system in setOf(Console.PS2,Console.XBOX)) maxBytes else 4L*1024*1024*1024
+        val maxFile=if(system==Console.VMU) 131104L else if(system in setOf(Console.PS2,Console.WII,Console.XBOX)) maxBytes else 4L*1024*1024*1024
         var bytes=0L
         var count=0
         val replacements=mutableMapOf<String,String>()
@@ -148,7 +148,7 @@ class MediaImport(
                         val target=File(directory,safe)
                         val extension=safe.substringAfterLast('.').lowercase()
                         require(system!=Console.XBOX || extension!="chd") {"This Xbox core requires ISO/XISO for random-access streaming; CHD is not supported through its VFS"}
-                        val positional=system in (CdLoading.systems + setOf(Console.DREAMCAST,Console.GAMECUBE,Console.PS2,Console.XBOX)) && extension !in setOf("cue","toc","ccd","m3u","gdi","nrg","sub","elf","dol")
+                        val positional=system in (CdLoading.systems + setOf(Console.DREAMCAST,Console.GAMECUBE,Console.WII,Console.PS2,Console.XBOX)) && extension !in setOf("cue","toc","ccd","m3u","gdi","nrg","sub","elf","dol")
                         if(positional) {
                             progress("Opening random-access media $safe…",null,null)
                             require(RemoteMedia.prepare(src,target,directory,maxBytes=maxFile)) {"The selected source cannot provide random access to $safe through InfiniSelect"}

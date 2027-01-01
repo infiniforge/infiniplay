@@ -9,9 +9,10 @@ class PlayFrameStats {
     std::atomic<uint64_t> rendered{0}, duplicates{0}, elapsed{0}, calls{0}, audioElapsed{0}, audioFrames{0};
     std::atomic<double> rate{60}, sampleRate{44100};
     std::atomic<bool> changed{false};
+    std::atomic<unsigned> timingEvents{0};
 public:
     void reset() {
-        rendered=0;duplicates=0;elapsed=0;calls=0;audioElapsed=0;audioFrames=0;rate=60;sampleRate=44100;changed=false;
+        rendered=0;duplicates=0;elapsed=0;calls=0;audioElapsed=0;audioFrames=0;rate=60;sampleRate=44100;changed=false;timingEvents=0;
     }
     void setRate(double fps) {
         if (!std::isfinite(fps) || fps<=0 || fps>1000) return;
@@ -23,6 +24,13 @@ public:
     void audio(uint64_t frames) {
         audioElapsed.fetch_add(static_cast<uint64_t>(std::llround(frames*1e9/sampleRate.load())),std::memory_order_relaxed);
         audioFrames.fetch_add(frames,std::memory_order_relaxed);
+    }
+    void geometryChanged() { timingEvents.fetch_or(1, std::memory_order_relaxed); }
+    void timingProvided() { timingEvents.fetch_or(2, std::memory_order_relaxed); }
+    bool takeTimingRefresh() {
+        const auto events=timingEvents.exchange(0, std::memory_order_relaxed);
+        // Explicit AV timing is authoritative, even if geometry follows it.
+        return (events&1) && !(events&2);
     }
     double getRate() const {return rate.load();}
     bool consumeRateChange() {return changed.exchange(false);}

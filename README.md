@@ -62,5 +62,6 @@ Favorites can save complete offline media under `infini/play/media/favorites/`, 
 The in-game setup menu includes a persistent **Frame rate counter** toggle. It reports fresh core video frames per second separately from emulation speed (100% is normal speed). Speed follows generated audio time; cores without audio show an interval estimate marked `~`. **Screen spacing** is available only for DS and 3DS.
 
 Mega-Chip adds a separate Cadmium-backed color/PCM profile. CHIP-8-family
-sessions offer a per-game logarithmic speed control in the pause menu; see
+sessions use automatic timer-aware speed regulation by default, with an
+independent per-ROM manual IPS override in the pause menu; see
 [defaults, controls and current validation](docs/chip8-family.md).

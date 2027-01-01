@@ -35,7 +35,23 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build',prefix='vmu.test.') as tmp:
    assert seen[-1]!=baseline,'VMU program did not reflect buttons in LCD pixels'
    assert len(seen)==20 and sum(pcm)>=20*546,'VMU did not produce continuous video/audio callbacks'
    assert min(tone)==0 and max(tone)>0, 'VMU timer tone did not reach audio batch callback'
-   assert core.lib.retro_serialize_size()==0,'Unexpected standalone state support'
+   size=core.lib.retro_serialize_size()
+   assert 0<size<=128*1024*1024,'VMU save-state size is invalid'
+   state=C.create_string_buffer(size)
+   assert core.lib.retro_serialize(state,size),'VMU state capture failed'
+   flash_size=core.lib.retro_get_memory_size(0)
+   flash_ptr=core.lib.retro_get_memory_data(0)
+   assert flash_size==128*1024 and flash_ptr,'VMU flash save memory is unavailable'
+   saved_flash=C.string_at(flash_ptr,flash_size)
+   C.c_ubyte.from_address(flash_ptr+flash_size-1).value ^= 0xff
+   for _ in range(10):core.lib.retro_run()
+   advanced=seen[-1]
+   assert core.lib.retro_unserialize(state,size),'VMU state restore failed'
+   assert C.string_at(flash_ptr,flash_size)==saved_flash,'VMU state did not restore mutable flash'
+   for _ in range(10):core.lib.retro_run()
+   assert seen[-1]==advanced,'VMU restore did not reproduce deterministic emulated progress'
+   malformed=C.create_string_buffer(b'bad state')
+   assert not core.lib.retro_unserialize(malformed,9),'VMU accepted malformed state'
    assert path.read_bytes()==program,'VMU source modified'
   finally:core.close(loaded)
- print('PASS VMU: original LC86 program, A/Up input reflected on 48x32 LCD, batched audio, 3 consecutive sessions and source preservation')
+ print('PASS VMU: original LC86 program, input/LCD/audio, deterministic full-state and mutable-flash restore, malformed-state rejection, 3 sessions and source preservation')

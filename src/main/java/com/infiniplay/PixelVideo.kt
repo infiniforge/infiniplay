@@ -16,6 +16,7 @@ object PixelVideo {
     private var frame = 0L
     private var lastTimestamp = 0L
     private var lastError: String? = null
+    private var diagnosticFrames = 0L
     @Volatile private var outputWidth = 1
     @Volatile private var outputHeight = 1
     @Volatile private var console = Console.NES
@@ -42,7 +43,7 @@ object PixelVideo {
 
     /** Called on the GL thread when Libretro creates a new EGL surface. */
     @JvmStatic fun newSurface() {
-        context = null; engine = null; target = null; intermediate = null; frame = 0L; lastTimestamp = 0L; lastError = null
+        context = null; engine = null; target = null; intermediate = null; frame = 0L; lastTimestamp = 0L; lastError = null; diagnosticFrames = 0L
     }
 
     /** Drop temporal effect history after restoring a core state on the GL thread. */
@@ -54,6 +55,7 @@ object PixelVideo {
 
     @JvmStatic fun render(name: Int, width: Int, height: Int, sourceBottomLeft: Boolean): Int {
         if (name <= 0 || width <= 0 || height <= 0) return 0
+        val sampled = BuildConfig.DEBUG && console in setOf(Console.GAMECUBE, Console.WII) && (++diagnosticFrames <= 2L || diagnosticFrames == 60L || diagnosticFrames == 180L || diagnosticFrames % 600L == 0L)
         return try {
             val current = EGL14.eglGetCurrentContext()
             if (context != current || engine == null) {
@@ -75,6 +77,7 @@ object PixelVideo {
             val destinationRectsNow = destinationRects
             val configsNow = settings
             val screens = maxOf(sourceRectsNow.size, destinationRectsNow.size, configsNow.size).coerceAtMost(2)
+            if (sampled) PlayDiagnostics.event("video.fx", "frame=$diagnosticFrames input=$name ${width}x$height output=${outW}x$outH target=${output.framebufferName}/${output.attachedTextureName} flip=$sourceBottomLeft source=${sourceRectsNow.joinToString { it.joinToString() }} destination=${destinationRectsNow.joinToString { it.joinToString() }} shaders=${configsNow.joinToString { it.choice.name }}")
             for (screen in 0 until screens) {
                 val src = sourceRectsNow.getOrElse(screen) { sourceRectsNow.last() }
                 val dst = destinationRectsNow.getOrElse(screen) { destinationRectsNow.last() }
@@ -106,6 +109,7 @@ object PixelVideo {
                     FxFrameInput(now,delta,++frame,placement,composedInput),output)
                 if (composed !is FxRenderResult.Success) { report(composed.toString()); return 0 }
             }
+            if (sampled) PlayDiagnostics.event("video.fx.ready", "frame=$diagnosticFrames texture=${output.attachedTextureName} viewport=${outW}x$outH")
             output.attachedTextureName!!
         } catch (error: Exception) { report(error.toString()); 0 }
     }

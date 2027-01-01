@@ -1,6 +1,6 @@
 // InfiniPlay's final-pass dual-screen compositor. GPL-3.0-or-later.
 #pragma once
-#include <GLES2/gl2.h>
+#include "play_presentation.h"
 #include <jni.h>
 
 #include <array>
@@ -66,9 +66,18 @@ static bool playStereoDraw(GLuint source,int width,int height,GLint position,GLi
   JNIEnv* playStereoEnv=nullptr;
   if(!playStereoVm || playStereoVm->GetEnv((void**)&playStereoEnv,JNI_VERSION_1_6)!=JNI_OK) return false;
   int eye=playStereoEye ? playStereoEye() : -1;
+  GLint viewport[4]{},drawFramebuffer=0,readFramebuffer=0,program=0;
+  glGetIntegerv(GL_VIEWPORT,viewport);glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFramebuffer);
+  glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFramebuffer);glGetIntegerv(GL_CURRENT_PROGRAM,&program);
   int texture=playStereoEnv->CallStaticIntMethod(playStereoClass,playStereoMethod,source,width,height,eye,(jboolean)fresh,(jboolean)flip);
-  if(playStereoEnv->ExceptionCheck()) { playStereoEnv->ExceptionDescribe(); playStereoEnv->ExceptionClear(); return false; }
-  if(texture<=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,source); return false; }
+  const bool callbackFailed=playStereoEnv->ExceptionCheck();
+  if(callbackFailed) { playStereoEnv->ExceptionDescribe(); playStereoEnv->ExceptionClear(); }
+  playVideoErrors("effects-callback");
+  if(texture>0) { GLint fxViewport[4]{};glGetIntegerv(GL_VIEWPORT,fxViewport);playVideoTrace("effects-texture",texture,fxViewport[2],fxViewport[3]); }
+  // PixelVideo's target allocation/clear runs outside the FX engine's snapshot.
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFramebuffer);glBindFramebuffer(GL_READ_FRAMEBUFFER,readFramebuffer);
+  glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);glUseProgram(program);
+  if(callbackFailed || texture<=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,source); return false; }
   glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,texture);
   // InfiniFX has composed each screen into its final view-resolution viewport.
   float l=playStereoRect[0]*2-1,r=playStereoRect[2]*2-1,t=1-playStereoRect[1]*2,b=1-playStereoRect[3]*2;

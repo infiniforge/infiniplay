@@ -10,6 +10,12 @@ public class Chip8SpeedTest {
   assertEquals(500000,Chip8Speed.fromProgress(1100));
   assertEquals(Math.sqrt(60d*500000),Chip8Speed.fromProgress(500),1d);
  }
+ @Test public void automaticModeUsesPerArchitectureVariable() {
+  assertEquals("infiniplay_chip8_auto",Chip8Speed.autoOption("jaxe"));
+  assertEquals("infiniplay_chip8_auto",Chip8Speed.autoOption("jaxe_schip"));
+  assertEquals("infiniplay_chip8_auto",Chip8Speed.autoOption("jaxe_xo"));
+  assertEquals("infiniplay_mega_auto",Chip8Speed.autoOption("cadmium_mega"));
+ }
  @Test public void defaultsPreserveOrdinaryGamesAndRecognizeFarm() {
   assertEquals(1000,Chip8Speed.defaultRate("jaxe",null));
   assertEquals(500000,Chip8Speed.defaultRate("cadmium_mega",null));

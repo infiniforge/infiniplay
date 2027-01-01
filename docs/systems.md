@@ -32,6 +32,7 @@ The first batch targets systems through the SNES generation, including Sega's CD
 | Dreamcast VMU | VeMUlator, HLE | `.vms`, `.dci`, `.vmu`, raw 128 KiB `.bin` mini-game cards | None; [VMU behavior and limitations](vmu.md) |
 | Sega Dreamcast | Flycast, ARM64 JIT/GLES | `.gdi` + tracks, `.cdi`, `.chd`, `.cue`, `.m3u`, homebrew `.elf` | `dc/dc_boot.bin` (2 MiB), `dc/dc_flash.bin` (128 KiB) |
 | Nintendo GameCube | Dolphin Libretro, ARM64 JIT/GLES | `.gcm`, `.iso`, `.rvz`, `.gcz`, `.dol` | Free core data ships with Play |
+| Nintendo Wii | Dolphin Libretro, ARM64 JIT/GLES | `.wbfs`, `.wia`, `.wdf`; selected `.iso`, `.rvz`, `.gcz`; `.wad` after NAND import | Free core data ships with Play; Classic Controller profile is the default frontend input; import your own BootMii/vWii NAND for WiiWare |
 | PlayStation 2 | Play!, ARM64 JIT/GLES | `.iso`, `.cue`, `.chd`, homebrew `.elf`; selected PS2 `.cso` | HLE firmware |
 | Original Xbox | xemu Libretro, ARM64 TCG/Vulkan | `.iso`, `.xiso` | Android 10+, compatible Vulkan GPU, `xemu/mcpx_1.0.bin` (512 bytes), `xemu/Complex_4627v1.03.bin` (256 KiB or 1 MiB) |
 | PlayStation | PCSX-ReARMed, ARM64 recompiler/NEON GPU | `.cue` + tracks, `.chd`, `.pbp`, `.m3u`, PS-X `.exe` | `scph5500.bin` / `scph5501.bin` / `scph5502.bin`, 524,288 bytes; only the media region is requested via InfiniSelect |
@@ -131,11 +132,15 @@ See [later-console engines](modern-engines.md) for streaming adapters, Xbox CHD 
 
 ### InfiniFarm CHIP-8 timing
 
-JAXE normally runs at its upstream 1,000-instruction/second default. InfiniFarm
-ROMs carrying the version-1 `IFARM8` marker after their entry jump opt into the
-supported `jaxe_cpu_requency=50000` core option. This is a per-content option;
-other CHIP-8 games keep their existing defaults. It uses the public Libretro
-variable interface and does not modify JAXE or introduce ROM instructions.
+Automatic speed is enabled by default for CHIP-8, Super-CHIP, XO-CHIP and
+Mega-Chip. The app-owned JAXE frontend adapter and Mega adapter profile executed
+`FX15`/`FX07` timer-polled loops, estimate productive work with 20% headroom,
+and regulate with rolling confidence-scored samples. Timerless or inconclusive
+ROMs retain architecture-specific fallback clocks. Recognized timer busy-waits
+yield safely; CHIP-8 delay and sound timers remain at 60 Hz even when Mega video
+runs at 50 Hz. Automatic and manual IPS choices persist separately per ROM hash.
+The existing defaults remain 1,000 IPS for ordinary JAXE, 50,000 for recognized
+IFARM8 ROMs, and 500,000 for Mega.
 Octo/C-Octo support configurable cycles per 60 Hz frame, including 1,000 cycles
 per frame (60,000 instructions/second), so this is a portable emulator-speed
 setting rather than an InfiniPlay-only opcode or memory extension.

@@ -47,6 +47,28 @@ class PlayStore(private val context: Context) {
         val key="chip8Speed.$gameId.$coreId"
         if(ips==null) it.remove(key) else it.put(key,Chip8Speed.clamp(ips))
     }
+    fun chip8AutoEnabled(romHash: String, coreId: String) =
+        read("settings.json").optBoolean("chip8Auto.$romHash.$coreId", true)
+
+    fun chip8AutoEnabled(romHash: String, coreId: String, enabled: Boolean) = update("settings.json") {
+        it.put("chip8Auto.$romHash.$coreId", enabled)
+    }
+
+    fun chip8ManualSpeed(romHash: String, coreId: String): Int? =
+        read("settings.json").optInt("chip8Manual.$romHash.$coreId", 0)
+            .takeIf { it in Chip8Speed.MIN..Chip8Speed.MAX }
+
+    fun chip8ManualSpeed(romHash: String, coreId: String, ips: Int) = update("settings.json") {
+        it.put("chip8Manual.$romHash.$coreId", Chip8Speed.clamp(ips))
+    }
+
+    fun chip8AutomaticSpeed(romHash: String, coreId: String): Int? =
+        read("settings.json").optInt("chip8Automatic.$romHash.$coreId", 0)
+            .takeIf { it in Chip8Speed.MIN..Chip8Speed.MAX }
+
+    fun chip8AutomaticSpeed(romHash: String, coreId: String, ips: Int) = update("settings.json") {
+        it.put("chip8Automatic.$romHash.$coreId", Chip8Speed.clamp(ips))
+    }
 
     fun showFrameRate() = read("settings.json").optBoolean("showFrameRate", false)
     fun showFrameRate(value: Boolean) = update("settings.json") { it.put("showFrameRate", value) }
@@ -102,6 +124,22 @@ class PlayStore(private val context: Context) {
             .put("deadZone", settings.deadZone())
             .put("sensitivity", settings.sensitivity())
             .put("curve", settings.curve().name))
+    }
+
+    fun touchButtonStates(gameId: String): Map<String, TouchController.ButtonState> {
+        val saved = read("touch-buttons.json").optJSONObject(gameId) ?: return emptyMap()
+        return saved.keys().asSequence().mapNotNull { id ->
+            val button = saved.optJSONObject(id) ?: return@mapNotNull null
+            id to TouchController.ButtonState(false, button.optBoolean("latched"), button.optInt("rate"))
+        }.toMap()
+    }
+
+    fun touchButtonState(gameId: String, controlId: String, state: TouchController.ButtonState) {
+        update("touch-buttons.json") { root ->
+            val saved = root.optJSONObject(gameId) ?: JSONObject().also { root.put(gameId, it) }
+            if (!state.latched() && state.rate() == 0) saved.remove(controlId)
+            else saved.put(controlId, JSONObject().put("latched", state.latched()).put("rate", state.rate()))
+        }
     }
 
     fun hasDirectionOverride(system: Console, control: String, game: String) =
